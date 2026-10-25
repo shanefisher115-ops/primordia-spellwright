@@ -1,0 +1,81 @@
+{
+  "endpoint": "POST /complete-task",
+  "request": {
+    "body": {
+      "taskId": "task_monthly_026",
+      "completedAt": "2026-10-16T14:05:00Z",
+      "evidence": {
+        "kind": "attestation",
+        "note": "Opened a 'Car repairs' bucket with $40/mo auto-transfer"
+      },
+      "idempotencyKey": "c3e1a7b0-5f8e-4c1e-9d0b-2a6f4c9e1b77"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "task": {
+        "id": "task_monthly_026",
+        "title": "Set up a sinking fund",
+        "category": "monthly",
+        "baseXp": 165
+      },
+      "xp": {
+        "base": 165,
+        "additiveBonus": 0.7,
+        "multiplier": 1.0,
+        "awarded": 280,
+        "breakdown": {
+          "streak": 0.41,
+          "mastery": 0.06,
+          "identityClassAffinity": 0.1,
+          "lineage": 0.04,
+          "levelMilestones": 0.05,
+          "note": "the monthly mastery rank is 3, so +0.06 here"
+        },
+        "lineageShared": [
+          {
+            "ancestorRef": "uh_02bd44e19a7c6f30",
+            "generation": 1,
+            "xp": 8
+          }
+        ]
+      },
+      "level": {
+        "before": 43,
+        "after": 43,
+        "xpIntoLevel": 2420,
+        "xpToNext": 2360
+      },
+      "streak": {
+        "current": 42,
+        "extended": true,
+        "milestoneReached": null
+      },
+      "mastery": {
+        "category": "monthly",
+        "rank": 3,
+        "completions": 28,
+        "nextRankAt": 60
+      },
+      "sigilXp": [
+        {
+          "sigilId": "sig_obsidian_vault",
+          "gained": 182,
+          "note": "50% to equipped vault sigil x rare multiplier 1.3"
+        }
+      ],
+      "sigilReward": null,
+      "achievementsUnlocked": [],
+      "realmEvents": [
+        {
+          "sigilId": "sig_obsidian_vault",
+          "continuum": "dormant → kindled",
+          "trigger": "task.completed",
+          "eligible": true
+        }
+      ]
+    }
+  },
+  "notes": "If the same idempotencyKey is replayed, the server returns the original result with status 200 and header Idempotent-Replay: true."
+}

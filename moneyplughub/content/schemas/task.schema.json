@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moneyplughub.example/schemas/2.0/task.schema.json",
+  "title": "Task",
+  "type": "object",
+  "required": ["id", "title", "description", "category", "xp", "tags"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^task_(micro|daily|weekly|monthly|structural|lifestyle)_[0-9]{3}$" },
+    "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+    "description": { "type": "string", "minLength": 10, "maxLength": 300 },
+    "category": { "type": "string", "enum": ["micro", "daily", "weekly", "monthly", "structural", "lifestyle"] },
+    "xp": { "type": "integer", "minimum": 5, "maximum": 500, "multipleOf": 5 },
+    "sigilReward": { "type": "string", "pattern": "^sig_[a-z0-9_]+$", "description": "Sigil granted the first time this task is completed (it adds lineage XP on repeats)." },
+    "tags": { "type": "array", "items": { "type": "string", "pattern": "^[a-z-]+$" }, "minItems": 1, "uniqueItems": true }
+  }
+}

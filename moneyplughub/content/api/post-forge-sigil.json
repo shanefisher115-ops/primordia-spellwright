@@ -1,0 +1,314 @@
+{
+  "endpoint": "POST /forge-sigil",
+  "request": {
+    "body": {
+      "draft": {
+        "id": "usig_wren_no_late_fees",
+        "status": "draft",
+        "name": "Ledger of On-Time Tides",
+        "family": "flow",
+        "intent": {
+          "statement": "I will never pay a late fee again.",
+          "linkedGoal": {
+            "kind": "habit",
+            "targetDate": "2027-04-16",
+            "taskIds": [
+              "task_structural_004",
+              "task_micro_020"
+            ]
+          }
+        },
+        "glyph": {
+          "baseShape": "circle",
+          "primaryMotif": "tide",
+          "secondaryMotifs": [
+            "bell"
+          ],
+          "strokes": 9,
+          "symmetry": "mirror",
+          "palette": [
+            "#1D6F8C",
+            "#5CC8D7",
+            "#E6F7FA"
+          ]
+        },
+        "realmTuning": {
+          "heart": 48,
+          "tensionShape": "wave",
+          "volatility": 0.2,
+          "noise": 0.15,
+          "surrealism": 0.3,
+          "inversion": 0.1,
+          "contrast": 0.55,
+          "motifs": [
+            "tide",
+            "channel",
+            "bell",
+            "spring"
+          ]
+        },
+        "lore": "Every due date is a tide. Those who learn the tides never get caught on the rocks of a late fee. The bell rings three days early.",
+        "creator": {
+          "userRef": "uh_7f3a91c2e05b4d18",
+          "level": 43,
+          "forgeChargesSpent": 1
+        },
+        "visibility": "lineage"
+      },
+      "commit": true
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "usig_wren_no_late_fees",
+      "status": "sealed",
+      "assigned": {
+        "rarity": "uncommon",
+        "referralCode": "MPH-LDGR-7QK2",
+        "realmMetadata": {
+          "heart": 48,
+          "soul": "flow/tide/ledger-of-on-time-tides#9b2e41d7",
+          "fateWeave": {
+            "tensionCurve": [
+              0.5,
+              0.82,
+              0.71,
+              0.29,
+              0.18,
+              0.5,
+              0.82,
+              0.71
+            ],
+            "volatility": 0.2
+          },
+          "cosmicWeb": {
+            "nodes": [
+              {
+                "id": "n0",
+                "label": "tide",
+                "weight": 1
+              },
+              {
+                "id": "n1",
+                "label": "channel",
+                "weight": 0.7
+              },
+              {
+                "id": "n2",
+                "label": "bell",
+                "weight": 0.62
+              },
+              {
+                "id": "n3",
+                "label": "spring",
+                "weight": 0.45
+              }
+            ],
+            "edges": [
+              {
+                "from": "n0",
+                "to": "n1",
+                "strength": 0.8
+              },
+              {
+                "from": "n0",
+                "to": "n2",
+                "strength": 0.74
+              },
+              {
+                "from": "n0",
+                "to": "n3",
+                "strength": 0.52
+              },
+              {
+                "from": "n1",
+                "to": "n2",
+                "strength": 0.4
+              }
+            ]
+          },
+          "dreamforge": {
+            "noise": 0.15,
+            "surrealism": 0.3
+          },
+          "shadowforge": {
+            "inversion": 0.1,
+            "contrast": 0.55
+          },
+          "continuum": {
+            "transitions": [
+              {
+                "from": "dormant",
+                "to": "kindled",
+                "trigger": "task.completed",
+                "easing": "ease-out",
+                "durationBeats": 3
+              },
+              {
+                "from": "kindled",
+                "to": "awakened",
+                "trigger": "streak.extended",
+                "easing": "spring",
+                "durationBeats": 4
+              },
+              {
+                "from": "awakened",
+                "to": "radiant",
+                "trigger": "achievement.unlocked",
+                "easing": "ease-in-out",
+                "durationBeats": 5
+              }
+            ]
+          }
+        },
+        "validation": {
+          "errors": [],
+          "warnings": [],
+          "score": 100,
+          "scoreNote": "100 with no warnings, +5 for lore >= 120 chars, clamped to 100. Rarity is uncommon, not rare, because linkedGoal has no targetAmount."
+        }
+      },
+      "sealed": {
+        "format": "mph.sealed-sigil/2",
+        "payload": {
+          "id": "usig_wren_no_late_fees",
+          "version": 1,
+          "name": "Ledger of On-Time Tides",
+          "rarity": "uncommon",
+          "category": "flow",
+          "realmMetadata": {
+            "heart": 48,
+            "soul": "flow/tide/ledger-of-on-time-tides#9b2e41d7",
+            "fateWeave": {
+              "tensionCurve": [
+                0.5,
+                0.82,
+                0.71,
+                0.29,
+                0.18,
+                0.5,
+                0.82,
+                0.71
+              ],
+              "volatility": 0.2
+            },
+            "cosmicWeb": {
+              "nodes": [
+                {
+                  "id": "n0",
+                  "label": "tide",
+                  "weight": 1
+                },
+                {
+                  "id": "n1",
+                  "label": "channel",
+                  "weight": 0.7
+                },
+                {
+                  "id": "n2",
+                  "label": "bell",
+                  "weight": 0.62
+                },
+                {
+                  "id": "n3",
+                  "label": "spring",
+                  "weight": 0.45
+                }
+              ],
+              "edges": [
+                {
+                  "from": "n0",
+                  "to": "n1",
+                  "strength": 0.8
+                },
+                {
+                  "from": "n0",
+                  "to": "n2",
+                  "strength": 0.74
+                },
+                {
+                  "from": "n0",
+                  "to": "n3",
+                  "strength": 0.52
+                },
+                {
+                  "from": "n1",
+                  "to": "n2",
+                  "strength": 0.4
+                }
+              ]
+            },
+            "dreamforge": {
+              "noise": 0.15,
+              "surrealism": 0.3
+            },
+            "shadowforge": {
+              "inversion": 0.1,
+              "contrast": 0.55
+            },
+            "continuum": {
+              "transitions": [
+                {
+                  "from": "dormant",
+                  "to": "kindled",
+                  "trigger": "task.completed",
+                  "easing": "ease-out",
+                  "durationBeats": 3
+                },
+                {
+                  "from": "kindled",
+                  "to": "awakened",
+                  "trigger": "streak.extended",
+                  "easing": "spring",
+                  "durationBeats": 4
+                },
+                {
+                  "from": "awakened",
+                  "to": "radiant",
+                  "trigger": "achievement.unlocked",
+                  "easing": "ease-in-out",
+                  "durationBeats": 5
+                }
+              ]
+            }
+          },
+          "referralCode": "MPH-LDGR-7QK2",
+          "lineage": [
+            "genesis:moneyplughub",
+            "forge:mph-user-forge",
+            "user:uh_7f3a91c2e05b4d18"
+          ],
+          "evolutionStage": 0
+        },
+        "seal": {
+          "alg": "Ed25519",
+          "canonicalization": "JCS-RFC8785",
+          "keyId": "mph-user-forge-2026",
+          "sealedFields": [
+            "id",
+            "version",
+            "name",
+            "rarity",
+            "category",
+            "realmMetadata",
+            "referralCode",
+            "lineage",
+            "evolutionStage"
+          ],
+          "payloadDigest": "sha256:ece08fe83f7eb91b87071103c5613a30a669b0cd9ba8bf1f6de76b4d3f801c1c",
+          "signature": "PLACEHOLDER_ED25519_SIGNATURE_BASE64URL",
+          "sealedAt": "2026-10-16T14:05:00Z",
+          "lineageRoot": "sha256:c15e5db49165efc86a776b2eeeb6a1110f464eac5a825b37a34e983bd1c290fc",
+          "prevSealDigest": null
+        }
+      },
+      "forgeChargesRemaining": 2,
+      "achievementsUnlocked": [
+        "ach_sigil_forge_1"
+      ],
+      "mcpUri": "sigil://moneyplughub/usig_wren_no_late_fees"
+    }
+  },
+  "notes": "With commit=false the forge returns 200 with the assigned block and no seal (a dry run that costs no charge). Validation errors return 422 with assigned.validation.errors filled in."
+}

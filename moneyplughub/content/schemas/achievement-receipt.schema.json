@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moneyplughub.example/schemas/2.0/achievement-receipt.schema.json",
+  "title": "Achievement Receipt",
+  "description": "Proof that the MoneyPlugHub server, not the client, granted an achievement. Issued only by the server's condition evaluator and signed with the receipt key. See docs/achievement-proofs.md.",
+  "type": "object",
+  "required": ["payload", "seal"],
+  "additionalProperties": false,
+  "properties": {
+    "payload": {
+      "type": "object",
+      "required": ["format", "receiptId", "userRef", "achievementId", "rarity", "evidenceLevel", "conditionHash", "bindings", "eventLogHead", "issuedAt", "environment", "keyId"],
+      "additionalProperties": false,
+      "properties": {
+        "format": { "const": "mph.achievement-receipt/1" },
+        "receiptId": { "type": "string", "pattern": "^rcpt_[0-9a-f]{24}$" },
+        "userRef": { "type": "string", "pattern": "^uh_[0-9a-f]{16}$", "description": "Salted user hash. Never the raw user id." },
+        "achievementId": { "type": "string", "pattern": "^ach_[a-z0-9_]+$" },
+        "rarity": { "enum": ["common", "uncommon", "rare", "mythic", "primordial"] },
+        "evidenceLevel": { "enum": ["system", "verified"] },
+        "conditionHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "sha256 of the exact unlockCondition text that was evaluated." },
+        "bindings": {
+          "type": "object",
+          "description": "The context values the condition read when it evaluated to true, keyed by path, e.g. { \"stats.streak.longest\": 30 }.",
+          "additionalProperties": { "type": ["number", "string", "boolean", "null"] }
+        },
+        "eventLogHead": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "Head of the user's hash-chained event log at the moment of unlock." },
+        "issuedAt": { "type": "string", "format": "date-time", "description": "Server time. The client clock is never used." },
+        "environment": { "enum": ["production", "development"], "description": "Receipts from a development server (time travel, simulated bank sync) are never accepted as production proof." },
+        "keyId": { "type": "string", "description": "Receipt signing key, published at /.well-known/mph-receipt-keys.json." }
+      }
+    },
+    "seal": {
+      "type": "object",
+      "required": ["alg", "canonicalization", "payloadDigest", "signature"],
+      "additionalProperties": false,
+      "properties": {
+        "alg": { "const": "Ed25519" },
+        "canonicalization": { "const": "JCS-RFC8785" },
+        "payloadDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "signature": { "type": "string", "description": "base64url Ed25519 signature over UTF-8 'mph-receipt-v1\\n' + payloadDigest." }
+      }
+    }
+  }
+}

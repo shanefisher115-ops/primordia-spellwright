@@ -1,0 +1,175 @@
+{
+  "endpoint": "POST /verify-sigil",
+  "request": {
+    "body": {
+      "sealed": {
+        "format": "mph.sealed-sigil/2",
+        "payload": {
+          "id": "sig_obsidian_vault",
+          "version": 1,
+          "name": "Obsidian Vault",
+          "rarity": "rare",
+          "category": "vault",
+          "realmMetadata": {
+            "heart": 58,
+            "soul": "vault/stone/obsidian-vault#cc476b45",
+            "fateWeave": {
+              "tensionCurve": [
+                0.121,
+                0.288,
+                0.38,
+                0.558,
+                0.736,
+                0.816,
+                0.852,
+                0.876
+              ],
+              "volatility": 0.074
+            },
+            "cosmicWeb": {
+              "nodes": [
+                {
+                  "id": "n0",
+                  "label": "stone",
+                  "weight": 1
+                },
+                {
+                  "id": "n1",
+                  "label": "gate",
+                  "weight": 0.407
+                },
+                {
+                  "id": "n2",
+                  "label": "lock",
+                  "weight": 0.603
+                },
+                {
+                  "id": "n3",
+                  "label": "keep",
+                  "weight": 0.654
+                },
+                {
+                  "id": "n4",
+                  "label": "reserve",
+                  "weight": 0.749
+                }
+              ],
+              "edges": [
+                {
+                  "from": "n0",
+                  "to": "n1",
+                  "strength": 0.6
+                },
+                {
+                  "from": "n0",
+                  "to": "n2",
+                  "strength": 0.646
+                },
+                {
+                  "from": "n0",
+                  "to": "n3",
+                  "strength": 0.58
+                },
+                {
+                  "from": "n0",
+                  "to": "n4",
+                  "strength": 0.594
+                },
+                {
+                  "from": "n2",
+                  "to": "n3",
+                  "strength": 0.641
+                }
+              ]
+            },
+            "dreamforge": {
+              "noise": 0.022,
+              "surrealism": 0.193
+            },
+            "shadowforge": {
+              "inversion": 0.039,
+              "contrast": 0.651
+            },
+            "continuum": {
+              "transitions": [
+                {
+                  "from": "dormant",
+                  "to": "kindled",
+                  "trigger": "task.completed",
+                  "easing": "ease-in-out",
+                  "durationBeats": 5
+                },
+                {
+                  "from": "kindled",
+                  "to": "awakened",
+                  "trigger": "craft.performed",
+                  "easing": "step",
+                  "durationBeats": 3
+                },
+                {
+                  "from": "awakened",
+                  "to": "radiant",
+                  "trigger": "achievement.unlocked",
+                  "easing": "step",
+                  "durationBeats": 3
+                }
+              ]
+            }
+          },
+          "referralCode": "MPH-BSDN-1R1J",
+          "lineage": [
+            "genesis:moneyplughub",
+            "forge:mph-root"
+          ],
+          "evolutionStage": 0
+        },
+        "seal": {
+          "alg": "Ed25519",
+          "canonicalization": "JCS-RFC8785",
+          "keyId": "mph-forge-root-2026",
+          "sealedFields": [
+            "id",
+            "version",
+            "name",
+            "rarity",
+            "category",
+            "realmMetadata",
+            "referralCode",
+            "lineage",
+            "evolutionStage"
+          ],
+          "payloadDigest": "sha256:08dc3af480d1901b77daa403e5494a27f6572da3d50c1c70fb02f174d6839448",
+          "signature": "PLACEHOLDER_ED25519_SIGNATURE_BASE64URL",
+          "sealedAt": "2026-10-16T00:00:00Z",
+          "lineageRoot": "sha256:3c91453e051974a9bb0d6860790d129f58576769e103851d4bb3ee5a65881419",
+          "prevSealDigest": null
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "sigilId": "sig_obsidian_vault",
+      "valid": true,
+      "checks": {
+        "schema": true,
+        "digest": true,
+        "signature": true,
+        "keyTrusted": true,
+        "lineageIntact": true,
+        "sealChain": true,
+        "referralBound": true,
+        "notRevoked": true
+      },
+      "computed": {
+        "payloadDigest": "sha256:08dc3af480d1901b77daa403e5494a27f6572da3d50c1c70fb02f174d6839448",
+        "lineageRoot": "sha256:3c91453e051974a9bb0d6860790d129f58576769e103851d4bb3ee5a65881419"
+      },
+      "keyId": "mph-forge-root-2026",
+      "verifiedAt": "2026-10-16T14:05:00Z",
+      "failures": []
+    }
+  },
+  "notes": "The verifier recomputes the digest and lineage root from the submitted payload and doesn't trust the values in the seal block. The example digest and lineage root are the real values for this library sigil. The signature is a placeholder until deploy-time signing, so on unsigned content signature=false is the expected result."
+}

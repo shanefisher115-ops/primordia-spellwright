@@ -1,0 +1,38 @@
+{
+  "endpoint": "POST /invoke-sigil",
+  "request": {
+    "body": {
+      "sigilId": "sig_severed_thread",
+      "intent": "Which subscriptions should I cut?",
+      "context": {
+        "monthSpendVsBudget": 1.07,
+        "topCategories": [
+          "subscriptions",
+          "dining"
+        ]
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "sigilId": "sig_severed_thread",
+      "verified": true,
+      "effect": "Cuts a glowing thread in the realm's sky; the annual amount saved falls as coins of light.",
+      "narrative": "Four threads glow above your realm. Two are taut and bright (used weekly). Two hang slack and gray: you haven't touched them in 40 days. The shears hover over the gray threads.",
+      "omen": "What you do not use still uses you.",
+      "suggestedTasks": [
+        "task_monthly_002",
+        "task_weekly_028",
+        "task_micro_023"
+      ],
+      "realmDelta": {
+        "threadsHighlighted": 4,
+        "slackThreads": 2
+      },
+      "cooldownSeconds": 3600,
+      "invocationCount": 18
+    }
+  },
+  "notes": "Invocation is symbolic. It never moves money, cancels anything, or contacts providers. Suggestions point to tasks the user completes themselves."
+}

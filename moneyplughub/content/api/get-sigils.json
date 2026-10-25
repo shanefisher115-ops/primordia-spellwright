@@ -1,0 +1,96 @@
+{
+  "endpoint": "GET /sigils?owned=true&sort=rarity&limit=5",
+  "request": {
+    "query": {
+      "owned": true,
+      "sort": "rarity",
+      "limit": 5
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "sig_obsidian_vault",
+          "name": "Obsidian Vault",
+          "rarity": "rare",
+          "category": "vault",
+          "evolutionStage": 0,
+          "version": 1,
+          "referralCode": "MPH-BSDN-1R1J",
+          "soul": "vault/stone/obsidian-vault#cc476b45",
+          "payloadDigest": "sha256:08dc3af480d1901b77daa403e5494a27f6572da3d50c1c70fb02f174d6839448",
+          "glyph": "A faceted obsidian cube with a keyhole of light.",
+          "mcpUri": "sigil://moneyplughub/sig_obsidian_vault",
+          "owned": true
+        },
+        {
+          "id": "sig_unbound_chain",
+          "name": "Unbound Chain",
+          "rarity": "uncommon",
+          "category": "shadow",
+          "evolutionStage": 0,
+          "version": 1,
+          "referralCode": "MPH-NBND-WCJX",
+          "soul": "shadow/chain/unbound-chain#7328a88b",
+          "payloadDigest": "sha256:68c64b2d0e9ad5375687ddcef9186eb629dbfed6adea3f68fe15c58fd0f74b89",
+          "glyph": "A chain of three links with the middle one burst open.",
+          "mcpUri": "sigil://moneyplughub/sig_unbound_chain",
+          "owned": true
+        },
+        {
+          "id": "sig_twin_flame_budget",
+          "name": "Twin Flame Budget",
+          "rarity": "uncommon",
+          "category": "flow",
+          "evolutionStage": 0,
+          "version": 1,
+          "referralCode": "MPH-TWNF-RRWD",
+          "soul": "flow/river/twin-flame-budget#4b1e89b9",
+          "payloadDigest": "sha256:fec24adb8b56d6417654fd0aec8470eee18d36e0586d75e1cd1aeeb899bdc1fe",
+          "glyph": "Two intertwined flames rising from a single wick-base.",
+          "mcpUri": "sigil://moneyplughub/sig_twin_flame_budget",
+          "owned": true
+        },
+        {
+          "id": "sig_riverstone_compact",
+          "name": "Riverstone Compact",
+          "rarity": "uncommon",
+          "category": "flow",
+          "evolutionStage": 0,
+          "version": 1,
+          "referralCode": "MPH-RVRS-SD1Y",
+          "soul": "flow/river/riverstone-compact#651a2b4a",
+          "payloadDigest": "sha256:0ce8cb41068d129b05b5600337dba78fac7b007bc54320802a80f72e92be1bf4",
+          "glyph": "A smooth stone with a carved channel running through it, water lines on both sides.",
+          "mcpUri": "sigil://moneyplughub/sig_riverstone_compact",
+          "owned": true
+        },
+        {
+          "id": "sig_kindred_spark",
+          "name": "Kindred Spark",
+          "rarity": "uncommon",
+          "category": "lineage",
+          "evolutionStage": 0,
+          "version": 1,
+          "referralCode": "MPH-KNDR-Y3FZ",
+          "soul": "lineage/root/kindred-spark#1d92d312",
+          "payloadDigest": "sha256:9b11757b0d32dba1f43c1e1bff715552091d6b777204a26bf73f444b3d7aa3b8",
+          "glyph": "Two sparks joined by an arc, the second one smaller and newly lit.",
+          "mcpUri": "sigil://moneyplughub/sig_kindred_spark",
+          "owned": true
+        }
+      ],
+      "page": {
+        "limit": 5,
+        "nextCursor": "c2lnX3NhbHR3YXRlcl9zZWFs",
+        "total": 14
+      },
+      "library": {
+        "total": 52
+      }
+    }
+  },
+  "notes": "Without owned=true it lists the whole library, with owned flags. Each item links to its MCP resource URI."
+}

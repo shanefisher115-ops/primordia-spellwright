@@ -1,0 +1,163 @@
+/**
+ * MoneyPlugHub web server. Zero dependencies.
+ *
+ * Static:
+ *   /                    -> web/public/*
+ *   /content/*           -> content/* (read-only JSON)
+ * Server authority (achievements are only ever granted here):
+ *   GET  /api/health
+ *   POST /api/session                     -> { token, userRef }   anonymous device account
+ *   GET  /api/state                       (auth)
+ *   POST /api/events                      (auth) { type, ...fields }
+ *   GET  /api/receipts                    (auth)
+ *   POST /api/receipts/verify             { receipt }             anyone can verify
+ *   GET  /api/audit                       (auth) recompute the event hash chain
+ *   POST /api/provider/evidence           (x-provider-token) { userRef, records }
+ *   POST /api/dev/evidence                (auth, --dev only) simulated bank sync
+ *   GET  /.well-known/mph-receipt-keys.json
+ *
+ * Usage: node web/server.mjs [--port 5179] [--dev]
+ *   --dev enables time travel and simulated bank sync, and marks receipts "development".
+ *   MPH_PROVIDER_TOKEN sets the provider webhook secret (without it the endpoint is off, except in --dev).
+ */
+import { createServer } from "node:http";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { contentLoader } from "./server/content.mjs";
+import { loadKeys } from "./server/keys.mjs";
+import { openStore } from "./server/store.mjs";
+import { createAuthority, HttpError } from "./server/authority.mjs";
+import { verifyReceipt, auditEvents } from "./server/receipts.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC = path.join(here, "public");
+const CONTENT = path.resolve(here, "..", "content");
+const DATA = process.env.MPH_DATA_DIR ? path.resolve(process.env.MPH_DATA_DIR) : path.join(here, ".data");
+const arg = name => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : undefined; };
+const PORT = Number(arg("--port") || process.env.PORT || 5179);
+const DEV = process.argv.includes("--dev");
+const PROVIDER_TOKEN = process.env.MPH_PROVIDER_TOKEN || (DEV ? randomBytes(18).toString("base64url") : null);
+const MAX_BODY = 64 * 1024;
+const RATE = { windowMs: 60_000, max: 120 };
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml",
+  ".md": "text/markdown; charset=utf-8", ".ico": "image/x-icon",
+};
+
+const loadContent = contentLoader(path.join(CONTENT, "data"));
+const keys = await loadKeys(DATA);
+const store = await openStore(DATA);
+const authority = createAuthority({ store, keys, loadContent, dev: DEV });
+
+// ---------- helpers
+const send = (res, status, body) => {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(JSON.stringify(body));
+};
+async function readBody(req) {
+  let size = 0; const chunks = [];
+  for await (const c of req) { size += c.length; if (size > MAX_BODY) throw new HttpError(413, "Request too large."); chunks.push(c); }
+  if (!chunks.length) return {};
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new HttpError(400, "Body must be JSON."); }
+}
+function authUser(req) {
+  const m = /^Bearer (.+)$/.exec(req.headers.authorization || "");
+  const id = m && store.userIdForToken(m[1]);
+  if (!id) throw new HttpError(401, "Sign in again: this session isn't recognized.");
+  return id;
+}
+const hits = new Map();
+function rateLimit(key) {
+  const now = Date.now(), list = (hits.get(key) || []).filter(t => now - t < RATE.windowMs);
+  if (list.length >= RATE.max) throw new HttpError(429, "Too many requests. Wait a minute and try again.");
+  list.push(now); hits.set(key, list);
+}
+const safeEqual = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
+function resolveSafe(root, urlPath) {
+  const target = path.resolve(root, "." + urlPath);
+  return target === root || target.startsWith(root + path.sep) ? target : null;
+}
+
+// ---------- API
+async function api(req, res, pathname) {
+  const method = req.method;
+  if (method === "GET" && pathname === "/api/health") {
+    return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: DEV });
+  }
+  if (method === "GET" && pathname === "/.well-known/mph-receipt-keys.json") {
+    return send(res, 200, { keys: [{ keyId: keys.keyId, alg: "Ed25519", use: "achievement-receipts", createdAt: keys.createdAt, jwk: keys.publicJwk }] });
+  }
+  if (method === "POST" && pathname === "/api/session") {
+    rateLimit("session:" + (req.socket.remoteAddress || ""));
+    const { user, token } = await store.createUser();
+    return send(res, 201, { token, userRef: user.userRef });
+  }
+  if (method === "POST" && pathname === "/api/receipts/verify") {
+    const body = await readBody(req);
+    const content = await loadContent();
+    return send(res, 200, verifyReceipt(body.receipt, { keys, revoked: store.revoked, content }));
+  }
+  if (method === "POST" && pathname === "/api/provider/evidence") {
+    if (!PROVIDER_TOKEN || !safeEqual(req.headers["x-provider-token"] || "", PROVIDER_TOKEN)) throw new HttpError(401, "Provider token required.");
+    const body = await readBody(req);
+    const userId = store.userIdForRef(String(body.userRef || ""));
+    if (!userId) throw new HttpError(404, "Unknown userRef.");
+    const out = await authority.evidence(userId, body.records, "provider");
+    return send(res, 200, { result: out.result });
+  }
+
+  const userId = authUser(req);
+  rateLimit("user:" + userId);
+  if (method === "GET" && pathname === "/api/state") return send(res, 200, { ...(await authority.state(userId)), environment: authority.environment });
+  if (method === "POST" && pathname === "/api/events") return send(res, 200, await authority.event(userId, await readBody(req)));
+  if (method === "GET" && pathname === "/api/receipts") {
+    const { state } = await authority.state(userId);
+    return send(res, 200, { receipts: Object.values(state.receipts || {}) });
+  }
+  if (method === "GET" && pathname === "/api/audit") {
+    const { state } = await authority.state(userId);
+    return send(res, 200, auditEvents(state));
+  }
+  if (method === "POST" && pathname === "/api/dev/evidence") {
+    if (!DEV) throw new HttpError(403, "Simulated bank sync is only available on a development server (--dev).");
+    const body = await readBody(req);
+    return send(res, 200, await authority.evidence(userId, body.records, "dev-simulated"));
+  }
+  throw new HttpError(404, "Not found.");
+}
+
+// ---------- static
+async function staticFile(res, pathname) {
+  let file;
+  if (pathname.startsWith("/content/")) file = resolveSafe(CONTENT, pathname.slice("/content".length));
+  else file = resolveSafe(PUBLIC, pathname === "/" ? "/index.html" : pathname);
+  if (!file) { res.writeHead(403).end("Forbidden"); return; }
+  let body;
+  try { body = await fs.readFile(file); }
+  catch {
+    if (!path.extname(pathname)) { body = await fs.readFile(path.join(PUBLIC, "index.html")); file = "index.html"; }
+    else { res.writeHead(404).end("Not found"); return; }
+  }
+  res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store" });
+  res.end(body);
+}
+
+createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    if (pathname.startsWith("/api/") || pathname.startsWith("/.well-known/")) await api(req, res, pathname);
+    else await staticFile(res, pathname);
+  } catch (err) {
+    if (err instanceof HttpError) send(res, err.status, { error: err.message });
+    else { console.error(err); send(res, 500, { error: "Something went wrong on the server." }); }
+  }
+}).listen(PORT, () => {
+  console.log(`MoneyPlugHub web app: http://localhost:${PORT} (${authority.environment})`);
+  console.log(`Receipt signing key: ${keys.keyId}`);
+  if (DEV && !process.env.MPH_PROVIDER_TOKEN) console.log(`Dev provider token (x-provider-token): ${PROVIDER_TOKEN}`);
+  if (!PROVIDER_TOKEN) console.log("Provider evidence endpoint is off. Set MPH_PROVIDER_TOKEN to enable it.");
+});

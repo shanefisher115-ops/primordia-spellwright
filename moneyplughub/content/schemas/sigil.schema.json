@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moneyplughub.example/schemas/2.0/sigil.schema.json",
+  "title": "Library Sigil",
+  "description": "A sigil as stored in data/sigils.json: sealed payload fields plus unsealed presentation content (description, lore, glyph, unlockExamples, mcpMethods).",
+  "type": "object",
+  "required": ["id", "name", "description", "rarity", "category", "lore", "realmMetadata", "referralCode", "lineage", "unlockExamples", "evolutionStage", "version", "glyph", "cryptographicSeal", "mcpMethods"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^sig_[a-z0-9_]+$" },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "rarity": { "enum": ["common", "uncommon", "rare", "mythic", "primordial"] },
+    "category": { "enum": ["thrift", "vault", "flow", "harvest", "shadow", "dream", "cosmic", "lineage", "primordial"] },
+    "lore": { "type": "string" },
+    "realmMetadata": { "$ref": "realm-metadata.schema.json" },
+    "referralCode": { "type": "string", "pattern": "^MPH-[A-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$" },
+    "lineage": { "type": "array", "items": { "$ref": "sealed-sigil.schema.json#/$defs/lineageEntry" }, "minItems": 1 },
+    "unlockExamples": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "evolutionStage": { "type": "integer", "minimum": 0, "maximum": 5 },
+    "version": { "type": "integer", "minimum": 1 },
+    "glyph": { "type": "string", "description": "Plain-language glyph description consumed by sigil.toSymbol() and icon artists." },
+    "cryptographicSeal": { "$ref": "sealed-sigil.schema.json#/$defs/seal" },
+    "mcpMethods": {
+      "type": "object",
+      "required": ["interface", "uri", "methods", "invokeEffect"],
+      "additionalProperties": false,
+      "properties": {
+        "interface": { "const": "mph.sigil/2.0" },
+        "uri": { "type": "string", "pattern": "^sigil://moneyplughub/(sig|usig)_[a-z0-9_]+$" },
+        "methods": {
+          "type": "array",
+          "items": { "enum": ["sigil.inspect", "sigil.verify", "sigil.expandRealm", "sigil.invoke", "sigil.evolve", "sigil.craftWith", "sigil.getReferralIdentity", "sigil.toSymbol"] },
+          "minItems": 8,
+          "uniqueItems": true
+        },
+        "invokeEffect": { "type": "string", "description": "Symbolic behavior returned by sigil.invoke()." }
+      }
+    }
+  }
+}

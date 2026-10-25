@@ -1,0 +1,264 @@
+{
+  "description": "Example MCP JSON-RPC exchanges for every sigil method. They use the library sigil sig_obsidian_vault. Signatures are placeholders. Digests for versions after 1 are illustrative.",
+  "exchanges": [
+    {
+      "method": "sigil.inspect",
+      "request": {
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "sigil.inspect", "arguments": { "sigil": { "sigilId": "sig_obsidian_vault" }, "include": ["lore", "seal", "lineage", "referral"] } }
+      },
+      "response": {
+        "jsonrpc": "2.0", "id": 1,
+        "result": {
+          "content": [{ "type": "text", "text": "Obsidian Vault (rare, vault family), stage 0, v1. Seal verified 2026-10-16T14:02:11Z." }],
+          "structuredContent": {
+            "id": "sig_obsidian_vault",
+            "name": "Obsidian Vault",
+            "rarity": "rare",
+            "category": "vault",
+            "version": 1,
+            "evolutionStage": 0,
+            "description": "Three months of essential expenses saved.",
+            "lore": "Cut from volcanic glass that was once molten chaos. Pressure and patience made it unbreakable.",
+            "lineage": ["genesis:moneyplughub", "forge:mph-root"],
+            "referralCode": "MPH-BSDN-1R1J",
+            "seal": {
+              "alg": "Ed25519",
+              "canonicalization": "JCS-RFC8785",
+              "keyId": "mph-forge-root-2026",
+              "sealedFields": ["id", "version", "name", "rarity", "category", "realmMetadata", "referralCode", "lineage", "evolutionStage"],
+              "payloadDigest": "sha256:08dc3af480d1901b77daa403e5494a27f6572da3d50c1c70fb02f174d6839448",
+              "signature": "PLACEHOLDER_ED25519_SIGNATURE_BASE64URL",
+              "sealedAt": "2026-10-16T00:00:00Z",
+              "lineageRoot": "sha256:3c91453e051974a9bb0d6860790d129f58576769e103851d4bb3ee5a65881419",
+              "prevSealDigest": null
+            },
+            "sealVerifiedAt": "2026-10-16T14:02:11Z"
+          }
+        }
+      }
+    },
+    {
+      "method": "sigil.verify",
+      "request": {
+        "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": { "name": "sigil.verify", "arguments": { "sigil": { "sigilId": "sig_obsidian_vault" }, "assertDescendsFrom": "genesis:moneyplughub" } }
+      },
+      "response": {
+        "jsonrpc": "2.0", "id": 2,
+        "result": {
+          "content": [{ "type": "text", "text": "Valid. All 8 checks passed under key mph-forge-root-2026." }],
+          "structuredContent": {
+            "valid": true,
+            "checks": { "schema": true, "digest": true, "signature": true, "keyTrusted": true, "lineageIntact": true, "sealChain": true, "referralBound": true, "notRevoked": true },
+            "keyId": "mph-forge-root-2026",
+            "verifiedAt": "2026-10-16T14:02:11Z",
+            "failures": []
+          }
+        }
+      },
+      "failureExample": {
+        "note": "Same sigil with realmMetadata.heart edited from 58 to 99 by a client, so the recomputed digest no longer matches.",
+        "response": {
+          "jsonrpc": "2.0", "id": 3,
+          "result": {
+            "isError": false,
+            "content": [{ "type": "text", "text": "Invalid: payload digest mismatch. The sealed payload was modified after signing." }],
+            "structuredContent": {
+              "valid": false,
+              "checks": { "schema": true, "digest": false, "signature": false, "keyTrusted": true, "lineageIntact": true, "sealChain": true, "referralBound": true, "notRevoked": true },
+              "keyId": "mph-forge-root-2026",
+              "verifiedAt": "2026-10-16T14:03:40Z",
+              "failures": ["digest: expected sha256:08dc3af4…9448, computed sha256:5e1b07c2…a1f0", "signature: does not verify over recomputed digest"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "sigil.expandRealm",
+      "request": {
+        "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+        "params": { "name": "sigil.expandRealm", "arguments": { "sigil": { "sigilId": "sig_obsidian_vault" }, "detail": "standard" } }
+      },
+      "response": {
+        "jsonrpc": "2.0", "id": 4,
+        "result": {
+          "content": [{ "type": "text", "text": "A still, high-contrast stone keep under a steady rising tension. Five regions orbit a central foundation stone." }],
+          "structuredContent": {
+            "soul": "vault/stone/obsidian-vault#cc476b45",
+            "phase": "dormant",
+            "atmosphere": {
+              "light": "Heart 58: a steady inner glow, like embers behind dark glass; light pulses slowly (about 58 beats per minute).",
+              "texture": "Noise 0.02: glassy, almost frictionless surfaces with no grain.",
+              "realism": "Surrealism 0.19: grounded and physical, with only faint reflections that show months not yet lived.",
+              "shadow": "Inversion 0.04 / contrast 0.65: almost no shadow-world; sharp black-on-light edges."
+            },
+            "regions": [
+              { "motif": "stone", "prominence": 1, "description": "The Foundation: a monolith of obsidian at the realm's center.", "connectsTo": ["gate", "lock", "keep", "reserve"] },
+              { "motif": "reserve", "prominence": 0.749, "description": "Cisterns cut into the rock, each one a month of shelter.", "connectsTo": ["stone"] },
+              { "motif": "keep", "prominence": 0.654, "description": "A windowless tower that grows taller as the fund deepens.", "connectsTo": ["stone", "lock"] },
+              { "motif": "lock", "prominence": 0.603, "description": "A mechanism of black glass tumblers that opens only for true emergencies.", "connectsTo": ["stone", "keep"] },
+              { "motif": "gate", "prominence": 0.407, "description": "A narrow outer gate, rarely used.", "connectsTo": ["stone"] }
+            ],
+            "arc": {
+              "shape": "rising-plateau",
+              "volatility": "very low (0.07): the realm barely reacts to day-to-day turbulence",
+              "beats": ["first stone set", "walls rise", "walls rise", "cistern fills", "keep crowned", "plateau", "plateau", "unshakable"]
+            },
+            "transitions": [
+              "dormant → kindled on task.completed (ease-in-out, 5 beats)",
+              "kindled → awakened on craft.performed (step, 3 beats)",
+              "awakened → radiant on achievement.unlocked (step, 3 beats)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "method": "sigil.invoke",
+      "request": {
+        "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+        "params": {
+          "name": "sigil.invoke",
+          "arguments": {
+            "sigil": { "sigilId": "sig_obsidian_vault" },
+            "intent": "I'm tempted to dip into the emergency fund for a vacation",
+            "context": { "streak": 41, "level": 43, "monthSpendVsBudget": 0.91, "topCategories": ["travel", "dining"] }
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0", "id": 5,
+        "result": {
+          "content": [{ "type": "text", "text": "The vault darkens and its keyhole narrows: this is not an emergency. A smaller gate opens to the side: a sinking fund for travel." }],
+          "structuredContent": {
+            "effect": "Raises a black glass vault whose interior reflects every future month it protects. The reflection shows month three cracking if the vacation is drawn from here.",
+            "omen": "Stone that is spent is no longer a wall.",
+            "suggestedTasks": ["task_monthly_026", "task_lifestyle_016", "task_daily_015"],
+            "realmDelta": { "keyholeAperture": 0.3, "sideGate": "travel-sinking-fund" },
+            "cooldownSeconds": 3600
+          }
+        }
+      }
+    },
+    {
+      "method": "sigil.evolve",
+      "request": {
+        "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+        "params": { "name": "sigil.evolve", "arguments": { "sigil": { "sigilId": "sig_obsidian_vault" }, "commit": false } }
+      },
+      "response": {
+        "jsonrpc": "2.0", "id": 6,
+        "result": {
+          "content": [{ "type": "text", "text": "Eligible for stage 1 (Kindled Obsidian Vault)." }],
+          "structuredContent": {
+            "currentStage": 0,
+            "nextStage": 1,
+            "eligible": true,
+            "requirements": [
+              { "kind": "sigilXp", "required": 600, "current": 742, "met": true },
+              { "kind": "ownerLevel", "required": 40, "current": 43, "met": true },
+              { "kind": "continuumTrigger:task.completed", "required": 1, "current": 1, "met": true }
+            ],
+            "preview": { "name": "Kindled Obsidian Vault", "phase": "kindled", "heart": 61, "glyphChange": "Adds one inner ring; the keyhole begins to emit light." }
+          }
+        }
+      }
+    },
+    {
+      "method": "sigil.craftWith",
+      "request": {
+        "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+        "params": { "name": "sigil.craftWith", "arguments": { "sigil": { "sigilId": "sig_obsidian_vault" }, "otherSigil": { "sigilId": "sig_mirror_of_inversion" }, "commit": false } }
+      },
+      "response": {
+        "jsonrpc": "2.0", "id": 7,
+        "result": {
+          "content": [{ "type": "text", "text": "Vault + Shadow → 'Obsidian Mirror', a vault-family sigil (rare, 18% chance of mythic)." }],
+          "structuredContent": {
+            "compatible": true,
+            "result": {
+              "name": "Obsidian Mirror",
+              "family": "vault",
+              "rarity": "rare",
+              "rarityRoll": { "base": "rare", "upgradeChance": 0.18, "upgradeTo": "mythic", "rolledAtCommit": true },
+              "description": "A vault that reflects your temptations back at you before you can spend reserves on them.",
+              "lineage": ["genesis:moneyplughub", "forge:mph-root", "parent:sig_obsidian_vault@v1", "parent:sig_mirror_of_inversion@v1", "steward:{{callerUserId}}"],
+              "realmMetadata": {
+                "heart": 61,
+                "soul": "vault/stone/obsidian-mirror#3a9f0c1e",
+                "fateWeave": { "tensionCurve": [0.25, 0.29, 0.36, 0.49, 0.66, 0.79, 0.86, 0.9], "volatility": 0.21 },
+                "cosmicWeb": {
+                  "nodes": [
+                    { "id": "n0", "label": "stone", "weight": 1 },
+                    { "id": "n1", "label": "mirror", "weight": 0.82 },
+                    { "id": "n2", "label": "reserve", "weight": 0.75 },
+                    { "id": "n3", "label": "lock", "weight": 0.6 },
+                    { "id": "n4", "label": "veil", "weight": 0.48 },
+                    { "id": "n5", "label": "keep", "weight": 0.45 }
+                  ],
+                  "edges": [
+                    { "from": "n0", "to": "n1", "strength": 0.88 },
+                    { "from": "n0", "to": "n2", "strength": 0.6 },
+                    { "from": "n0", "to": "n3", "strength": 0.65 },
+                    { "from": "n1", "to": "n4", "strength": 0.7 },
+                    { "from": "n0", "to": "n5", "strength": 0.58 },
+                    { "from": "n3", "to": "n5", "strength": 0.64 }
+                  ]
+                },
+                "dreamforge": { "noise": 0.15, "surrealism": 0.31 },
+                "shadowforge": { "inversion": 0.47, "contrast": 0.82 },
+                "continuum": { "transitions": [
+                  { "from": "dormant", "to": "kindled", "trigger": "task.completed", "easing": "ease-in-out", "durationBeats": 5 },
+                  { "from": "kindled", "to": "awakened", "trigger": "streak.broken", "easing": "spring", "durationBeats": 4 },
+                  { "from": "awakened", "to": "radiant", "trigger": "achievement.unlocked", "easing": "step", "durationBeats": 3 }
+                ] }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "sigil.getReferralIdentity",
+      "request": {
+        "jsonrpc": "2.0", "id": 8, "method": "tools/call",
+        "params": { "name": "sigil.getReferralIdentity", "arguments": { "sigil": { "sigilId": "sig_obsidian_vault" } } }
+      },
+      "response": {
+        "jsonrpc": "2.0", "id": 8,
+        "result": {
+          "content": [{ "type": "text", "text": "Referral code MPH-BSDN-1R1J. Lineage prestige: Rootkeeper (7 active descendants, depth 2)." }],
+          "structuredContent": {
+            "referralCode": "MPH-BSDN-1R1J",
+            "shareUrl": "https://moneyplughub.example/join/MPH-BSDN-1R1J",
+            "lineagePrestige": { "tier": "Rootkeeper", "score": 1340, "activeDescendants": 7, "depth": 2 },
+            "bonuses": { "referrerXp": 300, "refereeXp": 150, "lineageXpShare": 0.05, "starterSigil": "sig_first_stone" }
+          }
+        }
+      }
+    },
+    {
+      "method": "sigil.toSymbol",
+      "request": {
+        "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+        "params": { "name": "sigil.toSymbol", "arguments": { "sigil": { "sigilId": "sig_obsidian_vault" }, "format": "svg-hints" } }
+      },
+      "response": {
+        "jsonrpc": "2.0", "id": 9,
+        "result": {
+          "content": [{ "type": "text", "text": "A faceted obsidian cube with a keyhole of light, in a rare double-ring frame." }],
+          "structuredContent": {
+            "description": "A faceted obsidian cube with a keyhole of light.",
+            "frame": "rare: double ring, 4 cardinal notches",
+            "lineWeight": 2.6,
+            "palette": ["#1B1A22", "#5B4B8A", "#E8E3FF"],
+            "stageOrnaments": [],
+            "altText": "Obsidian Vault sigil: dark faceted cube with a glowing keyhole inside a double ring."
+          }
+        }
+      }
+    }
+  ]
+}

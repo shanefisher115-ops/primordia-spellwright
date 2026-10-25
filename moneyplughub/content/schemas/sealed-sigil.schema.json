@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moneyplughub.example/schemas/2.0/sealed-sigil.schema.json",
+  "title": "Sealed Sigil Envelope",
+  "description": "The portable, verifiable form of a sigil. This is what crosses trust boundaries: MCP responses, exports, trades, and other apps. See docs/cryptographic-sealing.md.",
+  "type": "object",
+  "required": ["format", "payload", "seal"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "mph.sealed-sigil/2" },
+    "payload": { "$ref": "#/$defs/payload" },
+    "seal": { "$ref": "#/$defs/seal" },
+    "lineageProof": { "$ref": "#/$defs/lineageProof" }
+  },
+  "$defs": {
+    "sigilId": { "type": "string", "pattern": "^(sig|usig)_[a-z0-9_]+$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "lineageEntry": {
+      "type": "string",
+      "description": "'genesis:<origin>' | 'forge:<forgeKey>' | 'steward:<userId or {{placeholder}}>' | 'user:<userId>' | 'parent:<sigilId>@v<version>' | 'clan:<clanId>'",
+      "pattern": "^(genesis|forge|steward|user|parent|clan):[A-Za-z0-9_@.{}-]+$"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Every field here is covered by the signature. Anything outside the payload (UI state, counts, timestamps of views) is unsealed and must never be trusted.",
+      "required": ["id", "version", "name", "rarity", "category", "realmMetadata", "referralCode", "lineage", "evolutionStage"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/sigilId" },
+        "version": { "type": "integer", "minimum": 1, "description": "Increments on every re-seal (evolution, lineage growth, referral rotation)." },
+        "name": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "rarity": { "enum": ["common", "uncommon", "rare", "mythic", "primordial"] },
+        "category": { "enum": ["thrift", "vault", "flow", "harvest", "shadow", "dream", "cosmic", "lineage", "primordial"] },
+        "realmMetadata": { "$ref": "realm-metadata.schema.json" },
+        "referralCode": { "type": "string", "pattern": "^MPH-[A-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$" },
+        "lineage": { "type": "array", "items": { "$ref": "#/$defs/lineageEntry" }, "minItems": 1, "maxItems": 64 },
+        "evolutionStage": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "ownerRef": { "type": "string", "pattern": "^uh_[0-9a-f]{16}$", "description": "Salted hash of the owning user ID. The raw user ID is never sealed." },
+        "parents": { "type": "array", "items": { "$ref": "#/$defs/sigilId" }, "maxItems": 2, "description": "Present only on crafted sigils." },
+        "family": { "type": "string", "description": "Forge family for user-created sigils (see user-sigil.schema.json)." }
+      }
+    },
+    "seal": {
+      "type": "object",
+      "required": ["alg", "canonicalization", "keyId", "sealedFields", "payloadDigest", "signature", "sealedAt", "lineageRoot", "prevSealDigest"],
+      "additionalProperties": false,
+      "properties": {
+        "alg": { "const": "Ed25519" },
+        "canonicalization": { "const": "JCS-RFC8785" },
+        "keyId": { "type": "string", "description": "Forge signing key identifier. Public keys are published in the MPH key manifest (/.well-known/mph-sigil-keys.json)." },
+        "sealedFields": { "type": "array", "items": { "type": "string" }, "minItems": 9, "uniqueItems": true },
+        "payloadDigest": { "$ref": "#/$defs/digest", "description": "sha256 over the JCS-canonical JSON of the payload restricted to sealedFields." },
+        "signature": { "type": "string", "description": "base64url Ed25519 signature over the UTF-8 bytes of 'mph-seal-v2\\n' + payloadDigest + '\\n' + lineageRoot + '\\n' + (prevSealDigest || 'null'). Library content ships with a placeholder until signed at deploy time." },
+        "sealedAt": { "type": "string", "format": "date-time" },
+        "lineageRoot": { "$ref": "#/$defs/digest", "description": "Head of the lineage hash chain: L0 = sha256('mph-lineage-v2'), Li = sha256(hex(L(i-1)) + ':' + entry_i)." },
+        "prevSealDigest": { "oneOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }], "description": "payloadDigest of the previous version. null only for version 1. Forms the evolution seal chain." },
+        "ownerCountersignature": {
+          "type": "object",
+          "description": "Optional. The owner's device key signs the same message to prove consent for trades and transfers.",
+          "required": ["keyId", "signature"],
+          "properties": { "keyId": { "type": "string" }, "signature": { "type": "string" } }
+        }
+      }
+    },
+    "lineageProof": {
+      "type": "object",
+      "description": "Optional intermediate chain links so a verifier can prove a prefix (e.g. 'this sigil descends from X') without the full history.",
+      "properties": {
+        "links": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+      }
+    }
+  }
+}

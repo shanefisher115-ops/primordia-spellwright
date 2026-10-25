@@ -1,0 +1,120 @@
+// The server-side game authority. Clients send events ("I completed task X"); this module runs the
+// same rules as the browser against the server's copy of the account, and only it can unlock
+// achievements and sign receipts.
+import { createGame } from "../public/js/game.js";
+import { chainEvents, issueReceipt } from "./receipts.mjs";
+
+const SAVINGS_KINDS = ["general", "emergency", "side-income", "subscription"];
+const str = (v, max) => String(v ?? "").trim().slice(0, max);
+const num = v => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
+
+export class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+// Each handler validates its own input and calls one game action. Nothing else is reachable.
+const HANDLERS = {
+  "profile.create": (g, b) => {
+    if (g.state.profile) throw new HttpError(409, "This account already has a profile.");
+    const name = str(b.name, 32);
+    if (!name) throw new HttpError(400, "A name is required.");
+    if (!g.classes.some(c => c.id === b.classId)) throw new HttpError(400, "Unknown identity class.");
+    return g.startJourney({ name, classId: b.classId, monthlyExpenses: num(b.monthlyExpenses) });
+  },
+  "profile.update": (g, b) => {
+    requireProfile(g);
+    const patch = {};
+    if (b.name !== undefined && str(b.name, 32)) patch.name = str(b.name, 32);
+    if (b.classId !== undefined) {
+      if (!g.classes.some(c => c.id === b.classId)) throw new HttpError(400, "Unknown identity class.");
+      patch.classId = b.classId;
+    }
+    if (b.monthlyExpenses !== undefined) patch.monthlyExpenses = num(b.monthlyExpenses);
+    return g.updateProfile(patch);
+  },
+  "task.complete": (g, b) => { requireProfile(g); return g.completeTask(str(b.taskId, 40)); },
+  "savings.self-report": (g, b) => {
+    requireProfile(g);
+    if (!SAVINGS_KINDS.includes(b.kind)) throw new HttpError(400, "Unknown savings type.");
+    return g.logSavings({ amount: b.amount, kind: b.kind, note: str(b.note, 120) });
+  },
+  "sigil.equip": (g, b) => { requireProfile(g); return g.equip(str(b.sigilId, 40)); },
+  "sigil.unequip": (g, b) => { requireProfile(g); return g.unequip(str(b.sigilId, 40)); },
+  "sigil.evolve": (g, b) => { requireProfile(g); return g.evolve(str(b.sigilId, 40)); },
+  "sigil.invoke": (g, b) => { requireProfile(g); return g.invoke(str(b.sigilId, 40)); },
+  "sigil.verify": async (g, b) => {
+    requireProfile(g);
+    const id = str(b.sigilId, 40);
+    if (!g.content.sigilById[id]) throw new HttpError(404, "Unknown sigil.");
+    return g.verify(id);
+  },
+};
+function requireProfile(g) { if (!g.state.profile) throw new HttpError(409, "Create a profile first."); }
+
+export function createAuthority({ store, keys, loadContent, dev }) {
+  const environment = dev ? "development" : "production";
+
+  async function open(user) {
+    const content = await loadContent();
+    const game = createGame(content, {
+      mode: "authority",
+      allowTimeTravel: dev,
+      storage: { load: () => user.state, save: s => { user.state = s; } },
+      onUnlock: (achievement, bindings, state) => issueReceipt({ keys, userRef: user.userRef, achievement, bindings, state, environment }),
+    });
+    return game;
+  }
+  async function commit(user, game) {
+    user.state = game.state;
+    chainEvents(user.state);
+    await store.save(user);
+  }
+
+  return {
+    environment,
+    async state(userId) {
+      return store.withUser(userId, async () => {
+        const user = await store.load(userId);
+        const game = await open(user);
+        return { userRef: user.userRef, state: game.state };
+      });
+    },
+
+    async event(userId, body) {
+      return store.withUser(userId, async () => {
+        const user = await store.load(userId);
+        const game = await open(user);
+        let result;
+        if (body.type === "account.reset") {
+          // Starting over revokes every receipt the old progress earned.
+          await store.revoke(Object.values(game.state.receipts || {}).map(r => r.payload.receiptId));
+          game.reset();
+          result = { ok: true, notices: [] };
+        } else if (body.type === "clock.advance") {
+          if (!dev) throw new HttpError(403, "Time travel is disabled on this server.");
+          result = game.advanceDay();
+        } else {
+          const handler = HANDLERS[body.type];
+          if (!handler) throw new HttpError(400, `Unknown event type: ${String(body.type).slice(0, 40)}`);
+          result = await handler(game, body);
+        }
+        await commit(user, game);
+        return { result, state: game.state };
+      });
+    },
+
+    // From a linked-account provider (or the dev simulator). The client can never call this path
+    // with source "provider": it requires the provider token.
+    async evidence(userId, records, source) {
+      return store.withUser(userId, async () => {
+        const user = await store.load(userId);
+        const game = await open(user);
+        if (!game.state.profile) throw new HttpError(409, "That account has no profile yet.");
+        const result = game.addEvidence(records, source);
+        if (!result.ok) throw new HttpError(400, result.reason);
+        await commit(user, game);
+        return { result, state: game.state };
+      });
+    },
+  };
+}

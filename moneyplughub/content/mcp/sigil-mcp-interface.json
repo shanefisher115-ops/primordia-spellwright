@@ -1,0 +1,271 @@
+{
+  "interface": "mph.sigil/2.0",
+  "description": "MCP surface for MoneyPlugHub sigils. Each sigil is an MCP resource (sigil://moneyplughub/{sigilId}), and the eight sigil methods are MCP tools that take a sigil reference. See docs/mcp-sigils.md.",
+  "server": {
+    "name": "moneyplughub-sigils",
+    "version": "2.0.0",
+    "protocol": "MCP (JSON-RPC 2.0)",
+    "capabilities": { "tools": { "listChanged": true }, "resources": { "subscribe": true, "listChanged": true } }
+  },
+  "resourceTemplates": [
+    {
+      "uriTemplate": "sigil://moneyplughub/{sigilId}",
+      "name": "sigil",
+      "description": "Sealed sigil envelope (mph.sealed-sigil/2) plus unsealed presentation fields.",
+      "mimeType": "application/vnd.mph.sealed-sigil+json"
+    },
+    {
+      "uriTemplate": "sigil://moneyplughub/{sigilId}/realm",
+      "name": "sigil-realm",
+      "description": "Expanded realm description (the same output as sigil.expandRealm with detail=standard).",
+      "mimeType": "application/json"
+    }
+  ],
+  "$defs": {
+    "sigilRef": {
+      "description": "Identify a sigil by id (server-held copy) or by passing a full sealed envelope (portable, cross-app). When both are given, the envelope must match the id.",
+      "type": "object",
+      "properties": {
+        "sigilId": { "type": "string", "pattern": "^(sig|usig)_[a-z0-9_]+$" },
+        "sealed": { "$ref": "../schemas/sealed-sigil.schema.json" }
+      },
+      "anyOf": [{ "required": ["sigilId"] }, { "required": ["sealed"] }]
+    },
+    "verification": {
+      "type": "object",
+      "required": ["valid", "checks"],
+      "properties": {
+        "valid": { "type": "boolean" },
+        "checks": {
+          "type": "object",
+          "required": ["schema", "digest", "signature", "keyTrusted", "lineageIntact", "sealChain", "referralBound", "notRevoked"],
+          "properties": {
+            "schema": { "type": "boolean" },
+            "digest": { "type": "boolean" },
+            "signature": { "type": "boolean" },
+            "keyTrusted": { "type": "boolean" },
+            "lineageIntact": { "type": "boolean" },
+            "sealChain": { "type": "boolean" },
+            "referralBound": { "type": "boolean" },
+            "notRevoked": { "type": "boolean" }
+          }
+        },
+        "keyId": { "type": "string" },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "failures": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "sigil.inspect",
+      "title": "Inspect sigil",
+      "description": "Return the sigil's metadata, lineage, rarity, seal and referral identity. Read-only.",
+      "annotations": { "readOnlyHint": true, "idempotentHint": true },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sigil": { "$ref": "#/$defs/sigilRef" },
+          "include": { "type": "array", "items": { "enum": ["lore", "realm", "seal", "lineage", "referral", "glyph"] } }
+        },
+        "required": ["sigil"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["id", "name", "rarity", "category", "version", "evolutionStage", "lineage", "seal", "referralCode"],
+        "properties": {
+          "id": { "type": "string" }, "name": { "type": "string" }, "rarity": { "type": "string" }, "category": { "type": "string" },
+          "version": { "type": "integer" }, "evolutionStage": { "type": "integer" },
+          "description": { "type": "string" }, "lore": { "type": "string" },
+          "lineage": { "type": "array", "items": { "type": "string" } },
+          "seal": { "$ref": "../schemas/sealed-sigil.schema.json#/$defs/seal" },
+          "referralCode": { "type": "string" },
+          "sealVerifiedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      }
+    },
+    {
+      "name": "sigil.verify",
+      "title": "Verify sigil seal",
+      "description": "Verify the cryptographic seal, the lineage hash chain, the evolution seal chain, the referral binding and revocation status. Read-only. Never mutates trust state.",
+      "annotations": { "readOnlyHint": true, "idempotentHint": true },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sigil": { "$ref": "#/$defs/sigilRef" },
+          "requireOwnerCountersignature": { "type": "boolean", "default": false },
+          "assertDescendsFrom": { "type": "string", "description": "Optional lineage entry the sigil must contain (prefix proof)." }
+        },
+        "required": ["sigil"]
+      },
+      "outputSchema": { "$ref": "#/$defs/verification" }
+    },
+    {
+      "name": "sigil.expandRealm",
+      "title": "Expand realm",
+      "description": "Expand the sigil's compressed realmMetadata into a full descriptive realm: regions, atmosphere, inhabitants, arcs and phase states.",
+      "annotations": { "readOnlyHint": true, "idempotentHint": true },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sigil": { "$ref": "#/$defs/sigilRef" },
+          "detail": { "enum": ["brief", "standard", "full"], "default": "standard" },
+          "phase": { "enum": ["dormant", "kindled", "awakened", "radiant", "ascendant", "transcendent"], "description": "Render the realm at a specific continuum phase. Defaults to the phase that matches evolutionStage." }
+        },
+        "required": ["sigil"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["soul", "phase", "atmosphere", "regions", "arc"],
+        "properties": {
+          "soul": { "type": "string" },
+          "phase": { "type": "string" },
+          "atmosphere": { "type": "object", "properties": { "light": { "type": "string" }, "texture": { "type": "string" }, "realism": { "type": "string" }, "shadow": { "type": "string" } } },
+          "regions": { "type": "array", "items": { "type": "object", "properties": { "motif": { "type": "string" }, "prominence": { "type": "number" }, "description": { "type": "string" }, "connectsTo": { "type": "array", "items": { "type": "string" } } } } },
+          "arc": { "type": "object", "properties": { "shape": { "type": "string" }, "volatility": { "type": "string" }, "beats": { "type": "array", "items": { "type": "string" } } } },
+          "transitions": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    {
+      "name": "sigil.invoke",
+      "title": "Invoke sigil",
+      "description": "Run the sigil's symbolic behavior against the caller's current financial context and return a narrative effect plus suggested actions. Invocation is symbolic only. It never moves money or changes balances. Counts toward invocation stats.",
+      "annotations": { "readOnlyHint": false, "idempotentHint": false, "destructiveHint": false },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sigil": { "$ref": "#/$defs/sigilRef" },
+          "intent": { "type": "string", "maxLength": 200, "description": "Optional free-text focus, e.g. 'help me stay under my grocery budget'." },
+          "context": {
+            "type": "object",
+            "description": "Optional summarized context. Never send raw account numbers or credentials.",
+            "properties": {
+              "streak": { "type": "integer" }, "level": { "type": "integer" },
+              "monthSpendVsBudget": { "type": "number", "description": "Ratio, e.g. 0.82 = 82% of budget used." },
+              "topCategories": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "required": ["sigil"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["effect", "omen", "suggestedTasks"],
+        "properties": {
+          "effect": { "type": "string" },
+          "omen": { "type": "string", "description": "One-line symbolic reading." },
+          "suggestedTasks": { "type": "array", "items": { "type": "string", "pattern": "^task_[a-z]+_[0-9]{3}$" }, "maxItems": 3 },
+          "realmDelta": { "type": "object", "description": "Transient visual changes; not sealed." },
+          "cooldownSeconds": { "type": "integer" }
+        }
+      }
+    },
+    {
+      "name": "sigil.evolve",
+      "title": "Preview / perform evolution",
+      "description": "Return the next evolution state based on lineage, XP and rarity. With commit=false (default), it previews. With commit=true, it re-seals the sigil as version+1 if the requirements are met.",
+      "annotations": { "readOnlyHint": false, "idempotentHint": true, "destructiveHint": false },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sigil": { "$ref": "#/$defs/sigilRef" },
+          "commit": { "type": "boolean", "default": false }
+        },
+        "required": ["sigil"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["currentStage", "nextStage", "eligible", "requirements"],
+        "properties": {
+          "currentStage": { "type": "integer" },
+          "nextStage": { "type": ["integer", "null"] },
+          "eligible": { "type": "boolean" },
+          "requirements": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string" }, "required": { "type": "number" }, "current": { "type": "number" }, "met": { "type": "boolean" } } } },
+          "preview": { "type": "object", "properties": { "name": { "type": "string" }, "phase": { "type": "string" }, "heart": { "type": "number" }, "glyphChange": { "type": "string" } } },
+          "sealed": { "$ref": "../schemas/sealed-sigil.schema.json", "description": "Present only when commit=true and eligible." }
+        }
+      }
+    },
+    {
+      "name": "sigil.craftWith",
+      "title": "Craft with another sigil",
+      "description": "Return the merged sigil definition from combining two owned sigils (symbolic description). With commit=true, it spends a forge charge and seals the result. Parents stay owned; they are marked as 'echoed', not consumed.",
+      "annotations": { "readOnlyHint": false, "idempotentHint": false, "destructiveHint": false },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sigil": { "$ref": "#/$defs/sigilRef" },
+          "otherSigil": { "$ref": "#/$defs/sigilRef" },
+          "name": { "type": "string", "maxLength": 32, "description": "Optional proposed name; the forge generates one otherwise." },
+          "commit": { "type": "boolean", "default": false }
+        },
+        "required": ["sigil", "otherSigil"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["compatible", "result"],
+        "properties": {
+          "compatible": { "type": "boolean" },
+          "reason": { "type": "string" },
+          "result": { "type": "object", "properties": { "name": { "type": "string" }, "family": { "type": "string" }, "rarity": { "type": "string" }, "rarityRoll": { "type": "object" }, "realmMetadata": { "$ref": "../schemas/realm-metadata.schema.json" }, "lineage": { "type": "array", "items": { "type": "string" } }, "description": { "type": "string" } } },
+          "sealed": { "$ref": "../schemas/sealed-sigil.schema.json" }
+        }
+      }
+    },
+    {
+      "name": "sigil.getReferralIdentity",
+      "title": "Referral identity",
+      "description": "Return the referral code, lineage prestige and referral bonuses tied to this sigil.",
+      "annotations": { "readOnlyHint": true, "idempotentHint": true },
+      "inputSchema": { "type": "object", "properties": { "sigil": { "$ref": "#/$defs/sigilRef" } }, "required": ["sigil"] },
+      "outputSchema": {
+        "type": "object",
+        "required": ["referralCode", "shareUrl", "lineagePrestige", "bonuses"],
+        "properties": {
+          "referralCode": { "type": "string" },
+          "shareUrl": { "type": "string", "format": "uri" },
+          "lineagePrestige": { "type": "object", "properties": { "tier": { "type": "string" }, "score": { "type": "number" }, "activeDescendants": { "type": "integer" }, "depth": { "type": "integer" } } },
+          "bonuses": { "type": "object", "properties": { "referrerXp": { "type": "integer" }, "refereeXp": { "type": "integer" }, "lineageXpShare": { "type": "number" }, "starterSigil": { "type": "string" } } }
+        }
+      }
+    },
+    {
+      "name": "sigil.toSymbol",
+      "title": "Glyph description",
+      "description": "Return the sigil's glyph/icon description and render hints. Optionally includes an SVG path.",
+      "annotations": { "readOnlyHint": true, "idempotentHint": true },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sigil": { "$ref": "#/$defs/sigilRef" },
+          "format": { "enum": ["text", "svg-hints", "svg"], "default": "text" }
+        },
+        "required": ["sigil"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["description", "frame", "lineWeight", "palette"],
+        "properties": {
+          "description": { "type": "string" },
+          "frame": { "type": "string" },
+          "lineWeight": { "type": "number" },
+          "palette": { "type": "array", "items": { "type": "string" } },
+          "stageOrnaments": { "type": "array", "items": { "type": "string" } },
+          "svg": { "type": "string" },
+          "altText": { "type": "string" }
+        }
+      }
+    }
+  ],
+  "errors": [
+    { "code": -32602, "name": "InvalidParams", "when": "sigilRef missing, malformed, or id and envelope disagree." },
+    { "code": 4001, "name": "SealInvalid", "when": "Mutating method (invoke, evolve commit, craftWith commit) called on a sigil whose verification fails." },
+    { "code": 4002, "name": "NotOwner", "when": "Mutating method called by a principal who doesn't own the sigil." },
+    { "code": 4003, "name": "Revoked", "when": "Sigil or its signing key appears on the revocation list." },
+    { "code": 4004, "name": "EvolutionLocked", "when": "commit=true but requirements are not met." },
+    { "code": 4005, "name": "IncompatibleCraft", "when": "craftWith on a forbidden pair (see docs/sigil-forge.md#crafting)." },
+    { "code": 4006, "name": "NoForgeCharges", "when": "Commit requires a forge charge and the caller has none." },
+    { "code": 4029, "name": "InvokeCooldown", "when": "Same sigil invoked again inside its cooldown." }
+  ]
+}

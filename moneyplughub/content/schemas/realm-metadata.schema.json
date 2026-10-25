@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moneyplughub.example/schemas/2.0/realm-metadata.schema.json",
+  "title": "Sigil Realm Metadata",
+  "description": "The compressed realm a sigil encodes. Expanded by sigil.expandRealm(); produced by the realm->sigil compression rules (docs/compression.md).",
+  "type": "object",
+  "required": ["heart", "soul", "fateWeave", "cosmicWeb", "dreamforge", "shadowforge", "continuum"],
+  "additionalProperties": false,
+  "properties": {
+    "heart": {
+      "description": "Core intensity of the realm, 0-100. Drives light level, pulse rate and the sigil's evolution energy. Floors are set by rarity: common 20, uncommon 35, rare 55, mythic 75, primordial 92.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "soul": {
+      "description": "Identity signature: '<family>/<dominantMotif>/<name-slug>#<8-hex topology digest>'. It stays the same across evolutions. Changing it means the sigil is a different entity.",
+      "type": "string",
+      "pattern": "^[a-z]+/[a-z-]+/[a-z0-9-]+#[0-9a-f]{8}$"
+    },
+    "fateWeave": {
+      "description": "The realm's narrative tension over time.",
+      "type": "object",
+      "required": ["tensionCurve", "volatility"],
+      "additionalProperties": false,
+      "properties": {
+        "tensionCurve": {
+          "description": "Exactly 8 normalized samples (0-1) of tension across the realm's arc, from first to last beat.",
+          "type": "array",
+          "items": { "type": "number", "minimum": 0, "maximum": 1 },
+          "minItems": 8,
+          "maxItems": 8
+        },
+        "volatility": {
+          "description": "0-1. How far the realm may deviate from its curve when it reacts to user events (streak breaks, windfalls).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "cosmicWeb": {
+      "description": "Topology of the realm: motifs (nodes) and the bonds between them (edges). Node n0 is always the hub/dominant motif.",
+      "type": "object",
+      "required": ["nodes", "edges"],
+      "additionalProperties": false,
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "weight"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^n[0-9]{1,2}$" },
+              "label": { "type": "string", "pattern": "^[a-z][a-z-]*$", "maxLength": 32 },
+              "weight": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "required": ["from", "to", "strength"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "type": "string", "pattern": "^n[0-9]{1,2}$" },
+              "to": { "type": "string", "pattern": "^n[0-9]{1,2}$" },
+              "strength": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "dreamforge": {
+      "description": "The realm's imaginative or unreal layer.",
+      "type": "object",
+      "required": ["noise", "surrealism"],
+      "additionalProperties": false,
+      "properties": {
+        "noise": { "description": "0-1. Texture, grain and procedural variation.", "type": "number", "minimum": 0, "maximum": 1 },
+        "surrealism": { "description": "0-1. How far the realm departs from physical plausibility (floating islands, impossible geometry).", "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "shadowforge": {
+      "description": "The realm's shadow layer: the debts, temptations and fears that the sigil confronts.",
+      "type": "object",
+      "required": ["inversion", "contrast"],
+      "additionalProperties": false,
+      "properties": {
+        "inversion": { "description": "0-1. How much of the realm is a mirrored shadow-world. Shadow-family sigils run high.", "type": "number", "minimum": 0, "maximum": 1 },
+        "contrast": { "description": "0-1. Separation between light and dark regions; also drives glyph line weight.", "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "continuum": {
+      "description": "Phase transitions the realm can undergo. They map to sigil evolution stages.",
+      "type": "object",
+      "required": ["transitions"],
+      "additionalProperties": false,
+      "properties": {
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["from", "to", "trigger", "easing"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "$ref": "#/$defs/phase" },
+              "to": { "$ref": "#/$defs/phase" },
+              "trigger": {
+                "type": "string",
+                "enum": ["streak.extended", "xp.threshold", "lineage.grew", "task.completed", "achievement.unlocked", "savings.milestone", "season.turned", "craft.performed", "streak.broken", "prestige.reset"]
+              },
+              "easing": { "type": "string", "enum": ["linear", "ease-in", "ease-out", "ease-in-out", "step", "spring"] },
+              "durationBeats": { "type": "integer", "minimum": 1, "maximum": 16 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "phase": { "type": "string", "enum": ["dormant", "kindled", "awakened", "radiant", "ascendant", "transcendent"] }
+  }
+}

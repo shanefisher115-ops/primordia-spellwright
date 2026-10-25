@@ -1,0 +1,21 @@
+{
+  "name": "@primordia/moneyplughub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sovereign MoneyPlugHub engine and Text-to-Realm Blender/Unreal/Resolve pipeline. Zero runtime dependencies.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "realm": "node dist/pipelines/master-orchestrator.js",
+    "web": "node web/server.mjs",
+    "web:dev": "node web/server.mjs --dev"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.0"
+  }
+}

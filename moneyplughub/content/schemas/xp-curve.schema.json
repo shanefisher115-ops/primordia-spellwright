@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moneyplughub.example/schemas/2.0/xp-curve.schema.json",
+  "title": "XP Curve and Level Table",
+  "type": "object",
+  "required": ["version", "formula", "tiers", "levels"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string" },
+    "formula": {
+      "type": "object",
+      "required": ["xpToNext", "maxLevel", "totalXpToMax"],
+      "properties": { "xpToNext": { "type": "string" }, "maxLevel": { "const": 100 }, "totalXpToMax": { "type": "integer" }, "pacingNote": { "type": "string" } }
+    },
+    "tiers": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["tier", "levels", "description", "sigilsUnlockable"],
+        "properties": {
+          "tier": { "type": "string" },
+          "levels": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 },
+          "description": { "type": "string" },
+          "sigilsUnlockable": { "type": "array", "items": { "type": "string", "pattern": "^sig_[a-z0-9_]+$" } }
+        }
+      }
+    },
+    "levels": {
+      "type": "array",
+      "minItems": 100,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": ["level", "title", "tier", "cumulativeXp", "xpToNext", "rewards"],
+        "properties": {
+          "level": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "title": { "type": "string" },
+          "tier": { "type": "string" },
+          "cumulativeXp": { "type": "integer", "minimum": 0 },
+          "xpToNext": { "type": ["integer", "null"] },
+          "rewards": {
+            "type": "object",
+            "properties": {
+              "forgeCharges": { "type": "integer" },
+              "sigilSlots": { "type": "integer" },
+              "cosmetics": { "type": "array", "items": { "type": "string" } },
+              "sigilsUnlockable": { "type": "array", "items": { "type": "string" } },
+              "xpMultiplierBonus": { "type": "number" },
+              "prestigeUnlocked": { "type": "boolean" },
+              "guaranteedSigil": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  }
+}

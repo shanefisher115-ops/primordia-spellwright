@@ -1,0 +1,110 @@
+{
+  "endpoint": "GET /achievements?include=progress",
+  "request": {
+    "query": {
+      "include": "progress",
+      "limit": 5
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "ach_streak_60d",
+          "title": "Two Moons Unbroken",
+          "description": "Maintain a 60-day activity streak.",
+          "type": "streak",
+          "unlockCondition": "stats.streak.longest >= 60",
+          "evidence": "system",
+          "xpReward": 800,
+          "sigilReward": "sig_ninefold_streak",
+          "rarity": "rare",
+          "unlocked": true,
+          "progress": {
+            "current": 63,
+            "target": 60
+          },
+          "unlockedAt": "2026-09-30T11:20:00Z"
+        },
+        {
+          "id": "ach_savings_ef_3mo",
+          "title": "Obsidian Walls",
+          "description": "Hold three months of essential expenses in your emergency fund.",
+          "type": "savings",
+          "unlockCondition": "stats.savings.emergencyMonths >= 3",
+          "evidence": "verified",
+          "xpReward": 1500,
+          "sigilReward": "sig_obsidian_vault",
+          "rarity": "rare",
+          "unlocked": true,
+          "progress": {
+            "current": 3.1,
+            "target": 3
+          },
+          "unlockedAt": "2026-09-30T11:20:00Z"
+        },
+        {
+          "id": "ach_streak_90d",
+          "title": "Thread of Fate",
+          "description": "Maintain a 90-day activity streak.",
+          "type": "streak",
+          "unlockCondition": "stats.streak.longest >= 90",
+          "evidence": "system",
+          "xpReward": 1200,
+          "sigilReward": "sig_fateweavers_loom",
+          "rarity": "rare",
+          "unlocked": false,
+          "progress": {
+            "current": 41,
+            "target": 90
+          },
+          "unlockedAt": null
+        },
+        {
+          "id": "ach_lineage_referral_5",
+          "title": "Five Roots",
+          "description": "Refer 5 active members.",
+          "type": "lineage",
+          "unlockCondition": "stats.lineage.activeReferrals >= 5",
+          "evidence": "system",
+          "xpReward": 1000,
+          "sigilReward": "sig_rootbound_lineage",
+          "rarity": "rare",
+          "unlocked": true,
+          "progress": {
+            "current": 7,
+            "target": 5
+          },
+          "unlockedAt": "2026-09-30T11:20:00Z"
+        },
+        {
+          "id": "ach_sigil_forge_1",
+          "title": "Dreamwright",
+          "description": "Forge your first custom sigil and have it sealed.",
+          "type": "sigil",
+          "unlockCondition": "stats.sigils.forged >= 1",
+          "evidence": "system",
+          "xpReward": 500,
+          "sigilReward": "sig_dreamwrights_quill",
+          "rarity": "rare",
+          "unlocked": false,
+          "progress": {
+            "current": 0,
+            "target": 1
+          },
+          "unlockedAt": null
+        }
+      ],
+      "summary": {
+        "unlocked": 37,
+        "total": 121
+      },
+      "page": {
+        "limit": 5,
+        "nextCursor": "YWNoX3N0cmVha18xODBk",
+        "total": 121
+      }
+    }
+  }
+}

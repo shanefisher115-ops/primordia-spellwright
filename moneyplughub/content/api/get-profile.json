@@ -1,0 +1,130 @@
+{
+  "endpoint": "GET /profile",
+  "request": {
+    "headers": {
+      "Authorization": "Bearer <session token>"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "userRef": "uh_7f3a91c2e05b4d18",
+      "displayName": "Wren",
+      "identityClass": {
+        "id": "guardian",
+        "name": "Guardian",
+        "path": "vault"
+      },
+      "level": {
+        "current": 43,
+        "title": "Warden IV",
+        "tier": "Warden",
+        "xpIntoLevel": 2140,
+        "xpToNext": 2360,
+        "lifetimeXp": 48760
+      },
+      "prestige": {
+        "rank": 0,
+        "multiplier": 1.0
+      },
+      "streak": {
+        "current": 41,
+        "longest": 63,
+        "shields": {
+          "streakShield": 1,
+          "goldenShield": 0
+        },
+        "restDaysLeftThisMonth": 3
+      },
+      "mastery": {
+        "micro": {
+          "rank": 5,
+          "completions": 133
+        },
+        "daily": {
+          "rank": 5,
+          "completions": 212
+        },
+        "weekly": {
+          "rank": 4,
+          "completions": 71
+        },
+        "monthly": {
+          "rank": 3,
+          "completions": 27
+        },
+        "structural": {
+          "rank": 3,
+          "completions": 6
+        },
+        "lifestyle": {
+          "rank": 3,
+          "completions": 31
+        }
+      },
+      "identityPath": {
+        "family": "vault",
+        "crest": "Keyhole",
+        "rank": "Obsidian Keeper",
+        "familySigilXp": 9120
+      },
+      "savings": {
+        "total": 6840,
+        "emergencyMonths": 3.1,
+        "savingsRate": 0.18,
+        "currency": "USD"
+      },
+      "equippedSigil": {
+        "id": "sig_obsidian_vault",
+        "name": "Obsidian Vault",
+        "rarity": "rare",
+        "category": "vault",
+        "evolutionStage": 0,
+        "version": 1,
+        "referralCode": "MPH-BSDN-1R1J",
+        "soul": "vault/stone/obsidian-vault#cc476b45",
+        "payloadDigest": "sha256:08dc3af480d1901b77daa403e5494a27f6572da3d50c1c70fb02f174d6839448",
+        "glyph": "A faceted obsidian cube with a keyhole of light.",
+        "mcpUri": "sigil://moneyplughub/sig_obsidian_vault"
+      },
+      "sigils": {
+        "owned": 14,
+        "byRarity": {
+          "common": 8,
+          "uncommon": 5,
+          "rare": 1,
+          "mythic": 0,
+          "primordial": 0
+        },
+        "forgeCharges": 3
+      },
+      "achievements": {
+        "unlocked": 37,
+        "total": 121,
+        "latest": [
+          "ach_savings_ef_3mo",
+          "ach_streak_60d"
+        ]
+      },
+      "lineage": {
+        "referralCode": "MPH-BSDN-1R1J",
+        "activeDescendants": 7,
+        "depth": 2,
+        "lineagePrestige": {
+          "tier": "Rootkeeper",
+          "score": 1340
+        },
+        "referralTier": "Beacon"
+      },
+      "xpModifiers": {
+        "streak": 0.41,
+        "mastery": 0.1,
+        "identityClassAffinity": 0.1,
+        "lineage": 0.04,
+        "levelMilestones": 0.05,
+        "additiveTotal": 0.7,
+        "multiplier": 1.0
+      }
+    }
+  }
+}

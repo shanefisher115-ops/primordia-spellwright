@@ -1,0 +1,64 @@
+{
+  "endpoint": "POST /unlock-achievement",
+  "request": {
+    "body": {
+      "achievementId": "ach_savings_ef_3mo",
+      "trigger": {
+        "event": "savings.updated",
+        "at": "2026-10-16T14:05:00Z"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "achievement": {
+        "id": "ach_savings_ef_3mo",
+        "title": "Obsidian Walls",
+        "description": "Hold three months of essential expenses in your emergency fund.",
+        "type": "savings",
+        "unlockCondition": "stats.savings.emergencyMonths >= 3",
+        "evidence": "verified",
+        "xpReward": 1500,
+        "sigilReward": "sig_obsidian_vault",
+        "rarity": "rare"
+      },
+      "evaluated": {
+        "expression": "stats.savings.emergencyMonths >= 3",
+        "bindings": {
+          "stats.savings.emergencyMonths": 3.1
+        },
+        "result": true
+      },
+      "rewards": {
+        "xp": 1500,
+        "sigil": {
+          "id": "sig_obsidian_vault",
+          "name": "Obsidian Vault",
+          "rarity": "rare",
+          "category": "vault",
+          "evolutionStage": 0,
+          "version": 1,
+          "referralCode": "MPH-BSDN-1R1J",
+          "soul": "vault/stone/obsidian-vault#cc476b45",
+          "payloadDigest": "sha256:08dc3af480d1901b77daa403e5494a27f6572da3d50c1c70fb02f174d6839448",
+          "glyph": "A faceted obsidian cube with a keyhole of light.",
+          "mcpUri": "sigil://moneyplughub/sig_obsidian_vault"
+        },
+        "sigilAlreadyOwned": true,
+        "duplicateSigilConversion": {
+          "sigilXp": 1000,
+          "note": "Duplicate sigils convert to sigil XP on the owned copy"
+        }
+      },
+      "lineageNotified": [
+        {
+          "ancestorRef": "uh_02bd44e19a7c6f30",
+          "ancestorXp": 100,
+          "reason": "descendant unlocked a rare+ achievement"
+        }
+      ]
+    }
+  },
+  "notes": "Achievements are granted only by the server's condition evaluator, after the events that satisfy them; no endpoint accepts a client claim of an unlock. This endpoint only re-evaluates a specific achievement on the server: 409 if it's already unlocked, or 422 with the failing bindings if the condition is false. Every unlock returns a signed receipt (schemas/achievement-receipt.schema.json, docs/achievement-proofs.md)."
+}

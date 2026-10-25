@@ -1,0 +1,24 @@
+{
+  "name": "primordia-realm-bridge",
+  "version": "1.0.0",
+  "description": "PrimordiaOS -> Unreal Engine WebSocket bridge (PRS-1 packets on ws://127.0.0.1:7777)",
+  "type": "module",
+  "main": "src/server.js",
+  "bin": {
+    "primordia-realm-bridge": "src/server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "watch": "node examples/watch-client.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "kokoro-js": "^1.2.1"
+  }
+}

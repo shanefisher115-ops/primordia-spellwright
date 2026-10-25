@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moneyplughub.example/schemas/2.0/achievement.schema.json",
+  "title": "Achievement",
+  "type": "object",
+  "required": ["id", "title", "description", "type", "unlockCondition", "evidence", "xpReward", "sigilReward", "rarity"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^ach_(streak|milestone|sigil|xp|savings|behavioral|lineage)_[a-z0-9_]+$" },
+    "title": { "type": "string", "maxLength": 60 },
+    "description": { "type": "string", "maxLength": 200 },
+    "type": { "type": "string", "enum": ["streak", "milestone", "sigil", "xp", "savings", "behavioral", "lineage"] },
+    "unlockCondition": {
+      "type": "string",
+      "description": "Expression in the MPH Condition DSL (docs/achievements.md#condition-dsl). Evaluated after every progression event and must return a boolean."
+    },
+    "evidence": {
+      "enum": ["system", "verified"],
+      "description": "What the condition's inputs must come from for a server to grant it (docs/achievement-proofs.md). 'system': only activity the server recorded and timestamped itself. 'verified': also needs data from a linked-account provider; self-reported amounts never count."
+    },
+    "xpReward": { "type": "integer", "minimum": 0, "description": "Zero for XP and level achievements, which would otherwise feed back into themselves." },
+    "sigilReward": { "type": ["string", "null"], "pattern": "^sig_[a-z0-9_]+$" },
+    "rarity": { "type": "string", "enum": ["common", "uncommon", "rare", "mythic", "primordial"] }
+  }
+}

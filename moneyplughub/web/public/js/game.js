@@ -1,0 +1,554 @@
+// Game rules and actions for MoneyPlugHub. Rules follow content/data/progression.json, xp-curve.json
+// and forge-config.json. The same code runs in three modes:
+//   local     - browser-only demo. Progress in localStorage, unverified, no receipts.
+//   authority - runs on the server (web/server). Server clock, verified stats only from provider
+//               evidence, and every unlock goes through opts.onUnlock to get a signed receipt.
+//   mirror    - the client's read-only copy of server state; actions are sent to the server instead.
+// Lineage, crafting and trading are not simulated.
+import { evaluate } from "./dsl.js";
+import { verifySigil } from "./seal.js";
+
+const SAVE_KEY = "mph.save.v1";
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const RARITIES = ["common", "uncommon", "rare", "mythic", "primordial"];
+const DECAY = [1, 0.5, 0.25, 0];
+const PERIOD = { micro: HOUR, weekly: 7 * DAY, monthly: 30 * DAY, lifestyle: 30 * DAY };
+const MASTERY = { default: [0, 5, 15, 25, 60, 100], structural: [0, 1, 3, 5, 12, 20] };
+const MASTERY_NAMES = ["Untried", "Novice", "Apprentice", "Adept", "Expert", "Master"];
+const STAGE_LEVEL_OFFSET = [0, 0, 5, 12, 20, 30];
+const SOFT_CAP = 1500, SOFT_CAP_RATE = 0.25;
+const INVOKE_COOLDOWN = HOUR;
+
+// Which task tags feed sigil XP to which family. Cosmic and primordial sigils draw from every task.
+export const FAMILY_TAGS = {
+  thrift: ["behavior", "shopping", "lifestyle", "food", "home", "utilities", "transport"],
+  vault: ["saving", "emergency-fund", "insurance", "security"],
+  flow: ["budgeting", "automation", "planning", "tracking", "bills"],
+  harvest: ["income", "learning", "food"],
+  shadow: ["debt", "subscriptions"],
+  dream: ["reflection", "goals", "learning"],
+  lineage: ["social"],
+};
+const ALL_TASK_SHARE = { cosmic: 0.25, primordial: 0.1 };
+
+const OMENS = {
+  thrift: ["A coin unspent is a coin that stays.", "Small fires, tended daily, warm the whole house."],
+  vault: ["Stone that is spent is no longer a wall.", "The deepest vaults are built one stone at a time."],
+  flow: ["Water finds its channel when you dig one.", "Direct the river before it directs you."],
+  harvest: ["Plant in spare hours; reap in hard ones.", "Every field began as a single seed."],
+  shadow: ["What you do not use still uses you.", "A chain is only as strong as your forgetting."],
+  dream: ["Ask why before you ask how much.", "The margin holds what the page forgets."],
+  cosmic: ["Stars are only visible to those who keep looking up.", "Consistency is a constellation drawn one night at a time."],
+  lineage: ["Fire is the only thing that grows when shared.", "Roots hold what branches cannot."],
+  primordial: ["Before the realm, the heart. Before the heart, the choice.", "The serpent grows by returning."],
+};
+
+export const dayKey = ts => {
+  const d = new Date(ts - 4 * HOUR); // the streak day rolls over at 04:00 local time
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const dayNum = key => { const [y, m, d] = key.split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / DAY); };
+
+function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function seeded(list, seed, n) {
+  const arr = [...list]; let h = hashStr(seed);
+  for (let i = arr.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  return arr.slice(0, n);
+}
+
+function freshState() {
+  return {
+    version: 1,
+    createdAt: Date.now(),
+    clockOffsetMs: 0,
+    profile: null, // { name, classId, monthlyExpenses }
+    xp: { lifetime: 0 },
+    streak: { current: 0, longest: 0, lastDay: null, shields: 0, golden: 0 },
+    completions: [], // { taskId, at, day, xp }
+    events: [],      // { type, at, ...fields }
+    savings: [],     // { at, amount, kind, note } - self-reported; never counts toward verified achievements on a server
+    evidence: [],    // { at, kind, amount?, account?, what?, source, ref } - written only by the server from a linked-account provider
+    receipts: {},    // achievement id -> signed receipt (server mode only)
+    sigils: {},      // id -> { acquiredAt, sigilXp, stage, version, invocations, lastInvokedAt, source }
+    equipped: {},    // family -> sigil id
+    achievements: {},// id -> unlockedAt
+    verified: {},    // sigil id -> verification result
+    verifications: 0,
+  };
+}
+
+const browserStorage = {
+  load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } },
+  save(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* storage unavailable: progress lasts for this session */ } },
+};
+
+export function createGame(content, opts = {}) {
+  const C = content;
+  const mode = opts.mode || "local";
+  const storage = opts.storage || browserStorage;
+  const timeTravel = mode === "local" || Boolean(opts.allowTimeTravel);
+  const tierOf = {};
+  for (const t of C.xp.tiers) for (const id of t.sigilsUnlockable) tierOf[id] = t;
+  const classes = C.progression.financialIdentityClasses.classes;
+  const stageDefs = C.forge.evolution.stages;
+  const rarityMult = C.forge.evolution.rarityMultiplier;
+  const listeners = new Set();
+
+  let state = storage.load() || freshState();
+  if (state.version !== 1) state = freshState();
+  state.evidence ||= [];
+  state.receipts ||= {};
+
+  const save = () => storage.save(state);
+  const emit = () => { save(); listeners.forEach(fn => fn(state)); };
+  const now = () => Date.now() + (timeTravel ? state.clockOffsetMs : 0);
+  const today = () => dayKey(now());
+  const logEvent = (type, fields = {}) => state.events.push({ type, at: now(), ...fields });
+
+  // ---------- derived values
+  function levelInfo(lifetime = state.xp.lifetime) {
+    const levels = C.xp.levels;
+    let lv = levels[0];
+    for (const l of levels) { if (l.cumulativeXp <= lifetime) lv = l; else break; }
+    return { level: lv.level, title: lv.title, tier: lv.tier, xpInto: lifetime - lv.cumulativeXp, xpToNext: lv.xpToNext, row: lv };
+  }
+  const level = () => levelInfo().level;
+  const classInfo = () => classes.find(c => c.id === state.profile?.classId) || null;
+  const countsByCategory = () => {
+    const out = { micro: 0, daily: 0, weekly: 0, monthly: 0, structural: 0, lifestyle: 0 };
+    for (const c of state.completions) { const t = C.taskById[c.taskId]; if (t) out[t.category]++; }
+    return out;
+  };
+  function mastery(category) {
+    const count = countsByCategory()[category];
+    const th = MASTERY[category] || MASTERY.default;
+    let rank = 0; th.forEach((v, i) => { if (count >= v) rank = i; });
+    return { rank, name: MASTERY_NAMES[rank], count, next: th[rank + 1] ?? null };
+  }
+  const completionsOf = id => state.completions.filter(c => c.taskId === id);
+
+  function repeatIndex(task) {
+    const done = completionsOf(task.id);
+    if (task.category === "structural") return done.length ? 3 : 0;
+    if (task.category === "daily") return done.filter(c => c.day === today()).length;
+    const since = now() - PERIOD[task.category];
+    return done.filter(c => c.at > since).length;
+  }
+  function nextAvailableAt(task) {
+    if (task.category === "structural") return null;
+    const done = completionsOf(task.id);
+    if (!done.length) return null;
+    if (task.category === "daily") return "tomorrow";
+    const oldestInWindow = done.filter(c => c.at > now() - PERIOD[task.category]).sort((a, b) => a.at - b.at)[0];
+    return oldestInWindow ? oldestInWindow.at + PERIOD[task.category] : null;
+  }
+
+  function xpPreview(task, streakAfter = state.streak.current) {
+    const idx = repeatIndex(task);
+    const decay = DECAY[Math.min(idx, 3)];
+    const lv = level();
+    const cls = classInfo();
+    const parts = {
+      streak: Math.min(0.5, 0.01 * streakAfter),
+      mastery: Math.min(0.1, 0.02 * mastery(task.category).rank),
+      affinity: cls && task.tags.some(t => cls.affinityTags.includes(t)) ? 0.1 : 0,
+      milestones: 0.05 * [25, 50, 75].filter(m => lv >= m).length,
+    };
+    const additive = Math.min(1, Object.values(parts).reduce((a, b) => a + b, 0));
+    const multiplier = 1;
+    return { base: task.xp, decay, repeatIndex: idx, parts, additive, multiplier, xp: Math.floor(task.xp * decay * (1 + additive) * multiplier) };
+  }
+
+  function todaysXp() {
+    const d = today();
+    return state.completions.filter(c => c.day === d).reduce((a, c) => a + c.xp, 0);
+  }
+
+  // ---------- streak
+  function touchStreak(notices) {
+    const d = today(), s = state.streak;
+    if (s.lastDay === d) return;
+    if (!s.lastDay) s.current = 1;
+    else {
+      const gap = dayNum(d) - dayNum(s.lastDay) - 1; // missed days
+      if (gap <= 0) s.current += 1;
+      else if (gap === 1 && s.shields > 0) { s.shields--; s.current += 1; notices.push({ kind: "info", text: "A streak shield covered yesterday. Your streak lives on." }); }
+      else if (gap <= 3 && s.golden > 0) { s.golden--; s.current += 1; notices.push({ kind: "info", text: "Your golden shield covered the missed days." }); }
+      else {
+        if (s.current >= 14 && gap <= 2) logEvent("streak.restarted", { previousLength: s.current, gapDays: gap });
+        logEvent("streak.broken", { previousLength: s.current });
+        notices.push({ kind: "info", text: `Your ${s.current}-day ember is resting. A new streak starts today.` });
+        s.current = 1;
+      }
+    }
+    s.lastDay = d;
+    s.longest = Math.max(s.longest, s.current);
+    logEvent("streak.extended", { length: s.current });
+    for (const r of C.progression.streakSystem.rewards) {
+      if (r.days === s.current) {
+        state.xp.lifetime += r.bonusXp;
+        if (r.grant === "streakShield") s.shields = Math.min(2, s.shields + 1);
+        if (r.grant === "goldenShield") s.golden = Math.min(1, s.golden + 1);
+        notices.push({ kind: "streak", text: `${r.days}-day streak! +${r.bonusXp} XP${r.grant ? ` and a ${r.grant === "goldenShield" ? "golden shield" : "streak shield"}` : ""}.` });
+      }
+    }
+  }
+
+  // ---------- sigils
+  const owned = id => Boolean(state.sigils[id]);
+  const slots = () => 3 + Math.floor(level() / 10);
+  function grantSigil(id, source, notices) {
+    const s = C.sigilById[id];
+    if (!s || owned(id)) return false;
+    state.sigils[id] = { acquiredAt: now(), sigilXp: 0, stage: 0, version: 1, invocations: 0, lastInvokedAt: null, source };
+    if (!state.equipped[s.category] && Object.keys(state.equipped).length < slots()) state.equipped[s.category] = id;
+    logEvent("sigil.acquired", { id, rarity: s.rarity, family: s.category, source });
+    notices.push({ kind: "sigil", sigilId: id, text: `Sigil earned: ${s.name}` });
+    return true;
+  }
+  function addSigilXp(id, amount) {
+    if (!owned(id) || amount <= 0) return;
+    state.sigils[id].sigilXp += Math.round(amount * (rarityMult[C.sigilById[id].rarity] || 1));
+  }
+  function routeSigilXp(task, awarded) {
+    for (const [family, tags] of Object.entries(FAMILY_TAGS)) {
+      if (!task.tags.some(t => tags.includes(t))) continue;
+      feedFamily(family, awarded, 0.5);
+    }
+    for (const [family, share] of Object.entries(ALL_TASK_SHARE)) feedFamily(family, awarded, share);
+  }
+  function feedFamily(family, awarded, equippedShare) {
+    const eq = state.equipped[family];
+    for (const id of Object.keys(state.sigils)) {
+      if (C.sigilById[id]?.category !== family) continue;
+      addSigilXp(id, awarded * (id === eq ? equippedShare : 0.1));
+    }
+  }
+  const unlockLevel = s => tierOf[s.id]?.levels[0] ?? (s.rarity === "primordial" ? 90 : 1);
+
+  function evolution(id) {
+    const s = C.sigilById[id], o = state.sigils[id];
+    const maxStage = s.realmMetadata.continuum.transitions.length;
+    if (!o) return null;
+    if (o.stage >= maxStage) return { current: o.stage, next: null, maxStage, eligible: false, requirements: [], reason: o.stage >= 5 ? "Fully transcendent." : `This sigil's realm has ${maxStage} phase transitions, so it caps at stage ${maxStage}. Crafting adds transitions (coming with lineage features).` };
+    const next = o.stage + 1, def = stageDefs[next];
+    const reqLevel = unlockLevel(s) + STAGE_LEVEL_OFFSET[next];
+    const requirements = [
+      { label: "Sigil XP", current: o.sigilXp, required: def.sigilXp, met: o.sigilXp >= def.sigilXp },
+      { label: "Your level", current: level(), required: reqLevel, met: level() >= reqLevel },
+    ];
+    if (next === 4) requirements.push({ label: "A craft or a descendant (needs lineage features)", current: 0, required: 1, met: false });
+    return { current: o.stage, next, maxStage, def, eligible: requirements.every(r => r.met), requirements, phase: def.phase, prefix: def.prefix };
+  }
+  const displayName = id => { const o = state.sigils[id], s = C.sigilById[id]; const p = o ? stageDefs[o.stage].prefix : ""; return p ? `${p} ${s.name}` : s.name; };
+
+  // ---------- achievements
+  function familyComplete(f) { const all = C.sigils.filter(s => s.category === f); return all.length > 0 && all.every(s => owned(s.id)); }
+  function longestDayRun(filterFn) {
+    const days = [...new Set(state.completions.filter(c => filterFn(C.taskById[c.taskId])).map(c => dayNum(c.day)))].sort((a, b) => a - b);
+    let best = 0, run = 0, prev = null;
+    for (const d of days) { run = prev !== null && d === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+    return best;
+  }
+  // Inputs for "verified" achievements. In local mode they come from the user's own log and task
+  // check-offs (unverified demo). On a server they come only from provider evidence records, so
+  // typing in an amount or ticking "Automate your savings" can never unlock a verified achievement.
+  function verifiedStats() {
+    if (mode === "local") {
+      const n = id => completionsOf(id).length;
+      const sum = kind => state.savings.filter(x => !kind || x.kind === kind).reduce((a, x) => a + x.amount, 0);
+      const monthly = state.profile?.monthlyExpenses || 0;
+      return {
+        savings: { total: sum(), emergencyFund: sum("emergency"), emergencyMonths: monthly ? sum("emergency") / monthly : 0, rateMonthsAtOrAbove: () => 0 },
+        debt: { accountsCleared: n("task_structural_007"), consumerBalance: n("task_structural_024") ? 0 : null },
+        income: { sideTotal: sum("side-income") },
+        subscriptions: {
+          cancelled: state.completions.filter(c => { const t = C.taskById[c.taskId]; return t?.tags.includes("subscriptions") && /cancel/i.test(t.title); }).length,
+          annualSavings: sum("subscription"),
+        },
+        automation: { savings: n("task_structural_003") > 0, bills: n("task_structural_004") > 0, debt: n("task_structural_025") > 0 },
+      };
+    }
+    const ev = kind => state.evidence.filter(e => e.kind === kind);
+    const total = (kind, filter = () => true) => ev(kind).filter(filter).reduce((a, e) => a + (e.amount || 0), 0);
+    const latest = kind => ev(kind).sort((a, b) => b.at - a.at)[0] ?? null;
+    const emergency = total("savings-deposit", e => e.account === "emergency");
+    const expenses = latest("monthly-expenses")?.amount || 0;
+    const balance = latest("debt-balance");
+    const automated = what => ev("automation").some(e => e.what === what);
+    return {
+      savings: { total: total("savings-deposit"), emergencyFund: emergency, emergencyMonths: expenses ? emergency / expenses : 0, rateMonthsAtOrAbove: () => 0 },
+      debt: { accountsCleared: ev("debt-cleared").length, consumerBalance: balance ? balance.amount : null },
+      income: { sideTotal: total("income") },
+      subscriptions: { cancelled: ev("subscription-cancelled").length, annualSavings: total("subscription-cancelled") },
+      automation: { savings: automated("savings"), bills: automated("bills"), debt: automated("debt") },
+    };
+  }
+
+  function buildContext() {
+    const n = id => completionsOf(id).length;
+    const ownedList = Object.keys(state.sigils).map(id => C.sigilById[id]).filter(Boolean);
+    const byRarity = Object.fromEntries(RARITIES.map(r => [r, ownedList.filter(s => s.rarity === r).length]));
+    const matches = (e, filter) => !filter || Object.entries(filter).every(([k, v]) => e[k] === v);
+    const verified = verifiedStats();
+    return {
+      stats: {
+        streak: { current: state.streak.current, longest: state.streak.longest },
+        xp: { lifetime: state.xp.lifetime },
+        level: level(),
+        prestige: 0,
+        tasks: { completed: state.completions.length, byCategory: countsByCategory() },
+        savings: verified.savings,
+        debt: verified.debt,
+        income: verified.income,
+        subscriptions: verified.subscriptions,
+        behavior: {
+          noSpendDays: n("task_daily_002") + 2 * n("task_weekly_004") + 7 * n("task_monthly_007"),
+          impulsesCooledOff: n("task_micro_015") + n("task_daily_009") + n("task_weekly_021") + n("task_lifestyle_015"),
+          consecutiveLoggingDays: longestDayRun(t => t?.tags.includes("tracking")),
+          consecutiveMealPrepWeeks: n("task_weekly_003"),
+          billsNegotiated: n("task_monthly_003"),
+          consecutiveBudgetMonths: n("task_monthly_001"),
+          journalEntries: n("task_weekly_027") + n("task_monthly_029") + n("task_lifestyle_017") + n("task_micro_019"),
+        },
+        sigils: {
+          distinctOwned: ownedList.length, byRarity, crafted: 0, forged: 0,
+          maxStage: Math.max(0, ...Object.values(state.sigils).map(o => o.stage)),
+          verifications: state.verifications,
+          invocations: Object.values(state.sigils).reduce((a, o) => a + o.invocations, 0),
+          familyComplete,
+        },
+        lineage: { activeReferrals: 0, depth: 0, descendantsAtLevel: () => 0, descendantsWithRarity: () => 0, clanGoalsCompleted: 0 },
+      },
+      profile: {
+        complete: Boolean(state.profile?.name && state.profile?.classId),
+        identityClass: state.profile?.classId ?? null,
+        automation: verified.automation,
+      },
+      events: {
+        count: (type, filter) => state.events.filter(e => e.type === type && matches(e, filter)).length,
+        any: (type, pred) => state.events.some(e => e.type === type && pred(e)),
+      },
+      sigils: { any: pred => ownedList.some(s => pred(s)), all: pred => ownedList.every(s => pred(s)) },
+      verify: s => (s && state.verified[s.id]) ? { lineageIntact: state.verified[s.id].checks.lineageIntact } : { lineageIntact: false },
+    };
+  }
+  function runAchievements(notices) {
+    for (let pass = 0; pass < 5; pass++) {
+      const ctx = buildContext();
+      const fresh = [];
+      for (const a of C.achievements) {
+        if (state.achievements[a.id]) continue;
+        const bindings = {};
+        if (evaluate(a.unlockCondition, ctx, bindings)) fresh.push({ a, bindings });
+      }
+      if (!fresh.length) return;
+      for (const { a, bindings } of fresh) {
+        state.achievements[a.id] = now();
+        state.xp.lifetime += a.xpReward;
+        logEvent("achievement.unlocked", { id: a.id, rarity: a.rarity });
+        // On a server this signs a receipt over the achievement, the values the condition read and the event log head.
+        if (opts.onUnlock) state.receipts[a.id] = opts.onUnlock(a, bindings, state);
+        notices.push({ kind: "achievement", achId: a.id, text: `Achievement: ${a.title}${a.xpReward ? ` (+${a.xpReward.toLocaleString()} XP)` : ""}` });
+        if (a.sigilReward && !grantSigil(a.sigilReward, a.id, notices)) {
+          const bonus = 250 * (RARITIES.indexOf(a.rarity) + 1);
+          addSigilXp(a.sigilReward, bonus);
+        }
+      }
+    }
+  }
+
+  function withLevelCheck(fn) {
+    const before = level();
+    const notices = [];
+    const result = fn(notices) || {};
+    runAchievements(notices);
+    const after = level();
+    if (after > before) {
+      for (let l = before + 1; l <= after; l++) logEvent("level.up", { level: l });
+      const info = levelInfo();
+      notices.unshift({ kind: "level", text: `Level ${after}: ${info.title}`, level: after });
+      runAchievements(notices);
+    }
+    emit();
+    return { ...result, notices };
+  }
+
+  // ---------- recommendations
+  function board() {
+    const d = today();
+    const cls = classInfo();
+    const avail = t => repeatIndex(t) < 3;
+    const pick = (list, n, salt) => seeded(list.filter(avail), d + salt, n);
+    const byCat = cat => C.tasks.filter(t => t.category === cat);
+    const chosen = [];
+    const add = list => { for (const t of list) if (!chosen.includes(t)) chosen.push(t); };
+    if (cls) add(pick(C.tasks.filter(t => t.category !== "structural" && t.tags.some(x => cls.affinityTags.includes(x))), 1, "aff"));
+    add(pick(byCat("micro"), 2, "m"));
+    add(pick(byCat("daily"), 2, "d"));
+    add(pick(byCat("weekly"), 1, "w"));
+    add(pick([...byCat("monthly"), ...byCat("lifestyle")], 1, "ml"));
+    add(pick(byCat("structural"), 1, "s"));
+    const doneToday = state.completions.filter(c => c.day === d).map(c => C.taskById[c.taskId]).filter(Boolean);
+    return { tasks: chosen, doneToday };
+  }
+
+  // ---------- public actions
+  const api = {
+    content: C,
+    get state() { return state; },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
+    owned, slots, evolution, displayName, unlockLevel, tierOf, board, countsByCategory, FAMILY_TAGS,
+    identityPath() {
+      const totals = {};
+      for (const [id, o] of Object.entries(state.sigils)) { const f = C.sigilById[id]?.category; if (f) totals[f] = (totals[f] || 0) + o.sigilXp; }
+      const [family, xp] = Object.entries(totals).sort((a, b) => b[1] - a[1])[0] || [classInfo()?.path, 0];
+      const path = C.progression.sigilIdentityPaths.paths.find(p => p.family === family);
+      if (!path) return null;
+      const th = C.progression.sigilIdentityPaths.rankThresholds.sigilXpInFamily;
+      let rank = 0; th.forEach((v, i) => { if (xp >= v) rank = i; });
+      return { ...path, xp, rank, rankName: path.ranks[rank], nextAt: th[rank + 1] ?? null };
+    },
+
+    startJourney({ name, classId, monthlyExpenses }) {
+      return withLevelCheck(notices => {
+        state.profile = { name: name.trim(), classId, monthlyExpenses: Number(monthlyExpenses) || 0 };
+        const cls = classInfo();
+        if (cls) grantSigil(cls.starterSigil, "identity-class", notices);
+        logEvent("profile.created", { classId });
+      });
+    },
+    updateProfile(patch) {
+      return withLevelCheck(() => { state.profile = { ...state.profile, ...patch }; });
+    },
+
+    completeTask(taskId) {
+      const task = C.taskById[taskId];
+      if (!task) return { ok: false, reason: "Unknown task." };
+      if (repeatIndex(task) >= 3) return { ok: false, reason: task.category === "structural" ? "Structural tasks count once." : "You've done this as often as it pays for now. It refreshes later." };
+      return withLevelCheck(notices => {
+        touchStreak(notices);
+        const pv = xpPreview(task, state.streak.current);
+        const prior = todaysXp();
+        let awarded = pv.xp;
+        if (prior + awarded > SOFT_CAP) {
+          const over = prior + awarded - Math.max(prior, SOFT_CAP);
+          awarded = awarded - over + Math.floor(over * SOFT_CAP_RATE);
+        }
+        const firstTime = completionsOf(taskId).length === 0;
+        state.completions.push({ taskId, at: now(), day: today(), xp: awarded });
+        state.xp.lifetime += awarded;
+        logEvent("task.completed", { id: taskId, category: task.category });
+        routeSigilXp(task, awarded);
+        if (task.sigilReward) {
+          if (firstTime) grantSigil(task.sigilReward, taskId, notices);
+          else addSigilXp(task.sigilReward, 50);
+        }
+        notices.unshift({ kind: "xp", text: `+${awarded} XP · ${task.title}`, xp: awarded });
+        return { ok: true, awarded, preview: pv };
+      });
+    },
+
+    logSavings({ amount, kind, note }) {
+      const value = Math.round(Number(amount) * 100) / 100;
+      if (!(value > 0)) return { ok: false, reason: "Enter an amount above zero." };
+      return withLevelCheck(notices => {
+        state.savings.push({ at: now(), amount: value, kind, note: (note || "").slice(0, 120) });
+        logEvent("savings.updated", { kind, amount: value });
+        const where = { general: "to savings", emergency: "to your emergency fund", "side-income": "of side income", subscription: "a year in subscription savings" }[kind] || "";
+        notices.push({ kind: "info", text: `Logged $${value.toLocaleString()} ${where}.${mode === "local" ? "" : " Self-reported, so it doesn't count toward verified achievements."}` });
+        return { ok: true };
+      });
+    },
+
+    equip(id) {
+      const s = C.sigilById[id];
+      if (!owned(id)) return { ok: false, reason: "You don't own this sigil yet." };
+      if (!state.equipped[s.category] && Object.keys(state.equipped).length >= slots()) return { ok: false, reason: `All ${slots()} sigil slots are in use. Unequip one, or reach level ${(Math.floor(level() / 10) + 1) * 10} for another slot.` };
+      state.equipped[s.category] = id; emit(); return { ok: true };
+    },
+    unequip(id) {
+      const s = C.sigilById[id];
+      if (state.equipped[s.category] === id) { delete state.equipped[s.category]; emit(); }
+      return { ok: true };
+    },
+
+    evolve(id) {
+      const ev = evolution(id);
+      if (!ev?.eligible) return { ok: false, reason: "Requirements not met yet." };
+      return withLevelCheck(notices => {
+        const o = state.sigils[id];
+        o.stage = ev.next; o.version += 1;
+        logEvent("sigil.evolved", { id, stage: o.stage });
+        notices.push({ kind: "sigil", sigilId: id, text: `${C.sigilById[id].name} evolved to ${ev.phase}.` });
+        return { ok: true };
+      });
+    },
+
+    invoke(id) {
+      const o = state.sigils[id], s = C.sigilById[id];
+      if (!o) return { ok: false, reason: "You don't own this sigil yet." };
+      const readyAt = (o.lastInvokedAt || 0) + INVOKE_COOLDOWN;
+      if (now() < readyAt) return { ok: false, reason: `This sigil is resting. Invoke it again in ${Math.ceil((readyAt - now()) / 60000)} minutes.` };
+      return withLevelCheck(() => {
+        o.invocations += 1; o.lastInvokedAt = now();
+        logEvent("sigil.invoked", { id });
+        const tags = FAMILY_TAGS[s.category];
+        const pool = C.tasks.filter(t => t.category !== "structural" && repeatIndex(t) < 3 && (!tags || t.tags.some(x => tags.includes(x))));
+        const omens = OMENS[s.category];
+        return {
+          ok: true,
+          effect: s.mcpMethods.invokeEffect,
+          omen: omens[o.invocations % omens.length],
+          suggestions: seeded(pool, today() + id + o.invocations, 3).map(t => t.id),
+        };
+      });
+    },
+
+    async verify(id) {
+      const result = await verifySigil(C.sigilById[id]);
+      return withLevelCheck(() => {
+        state.verified[id] = result;
+        state.verifications += 1;
+        logEvent("sigil.verified", { id, intact: result.intact });
+        return { ok: true, result };
+      });
+    },
+
+    // Server only: records evidence from a linked-account provider (or a dev simulation), then re-evaluates.
+    addEvidence(records, source) {
+      const KINDS = ["savings-deposit", "income", "debt-cleared", "debt-balance", "subscription-cancelled", "automation", "monthly-expenses"];
+      const clean = [];
+      for (const r of [].concat(records || [])) {
+        if (!KINDS.includes(r?.kind)) return { ok: false, reason: `Unknown evidence kind: ${r?.kind}` };
+        const amount = r.amount === undefined ? undefined : Number(r.amount);
+        if (amount !== undefined && !(amount >= 0 && Number.isFinite(amount))) return { ok: false, reason: "Evidence amounts must be zero or more." };
+        if (r.kind === "automation" && !["savings", "bills", "debt"].includes(r.what)) return { ok: false, reason: "Automation evidence needs what: savings, bills or debt." };
+        clean.push({ at: now(), kind: r.kind, amount, account: r.account === "emergency" ? "emergency" : r.kind === "savings-deposit" ? "general" : undefined, what: r.what, source, ref: String(r.ref || "").slice(0, 64) || undefined });
+      }
+      return withLevelCheck(notices => {
+        state.evidence.push(...clean);
+        for (const e of clean) logEvent("evidence.recorded", { kind: e.kind, source });
+        notices.push({ kind: "info", text: `Linked-account data received (${clean.length} record${clean.length === 1 ? "" : "s"}).` });
+        return { ok: true, recorded: clean.length };
+      });
+    },
+    hydrate(next) { state = next; listeners.forEach(fn => fn(state)); },
+    get mode() { return mode; },
+
+    advanceDay() {
+      if (!timeTravel) return { ok: false, reason: "Time travel is only available in the offline demo and on development servers." };
+      state.clockOffsetMs += DAY; emit(); return { ok: true };
+    },
+    exportSave() { return JSON.stringify(state, null, 2); },
+    importSave(text) {
+      if (mode !== "local") throw new Error("Saves can only be loaded in the offline demo. Verified progress lives on the server.");
+      const next = JSON.parse(text);
+      if (next?.version !== 1 || !next.xp) throw new Error("That isn't a MoneyPlugHub save file.");
+      state = next; emit();
+    },
+    reset() { state = freshState(); emit(); },
+  };
+  return api;
+}

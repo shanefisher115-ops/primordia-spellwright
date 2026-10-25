@@ -1,0 +1,114 @@
+{
+  "endpoint": "GET /tasks?recommended=true",
+  "request": {
+    "query": {
+      "recommended": true,
+      "limit": 6
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "task_micro_005",
+          "title": "Move $5 to savings",
+          "description": "Transfer five dollars to savings right now. Small deposits build the habit.",
+          "category": "micro",
+          "xp": 10,
+          "tags": [
+            "saving"
+          ],
+          "completedCount": 64,
+          "availableAt": null,
+          "projectedXp": 17
+        },
+        {
+          "id": "task_daily_002",
+          "title": "Have a no-spend day",
+          "description": "Spend nothing beyond essentials (rent, bills, pre-planned groceries) all day.",
+          "category": "daily",
+          "xp": 25,
+          "sigilReward": "sig_quiet_coin",
+          "tags": [
+            "behavior",
+            "saving"
+          ],
+          "completedCount": 23,
+          "availableAt": null,
+          "projectedXp": 42
+        },
+        {
+          "id": "task_weekly_001",
+          "title": "Meal plan the week",
+          "description": "Plan every meal for the next seven days and build a grocery list from it.",
+          "category": "weekly",
+          "xp": 50,
+          "sigilReward": "sig_pantry_glyph",
+          "tags": [
+            "food",
+            "planning"
+          ],
+          "completedCount": 0,
+          "availableAt": null,
+          "projectedXp": 85
+        },
+        {
+          "id": "task_monthly_003",
+          "title": "Negotiate one bill",
+          "description": "Call or chat with a provider (internet, phone, insurance) and ask for a lower rate.",
+          "category": "monthly",
+          "xp": 145,
+          "sigilReward": "sig_silver_barter",
+          "tags": [
+            "bills",
+            "saving"
+          ],
+          "completedCount": 0,
+          "availableAt": null,
+          "projectedXp": 246
+        },
+        {
+          "id": "task_structural_003",
+          "title": "Automate your savings",
+          "description": "Set up an automatic transfer to savings on every payday.",
+          "category": "structural",
+          "xp": 345,
+          "sigilReward": "sig_riverstone_compact",
+          "tags": [
+            "saving",
+            "automation"
+          ],
+          "completedCount": 0,
+          "availableAt": null,
+          "projectedXp": 586
+        },
+        {
+          "id": "task_lifestyle_018",
+          "title": "Batch cook on Sundays",
+          "description": "Make batch cooking a weekly Sunday ritual for a month.",
+          "category": "lifestyle",
+          "xp": 85,
+          "sigilReward": "sig_pantry_glyph",
+          "tags": [
+            "food",
+            "lifestyle"
+          ],
+          "completedCount": 0,
+          "availableAt": null,
+          "projectedXp": 144
+        }
+      ],
+      "recommendationBasis": {
+        "identityClass": "guardian",
+        "weakestMastery": "structural",
+        "streakAtRisk": false
+      },
+      "page": {
+        "limit": 6,
+        "nextCursor": null,
+        "total": 211
+      }
+    }
+  }
+}
