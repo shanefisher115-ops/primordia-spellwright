@@ -2,6 +2,8 @@
 // update re-renders the parts that depend on game state (so search inputs keep focus).
 import { glyph } from "./glyph.js";
 import { esc, fmt, money, cap, famStyle, timeAgo, chipGroup, toast, copyText } from "./ui.js";
+import { accountPanel } from "./authviews.js";
+export { auth, recoveryCodes } from "./authviews.js";
 
 const CATS = ["micro", "daily", "weekly", "monthly", "structural", "lifestyle"];
 const RARITIES = ["common", "uncommon", "rare", "mythic", "primordial"];
@@ -71,7 +73,7 @@ export const onboarding = game => {
           <h1>Every habit you build leaves a sigil.</h1>
           <p class="lede">Complete real money tasks to earn XP and keep your streak alive. Each milestone seals a sigil, a small symbolic realm that grows as you do. Choose the financial identity that fits you best. You can change it later.</p>
           <div class="onboard-fields">
-            <label class="field">What should we call you?<input type="text" id="ob-name" maxlength="32" placeholder="Your name" autocomplete="nickname"></label>
+            <label class="field">What should we call you?<input type="text" id="ob-name" maxlength="32" placeholder="Your name" autocomplete="nickname" value="${esc(game.account?.displayName || "")}"></label>
             <label class="field">Monthly essential expenses (optional)<input type="number" id="ob-exp" min="0" step="50" placeholder="e.g. 2000"></label>
           </div>
           <p class="muted" style="font-size:13px;margin-top:-14px">${game.remote
@@ -93,8 +95,8 @@ export const onboarding = game => {
             <span class="muted" id="ob-hint">Pick an identity to start. Its starter sigil is yours right away.</span>
           </div>
           <p class="muted" style="font-size:13.5px">${game.remote
-            ? `You're playing verified: the server records your progress and signs a receipt for every achievement. <button class="linkish" onclick="mphSwitchMode('local')">Try the offline demo instead</button> (unverified, nothing is signed).`
-            : `This is the offline demo: progress stays in this browser and isn't verified.${game.serverAvailable ? ` <button class="linkish" onclick="mphSwitchMode('server')">Play verified instead</button>` : ""}`}</p>
+            ? `You're playing verified: the server records your progress and signs a receipt for every achievement. <button class="linkish" data-switch-mode="local">Try the offline demo instead</button> (unverified, nothing is signed).`
+            : `This is the offline demo: progress stays in this browser and isn't verified.${game.serverAvailable ? ` <button class="linkish" data-switch-mode="server">Play verified instead</button>` : ""}`}</p>
         </div>`;
       const go = root.querySelector("#ob-go"), hint = root.querySelector("#ob-hint"), name = root.querySelector("#ob-name");
       const refresh = () => {
@@ -444,7 +446,8 @@ export const profile = game => {
   return {
     mount(r) {
       root = r;
-      root.innerHTML = `<div class="page" id="pf"></div>`;
+      root.innerHTML = `<div class="page" id="pf"></div>${game.remote ? `<div class="page" id="acct-host" style="margin-top:24px"></div>` : ""}`;
+      if (game.remote) accountPanel(game).mount(root.querySelector("#acct-host"));
       root.addEventListener("submit", async e => {
         e.preventDefault();
         const form = e.target;
@@ -537,13 +540,13 @@ export const profile = game => {
           ${remote ? `
           <div class="panel"><h2>Your data</h2>
             <p class="muted" style="font-size:13.5px">Your progress is stored on the server, which is the only place achievements are granted. This browser holds a sign-in token for account <span class="mono">${esc(game.userRef)}</span>.</p>
-            <div class="actions"><button class="btn" data-do="export">Copy a read-only export</button><button class="btn" onclick="mphSwitchMode('local')">Open the offline demo</button></div>
+            <div class="actions"><button class="btn" data-do="export">Copy a read-only export</button><button class="btn" data-switch-mode="local">Open the offline demo</button></div>
             ${saveText ? `<textarea class="save" id="save-text" readonly aria-label="Export">${esc(saveText)}</textarea>` : ""}
             ${confirmReset ? `<div class="confirm"><span>Erase your progress on the server? Every receipt you've earned will be revoked.</span><button class="btn danger sm" data-do="reset-yes">Erase and revoke</button><button class="btn sm" data-do="reset-no">Keep it</button></div>` : `<div><button class="btn danger" data-do="reset">Start over</button></div>`}
           </div>` : `
           <div class="panel"><h2>Your data</h2>
             <p class="muted" style="font-size:13.5px">Offline demo: progress is saved in this browser only. Copy your save to back it up or move it to another browser.</p>
-            <div class="actions"><button class="btn" data-do="export">Copy save</button><button class="btn" data-do="import">Load save from box</button>${game.serverAvailable ? `<button class="btn" onclick="mphSwitchMode('server')">Switch to verified play</button>` : ""}</div>
+            <div class="actions"><button class="btn" data-do="export">Copy save</button><button class="btn" data-do="import">Load save from box</button>${game.serverAvailable ? `<button class="btn" data-switch-mode="server">Switch to verified play</button>` : ""}</div>
             <textarea class="save" id="save-text" placeholder="Paste a save here to load it" aria-label="Save data">${esc(saveText)}</textarea>
             ${importError ? `<p class="err">${esc(importError)}</p>` : ""}
             ${confirmReset ? `<div class="confirm"><span>Erase all progress in this browser? This can't be undone.</span><button class="btn danger sm" data-do="reset-yes">Erase everything</button><button class="btn sm" data-do="reset-no">Keep it</button></div>` : `<div><button class="btn danger" data-do="reset">Start over</button></div>`}

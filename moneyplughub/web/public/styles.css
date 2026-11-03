@@ -347,3 +347,13 @@ textarea.save { width: 100%; min-height: 120px; font-family: var(--mono); font-s
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* ---------- accounts */
+.auth-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.auth-grid .panel { align-content: start; }
+.auth details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; }
+.recover-form { display: grid; gap: 10px; margin-top: 12px; }
+.panel.notice { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); gap: 4px; }
+.codes { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.codes li { background: var(--sunk); border-radius: 8px; padding: 8px 10px; font-size: 14px; letter-spacing: .04em; text-align: center; }
+label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }

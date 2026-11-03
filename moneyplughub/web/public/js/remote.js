@@ -1,32 +1,22 @@
 // Server mode client. Reads come from a mirror of the server's state; every action is sent to
-// POST /api/events and the server's answer replaces the mirror. The browser never decides
-// what was earned.
+// POST /api/events and the server's answer replaces the mirror. The browser never decides what
+// was earned. Authentication is the HttpOnly session cookie set by passkey sign-in, so no token
+// is ever readable by page scripts.
 import { createGame } from "./game.js";
 
-const TOKEN_KEY = "mph.session.v1";
-const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
-const setToken = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* session lasts for this tab */ } };
+const HEADERS = { "content-type": "application/json", "x-mph-request": "1" };
 
-export async function createRemoteGame(content, health) {
-  let token = getToken();
-  const request = async (method, path, body) => {
-    const res = await fetch(path, {
-      method,
-      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const data = await res.json().catch(() => ({}));
-    return { status: res.status, data };
-  };
-  async function newSession() {
-    const { status, data } = await request("POST", "/api/session");
-    if (status !== 201) throw new Error(data.error || "Couldn't start a session with the server.");
-    token = data.token; setToken(token);
-  }
+async function request(method, path, body) {
+  const res = await fetch(path, { method, headers: HEADERS, credentials: "same-origin", body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
 
-  if (!token) await newSession();
-  let first = await request("GET", "/api/state");
-  if (first.status === 401) { await newSession(); first = await request("GET", "/api/state"); }
+export class SignedOutError extends Error {}
+
+export async function createRemoteGame(content, health, me) {
+  const first = await request("GET", "/api/state");
+  if (first.status === 401) throw new SignedOutError("Your session ended. Sign in again.");
   if (first.status !== 200) throw new Error(first.data.error || "Couldn't load your progress from the server.");
 
   const memory = { s: first.data.state, load() { return this.s; }, save(s) { this.s = s; } };
@@ -35,6 +25,7 @@ export async function createRemoteGame(content, health) {
 
   const send = async (type, fields = {}) => {
     const { status, data } = await request("POST", "/api/events", { type, ...fields });
+    if (status === 401) { location.reload(); return { ok: false, reason: "Your session ended. Sign in again." }; }
     if (status !== 200) return { ok: false, reason: data.error || "The server couldn't record that." };
     mirror.hydrate(data.state);
     return data.result;
@@ -44,6 +35,7 @@ export async function createRemoteGame(content, health) {
   Object.assign(g, {
     remote: true,
     userRef: first.data.userRef,
+    account: me,
     environment: health.environment,
     devTools: health.devTools,
     startJourney: ({ name, classId, monthlyExpenses }) => send("profile.create", { name, classId, monthlyExpenses }),

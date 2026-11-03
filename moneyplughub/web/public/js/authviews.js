@@ -1,0 +1,147 @@
+// Account screens for server mode: sign up / sign in / recovery, the one-time recovery codes
+// screen, and the account panel on Profile.
+import { authApi, passkeysSupported, legacyToken } from "./auth.js";
+import { esc, copyText } from "./ui.js";
+
+const dateText = ts => (ts ? new Date(ts).toLocaleDateString() : "never");
+
+export const auth = ({ health, onDone }) => {
+  let root;
+  const busy = (btn, on, label) => { btn.disabled = on; if (label) btn.textContent = label; };
+  const show = (sel, msg) => { const el = root.querySelector(sel); el.textContent = msg || ""; el.hidden = !msg; };
+  return {
+    mount(r) {
+      root = r;
+      const supported = passkeysSupported();
+      const legacy = Boolean(legacyToken());
+      root.innerHTML = `
+        <div class="onboard auth">
+          <div class="eyebrow">MoneyPlugHub 2.0</div>
+          <h1>Every habit you build leaves a sigil.</h1>
+          <p class="lede">Your progress, achievements and signed receipts are kept on the server under your account. You sign in with a passkey: your device's fingerprint, face or PIN. There's no password to remember or leak.</p>
+          ${supported ? "" : `<p class="err">This browser can't use passkeys here. Passkeys need a current browser and a secure (https) connection. You can still try the <button class="linkish" data-switch-mode="local">offline demo</button>.</p>`}
+          ${legacy ? `<div class="panel notice"><b>You have progress from before accounts existed.</b><p class="muted">Create a passkey below and that progress becomes your account.</p></div>` : ""}
+          <div class="auth-grid">
+            <form class="panel" id="signup" novalidate>
+              <h2>${legacy ? "Keep your progress" : "Create your account"}</h2>
+              <label class="field">Your name<input type="text" id="su-name" name="name" maxlength="32" autocomplete="nickname" required placeholder="What should we call you?"></label>
+              <button class="btn primary" type="submit" id="su-go" ${supported ? "" : "disabled"}>${legacy ? "Save progress with a passkey" : "Create account with a passkey"}</button>
+              <p class="err" id="su-err" hidden></p>
+            </form>
+            <div class="panel">
+              <h2>Welcome back</h2>
+              <button class="btn primary" id="si-go" ${supported ? "" : "disabled"}>Sign in with a passkey</button>
+              <p class="err" id="si-err" hidden></p>
+              <details>
+                <summary>Lost your device? Use a recovery code</summary>
+                <form id="recover" class="recover-form" novalidate>
+                  <label class="field">Recovery code<input type="text" id="rc-code" name="code" autocomplete="one-time-code" placeholder="XXXX-XXXX-XXXX" spellcheck="false"></label>
+                  <button class="btn" type="submit" id="rc-go">Sign in with code</button>
+                  <p class="err" id="rc-err" hidden></p>
+                </form>
+              </details>
+            </div>
+          </div>
+          <p class="muted" style="font-size:13.5px">Just looking? <button class="linkish" data-switch-mode="local">Try the offline demo</button>. It's unverified and nothing is signed.</p>
+        </div>`;
+
+      root.querySelector("#signup").addEventListener("submit", async e => {
+        e.preventDefault();
+        const btn = root.querySelector("#su-go"), name = root.querySelector("#su-name").value.trim();
+        if (!name) { show("#su-err", "Add your name first."); return; }
+        show("#su-err"); const label = btn.textContent; busy(btn, true, "Waiting for your passkey…");
+        try { onDone(await authApi.register({ displayName: name, claimLegacy: legacy })); }
+        catch (err) { show("#su-err", err.message); busy(btn, false, label); }
+      });
+      root.querySelector("#si-go").addEventListener("click", async e => {
+        const btn = e.currentTarget; show("#si-err"); busy(btn, true, "Waiting for your passkey…");
+        try { onDone(await authApi.signIn()); }
+        catch (err) { show("#si-err", err.message); busy(btn, false, "Sign in with a passkey"); }
+      });
+      root.querySelector("#recover").addEventListener("submit", async e => {
+        e.preventDefault();
+        const btn = root.querySelector("#rc-go"); show("#rc-err"); busy(btn, true, "Checking…");
+        try {
+          const out = await authApi.recover(root.querySelector("#rc-code").value);
+          if (out.codesLeft <= 2) sessionStorage.setItem("mph.lowCodes", String(out.codesLeft));
+          onDone(out);
+        } catch (err) { show("#rc-err", err.message); busy(btn, false, "Sign in with code"); }
+      });
+      root.querySelector("#su-name").focus();
+    },
+    update() {},
+  };
+};
+
+export const recoveryCodes = ({ codes, intro, onContinue }) => ({
+  mount(root) {
+    const text = codes.join("\n");
+    root.innerHTML = `
+      <div class="onboard">
+        <div class="eyebrow">One more step</div>
+        <h1>Save your recovery codes</h1>
+        <p class="lede">${esc(intro)} If you ever lose every device with your passkey, each of these codes signs you in once. This is the only time they're shown.</p>
+        <div class="panel">
+          <ol class="codes">${codes.map(c => `<li class="mono">${esc(c)}</li>`).join("")}</ol>
+          <div class="actions"><button class="btn" id="rc-copy">Copy codes</button></div>
+          <label class="check"><input type="checkbox" id="rc-saved"> I've saved these somewhere safe, like a password manager.</label>
+        </div>
+        <div><button class="btn primary" id="rc-continue" disabled>Continue</button></div>
+      </div>`;
+    root.querySelector("#rc-copy").addEventListener("click", e => copyText(text, e.currentTarget));
+    root.querySelector("#rc-saved").addEventListener("change", e => { root.querySelector("#rc-continue").disabled = !e.target.checked; });
+    root.querySelector("#rc-continue").addEventListener("click", onContinue);
+  },
+  update() {},
+});
+
+export const accountPanel = game => {
+  let root, me = game.account, newCodes = null, error = "", confirmAll = false;
+  const refresh = async () => { try { me = await authApi.me(); } catch { /* keep the last copy */ } render(); };
+  function render() {
+    if (!me?.signedIn) { root.innerHTML = ""; return; }
+    const low = me.recoveryCodesLeft <= 2;
+    root.innerHTML = `
+      <div class="panel"><div class="panel-head"><h2>Account &amp; sign-in</h2><span class="count mono">${esc(me.userRef)}</span></div>
+        <div class="profile-grid">
+          <div style="display:grid;gap:10px">
+            <span class="eyebrow">Passkeys</span>
+            <ul class="ledger">${me.passkeys.map(p => `<li><span>${esc(p.nickname || "Passkey")}${p.backedUp ? ' <span class="tag" title="Synced by your password manager or platform">synced</span>' : ""}<br><span class="muted" style="font-size:12px">Added ${dateText(p.createdAt)} · last used ${dateText(p.lastUsedAt)}</span></span>${me.passkeys.length > 1 ? `<button class="btn sm" data-remove="${esc(p.id)}">Remove</button>` : ""}</li>`).join("")}</ul>
+            <div><button class="btn" data-acct="add">Add a passkey on this device</button></div>
+          </div>
+          <div style="display:grid;gap:10px;align-content:start">
+            <span class="eyebrow">Recovery codes</span>
+            <p class="${low ? "err" : "muted"}" style="font-size:13.5px">${me.recoveryCodesLeft} of 8 unused.${low ? " Make new ones soon." : ""}</p>
+            ${newCodes ? `<ol class="codes">${newCodes.map(c => `<li class="mono">${esc(c)}</li>`).join("")}</ol><p class="muted" style="font-size:13px">Your old codes no longer work. Save these now: they won't be shown again.</p><div class="actions"><button class="btn sm" data-acct="copy-codes">Copy codes</button></div>` : `<div><button class="btn" data-acct="codes">Make new recovery codes</button></div>`}
+            <span class="eyebrow" style="margin-top:6px">Sessions</span>
+            <div class="actions"><button class="btn" data-acct="logout">Sign out</button>${confirmAll ? `<span class="confirm" style="padding:6px 10px">Sign out on every device?<button class="btn danger sm" data-acct="logout-all">Sign out everywhere</button><button class="btn sm" data-acct="cancel">Cancel</button></span>` : `<button class="btn" data-acct="ask-all">Sign out everywhere</button>`}</div>
+          </div>
+        </div>
+        ${error ? `<p class="err">${esc(error)}</p>` : ""}
+      </div>`;
+  }
+  return {
+    mount(r) {
+      root = r; render(); refresh();
+      root.addEventListener("click", async e => {
+        const rm = e.target.closest("[data-remove]");
+        const b = e.target.closest("[data-acct]");
+        if (!rm && !b) return;
+        error = "";
+        try {
+          if (rm) { const out = await authApi.removePasskey(rm.dataset.remove); me = { ...me, passkeys: out.passkeys }; }
+          const what = b?.dataset.acct;
+          if (what === "add") { b.disabled = true; b.textContent = "Waiting for your passkey…"; const out = await authApi.addPasskey(); me = { ...me, passkeys: out.passkeys }; }
+          if (what === "codes") { newCodes = (await authApi.newRecoveryCodes()).recoveryCodes; await refresh(); return; }
+          if (what === "copy-codes") { copyText(newCodes.join("\n"), b); return; }
+          if (what === "ask-all") confirmAll = true;
+          if (what === "cancel") confirmAll = false;
+          if (what === "logout") { await authApi.logout(); location.hash = ""; location.reload(); return; }
+          if (what === "logout-all") { await authApi.logoutAll(); location.hash = ""; location.reload(); return; }
+        } catch (err) { error = err.message; }
+        render();
+      });
+    },
+    update() {},
+  };
+};

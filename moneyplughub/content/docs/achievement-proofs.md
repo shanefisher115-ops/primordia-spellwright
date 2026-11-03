@@ -122,8 +122,7 @@ The browser-only mode still exists for trying the game without a server. It's la
 | Reuse receipts after starting over | Revoked. |
 
 Still on you for production:
-- **Real authentication.** Today an account is an anonymous device token, so add passkeys or OAuth.
-- **One account per person.** Rate limits slow scripted farming of `system` achievements but don't stop someone creating many accounts.
+- **One account per person.** Accounts use passkeys ([web/README.md](../../web/README.md#accounts)), but someone can still create several. Rate limits slow scripted farming of `system` achievements. Deduplicating linked bank accounts is the practical fix.
 - **The linked-account provider** and its consent flow.
 - **Key custody.** Move the signing key into a KMS.
-- **A real database** in place of JSON files.
+- **Postgres** in place of SQLite if you run more than one server process.

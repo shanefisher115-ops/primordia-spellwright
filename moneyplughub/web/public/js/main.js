@@ -2,7 +2,8 @@
 // and routes between views by URL hash.
 import { loadContent } from "./data.js";
 import { createGame } from "./game.js";
-import { createRemoteGame, serverHealth } from "./remote.js";
+import { createRemoteGame, serverHealth, SignedOutError } from "./remote.js";
+import { authApi } from "./auth.js";
 import * as V from "./views.js";
 import { esc, fmt } from "./ui.js";
 
@@ -27,7 +28,6 @@ export function switchMode(mode) {
   location.hash = "#/today";
   location.reload();
 }
-window.mphSwitchMode = switchMode;
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -71,8 +71,34 @@ function renderBanner(health) {
   }
   banner.hidden = false;
   banner.className = "mode-banner local";
-  banner.innerHTML = `<span><b>Unverified demo.</b> Progress lives only in this browser and anyone can edit it, so achievements here earn no receipts.</span>${health ? `<button class="btn sm" onclick="mphSwitchMode('server')">Switch to verified play</button>` : `<span class="muted">Start the server with <span class="mono">npm run web</span> for verified play.</span>`}`;
+  banner.innerHTML = `<span><b>Unverified demo.</b> Progress lives only in this browser and anyone can edit it, so achievements here earn no receipts.</span>${health ? `<button class="btn sm" data-switch-mode="server">Switch to verified play</button>` : `<span class="muted">Start the server with <span class="mono">npm run web</span> for verified play.</span>`}`;
 }
+
+// Signed-out screen for server mode: create an account, sign in, or use a recovery code.
+// After sign-up the recovery codes are shown once, then the page reloads into the game.
+function showAuth(health) {
+  nav.hidden = true;
+  banner.hidden = health.environment !== "development";
+  banner.className = "mode-banner dev";
+  banner.innerHTML = `<span><b>Development server.</b> Receipts issued here are marked "development".</span>`;
+  const host = document.createElement("div");
+  main.replaceChildren(host);
+  const view = V.auth({
+    health,
+    onDone(result) {
+      if (!result?.recoveryCodes) { location.reload(); return; }
+      const next = document.createElement("div");
+      main.replaceChildren(next);
+      V.recoveryCodes({ codes: result.recoveryCodes, intro: result.claimed ? "Your earlier progress is now tied to this passkey." : "Your account is ready.", onContinue: () => location.reload() }).mount(next);
+    },
+  });
+  view.mount(host);
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-switch-mode]");
+  if (b) switchMode(b.dataset.switchMode);
+});
 
 async function start() {
   let content, health;
@@ -85,9 +111,16 @@ async function start() {
   let wantLocal = false;
   try { wantLocal = localStorage.getItem(MODE_KEY) === "local"; } catch { /* ignore */ }
   try {
-    game = health && !wantLocal ? await createRemoteGame(content, health) : createGame(content, { mode: "local" });
+    if (health && !wantLocal) {
+      const me = await authApi.me();
+      if (!me.signedIn) { showAuth(health); return; }
+      game = await createRemoteGame(content, health, me);
+    } else {
+      game = createGame(content, { mode: "local" });
+    }
   } catch (err) {
-    main.innerHTML = `<div class="page"><h1>Couldn't reach the server</h1><p class="err">${esc(err.message)}</p><div><button class="btn" onclick="mphSwitchMode('local')">Play the offline demo instead</button></div></div>`;
+    if (err instanceof SignedOutError) { showAuth(health); return; }
+    main.innerHTML = `<div class="page"><h1>Couldn't reach the server</h1><p class="err">${esc(err.message)}</p><div><button class="btn" data-switch-mode="local">Play the offline demo instead</button></div></div>`;
     return;
   }
   game.serverAvailable = Boolean(health);
