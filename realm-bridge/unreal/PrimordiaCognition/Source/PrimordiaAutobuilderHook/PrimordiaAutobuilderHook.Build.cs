@@ -1,45 +1,22 @@
 using UnrealBuildTool;
 
-public class PrimordiaAutobuilderHook : ModuleRules
+public class PrimordiaRealms : ModuleRules
 {
-	public PrimordiaAutobuilderHook(ReadOnlyTargetRules Target) : base(Target)
-	{
-		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		CppStandard = CppStandardVersion.Cpp20;
+public PrimordiaRealms(ReadOnlyTargetRules Target) : base(Target)
+{
+    PCHUsage = PCHUsageMode.UseSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[]
-		{
-			"Core",
-			"CoreUObject",
-			"Engine",
-			"DeveloperSettings",
-			"EditorSubsystem",
-		});
+    PublicDependencyModuleNames.AddRange(new string[] { 
+        "Core", 
+        "CoreUObject", 
+        "Engine", 
+        "InputCore",
+        "Sockets",
+        "Networking",
+        "Json",
+        "JsonUtilities"
+    });
 
-		PrivateDependencyModuleNames.AddRange(new string[]
-		{
-			"UnrealEd",
-			"HTTP",
-			"Json",
-			"JsonUtilities",
-			"Slate",
-			"SlateCore",
-			"Projects",
-			"PrimordiaLoreEngine",
-			"PrimordiaSpellwright",
-			"PrimordiaJulesSubsystem",
-			"PrimordiaBoltBridge",
-			"PrimordiaBlenderSubsystem",
-		});
-
-		if (Target.Platform == UnrealTargetPlatform.Win64)
-		{
-			PrivateDependencyModuleNames.Add("LiveCoding");
-			PrivateDefinitions.Add("PRIMORDIA_WITH_LIVE_CODING=1");
-		}
-		else
-		{
-			PrivateDefinitions.Add("PRIMORDIA_WITH_LIVE_CODING=0");
-		}
-	}
+    PrivateDependencyModuleNames.AddRange(new string[] { });
+}
 }
