@@ -214,6 +214,7 @@ def _resample(values, n_out):
 def add_sweep(name, points, radii, sides=20, belly_flatten=1.0, cap=True):
     """A closed tube swept along `points`. `radii` holds (width, height) half-extents per point.
     Cross-section frames use parallel transport, so the tube does not twist."""
+    # pyrefly: ignore[missing-import]
     import bmesh
 
     pts = [Vector(p) for p in points]
@@ -1292,6 +1293,7 @@ def count_unweighted(body, arm_obj):
 
 def smooth_distance_weights(body, arm_obj, neighbours=3, falloff=4.0):
     """Each vertex weighted to its `neighbours` nearest bone segments, w ~ 1 / distance^falloff."""
+    # pyrefly: ignore[missing-import]
     import numpy as np
 
     segments = _deform_segments(arm_obj)
