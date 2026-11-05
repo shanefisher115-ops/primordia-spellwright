@@ -24,7 +24,9 @@ import sys
 import time
 import traceback
 
+# pyrefly: ignore[missing-import]
 import bpy
+# pyrefly: ignore[missing-import]
 from mathutils import Vector
 
 RESULT_PREFIX = "PRIMORDIA_RESULT "
@@ -271,6 +273,7 @@ def add_tapered_path(name, control_points, r_start, r_end, sides=12, samples_per
 
 def add_membrane(name, loop_points, thickness):
     """A thin wing membrane: the outline loop is filled (concave-safe), subdivided and thickened."""
+    # pyrefly: ignore[missing-import]
     import bmesh
 
     bm = bmesh.new()
@@ -994,6 +997,7 @@ def bake_skin(body, spec, out_path, size):
     """Bakes the procedural skin to <fbx stem>_BaseColor/_Normal/_ORM.png next to the FBX
     (ORM: R = ambient occlusion, G = roughness, B = metallic) and swaps the body to an
     image-based material, so the look survives the trip to Unreal."""
+    # pyrefly: ignore[missing-import]
     import numpy as np
 
     stem = os.path.splitext(os.path.abspath(out_path))[0]
