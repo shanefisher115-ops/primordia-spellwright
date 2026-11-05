@@ -95,7 +95,7 @@ export interface CharacterBuild {
   faces: number;
   bones: string[];
   weighting: { method: string; repairedVertices: number };
-  animation: { loopFrames: number; fps: number; gaitCycles: number; keyframes: number; action: string };
+  animation: { loopFrames: number; fps: number; gaitCycles: number; keyframes: number; action: string; actions?: string[] };
   blenderVersion: string;
   seconds: number;
 }

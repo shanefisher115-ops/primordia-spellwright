@@ -168,82 +168,8 @@ def add_wing(name, root, span, chord, thickness, side):
 
 
 # --------------------------------------------------------------------------- #
-# Body plans                                                                  #
+# Procedural Geometry & Mesh Construction                                      #
 # --------------------------------------------------------------------------- #
-# Convention: character faces -Y, Z up, feet at Z=0, metres.
-# Every plan returns (parts, rig) where rig holds joint positions used for bones.
-
-def plan_quadruped(h, length):
-    leg_len = h * 0.45
-    torso_r = (h * 0.24, length * 0.38, h * 0.22)
-    torso_z = leg_len + torso_r[2] * 0.6
-    front_y = -length * 0.28
-    back_y = length * 0.28
-    head_y = -length * 0.5
-    head_z = torso_z + h * 0.25
-    leg_r = h * 0.06
-    side = torso_r[0] * 0.65
-
-    parts = [add_ellipsoid("Torso", (0, 0, torso_z), torso_r)]
-    parts.append(add_limb("Neck", (0, front_y - torso_r[1] * 0.2, torso_z + h * 0.05), (0, head_y + h * 0.08, head_z), h * 0.09))
-    parts.append(add_ellipsoid("Head", (0, head_y, head_z), (h * 0.13, h * 0.18, h * 0.12)))
-    parts.append(add_ellipsoid("Snout", (0, head_y - h * 0.15, head_z - h * 0.03), (h * 0.07, h * 0.1, h * 0.06)))
-    legs = {}
-    for label, y in (("F", front_y), ("B", back_y)):
-        for suffix, x in (("L", side), ("R", -side)):
-            name = "Leg%s.%s" % (label, suffix)
-            hip = (x, y, torso_z - torso_r[2] * 0.3)
-            foot = (x, y, leg_r)
-            parts.append(add_limb(name, hip, foot, leg_r))
-            legs[name] = (hip, foot)
-    tail_root = (0, back_y + torso_r[1] * 0.55, torso_z + h * 0.05)
-    tail_tip = (0, back_y + torso_r[1] * 0.55 + length * 0.35, torso_z + h * 0.18)
-    parts.append(add_cone("Tail", tail_root, tail_tip, h * 0.06))
-
-    rig = {
-        "root": (0, 0, 0),
-        "spine": ((0, back_y, torso_z), (0, front_y, torso_z + h * 0.04)),
-        "head": ((0, head_y + h * 0.12, head_z), (0, head_y - h * 0.24, head_z)),
-        "limbs": legs,
-        "tail": (tail_root, tail_tip),
-    }
-    return parts, rig
-
-
-def plan_biped(h, length):
-    leg_len = h * 0.47
-    torso_r = (h * 0.16, max(length * 0.5, h * 0.1), h * 0.2)
-    torso_z = leg_len + torso_r[2] * 0.95
-    head_z = torso_z + torso_r[2] + h * 0.11
-    hip_x = torso_r[0] * 0.55
-    leg_r = h * 0.05
-    shoulder_z = torso_z + torso_r[2] * 0.7
-    shoulder_x = torso_r[0] * 1.05
-    arm_r = h * 0.04
-
-    parts = [add_ellipsoid("Torso", (0, 0, torso_z), torso_r)]
-    parts.append(add_ellipsoid("Head", (0, -h * 0.01, head_z), (h * 0.08, h * 0.09, h * 0.1)))
-    parts.append(add_limb("Neck", (0, 0, torso_z + torso_r[2] * 0.8), (0, 0, head_z - h * 0.06), h * 0.045))
-    limbs = {}
-    for suffix, sign in (("L", 1), ("R", -1)):
-        hip = (sign * hip_x, 0, leg_len)
-        foot = (sign * hip_x, 0, leg_r)
-        parts.append(add_limb("Leg.%s" % suffix, hip, foot, leg_r))
-        limbs["Leg.%s" % suffix] = (hip, foot)
-        shoulder = (sign * shoulder_x, 0, shoulder_z)
-        hand = (sign * (shoulder_x + h * 0.06), 0, shoulder_z - h * 0.38)
-        parts.append(add_limb("Arm.%s" % suffix, shoulder, hand, arm_r))
-        limbs["Arm.%s" % suffix] = (shoulder, hand)
-
-    rig = {
-        "root": (0, 0, 0),
-        "spine": ((0, 0, leg_len), (0, 0, torso_z + torso_r[2] * 0.8)),
-        "head": ((0, 0, head_z - h * 0.07), (0, 0, head_z + h * 0.1)),
-        "limbs": limbs,
-        "tail": None,
-    }
-    return parts, rig
-
 
 def _smoothstep(a, b, x):
     t = min(max((x - a) / (b - a), 0.0), 1.0)
@@ -364,6 +290,219 @@ def add_membrane(name, loop_points, thickness):
     return obj
 
 
+# --------------------------------------------------------------------------- #
+# Body plans                                                                  #
+# --------------------------------------------------------------------------- #
+# Convention: character faces -Y, Z up, feet at Z=0, metres.
+# Every plan returns (parts, rig) where rig holds joint positions used for bones.
+
+def plan_quadruped(h, length, name="Beast"):
+    """Contoured predatory/ungulate quadruped with articulated limbs and sculpted head."""
+    word = name.lower()
+    horned = any(w in word for w in ("drake", "stag", "ram", "boar", "beast", "bull", "rhino"))
+    feline = any(w in word for w in ("cat", "lion", "tiger", "panther", "leopard"))
+
+    leg_len = h * 0.46
+    torso_r = (h * 0.22, length * 0.36, h * 0.24)
+    torso_z = leg_len + torso_r[2] * 0.65
+    front_y = -length * 0.26
+    back_y = length * 0.26
+    head_y = -length * 0.50
+    head_z = torso_z + h * 0.22
+    leg_r = h * 0.055
+    side = torso_r[0] * 0.70
+
+    # Contoured torso: deep chest, tucked flank, and muscular pelvis
+    parts = [
+        add_ellipsoid("Chest", (0, front_y + length * 0.08, torso_z + h * 0.04),
+                      (torso_r[0] * 1.15, torso_r[1] * 0.55, torso_r[2] * 1.1)),
+        add_ellipsoid("Flank", (0, 0, torso_z),
+                      (torso_r[0] * 0.85, torso_r[1] * 0.6, torso_r[2] * 0.85)),
+        add_ellipsoid("Hips", (0, back_y - length * 0.04, torso_z + h * 0.02),
+                      (torso_r[0] * 0.95, torso_r[1] * 0.45, torso_r[2] * 0.95)),
+    ]
+
+    # Muscular arched neck
+    neck_curve = _catmull_rom([
+        Vector((0, front_y, torso_z + h * 0.08)),
+        Vector((0, front_y - length * 0.12, torso_z + h * 0.16)),
+        Vector((0, head_y + h * 0.08, head_z)),
+    ], samples_per_span=5)
+    parts.append(add_sweep("Neck", neck_curve, _resample([h * 0.11, h * 0.09, h * 0.08], len(neck_curve)), sides=16))
+
+    # Sculpted predatory skull, snout, and lower jaw
+    parts.append(add_ellipsoid("Head", (0, head_y, head_z), (h * 0.12, h * 0.15, h * 0.11)))
+    parts.append(add_ellipsoid("Snout", (0, head_y - h * 0.14, head_z - h * 0.03), (h * 0.065, h * 0.10, h * 0.055)))
+    parts.append(add_ellipsoid("Jaw", (0, head_y - h * 0.12, head_z - h * 0.08), (h * 0.055, h * 0.09, h * 0.04)))
+
+    # Brow ridges and alert pointed ears
+    eye_r = h * 0.024
+    eye_y = head_y - h * 0.04
+    eye_z = head_z + h * 0.02
+    eye_x = h * 0.085
+    eyes = []
+    for suffix, sign in (("L", 1), ("R", -1)):
+        eye_pos = (sign * eye_x, eye_y, eye_z)
+        eyes.append(eye_pos)
+        parts.append(add_ellipsoid("Brow.%s" % suffix, (sign * eye_x, eye_y, eye_z + eye_r * 0.8),
+                                   (eye_r * 1.3, eye_r * 1.8, eye_r * 0.7), segments=12, rings=8))
+        # Alert ears swept up and back
+        ear_base = Vector((sign * eye_x * 0.9, head_y + h * 0.06, head_z + h * 0.08))
+        ear_tip = ear_base + Vector((sign * h * 0.04, h * 0.06, h * 0.11 if not feline else h * 0.07))
+        parts.append(add_tapered_path("Ear.%s" % suffix, [ear_base, ear_tip], h * 0.04, h * 0.005, sides=6))
+
+        if horned:
+            horn_base = Vector((sign * eye_x * 0.7, head_y + h * 0.02, head_z + h * 0.09))
+            horn_mid = horn_base + Vector((sign * h * 0.08, h * 0.10, h * 0.16))
+            horn_tip = horn_mid + Vector((sign * h * 0.04, h * 0.16, h * 0.08))
+            parts.append(add_tapered_path("Horn.%s" % suffix, [horn_base, horn_mid, horn_tip], h * 0.045, h * 0.006, sides=8))
+
+    limbs = {}
+    # Forelimbs (Elbow bends backward, paw has claws)
+    for suffix, sign in (("L", 1), ("R", -1)):
+        name = "LegF.%s" % suffix
+        hip = Vector((sign * side, front_y, torso_z - torso_r[2] * 0.2))
+        elbow = Vector((sign * (side + h * 0.02), front_y + length * 0.06, torso_z * 0.48))
+        paw = Vector((sign * side, front_y, leg_r))
+        parts.append(add_sweep(name, _catmull_rom([hip, elbow, paw], 6),
+                               _resample([leg_r * 1.4, leg_r * 1.1, leg_r * 0.9], 15), sides=12))
+        parts.append(add_ellipsoid("%s_Paw" % name, tuple(paw + Vector((0, -leg_r * 0.5, 0))),
+                                   (leg_r * 1.2, leg_r * 1.5, leg_r * 0.8), segments=12, rings=8))
+        limbs[name] = (tuple(hip), tuple(elbow), tuple(paw))
+
+    # Hindlimbs (Knee/stifle bends forward, hock bends backward)
+    for suffix, sign in (("L", 1), ("R", -1)):
+        name = "LegB.%s" % suffix
+        hip = Vector((sign * side, back_y, torso_z))
+        knee = Vector((sign * (side + h * 0.02), back_y - length * 0.08, torso_z * 0.52))
+        paw = Vector((sign * side, back_y, leg_r))
+        parts.append(add_sweep(name, _catmull_rom([hip, knee, paw], 6),
+                               _resample([leg_r * 1.6, leg_r * 1.2, leg_r * 0.9], 15), sides=12))
+        parts.append(add_ellipsoid("%s_Paw" % name, tuple(paw + Vector((0, -leg_r * 0.5, 0))),
+                                   (leg_r * 1.2, leg_r * 1.5, leg_r * 0.8), segments=12, rings=8))
+        limbs[name] = (tuple(hip), tuple(knee), tuple(paw))
+
+    # Graceful curved tail
+    tail_root = Vector((0, back_y + torso_r[1] * 0.5, torso_z + h * 0.04))
+    tail_mid = tail_root + Vector((0, length * 0.22, h * 0.12))
+    tail_tip = tail_mid + Vector((0, length * 0.20, h * 0.08))
+    tail_pts = [tuple(p) for p in _catmull_rom([tail_root, tail_mid, tail_tip], 6)]
+    parts.append(add_tapered_path("Tail", tail_pts, h * 0.06, h * 0.008, sides=10))
+
+    rig = {
+        "root": (0, 0, 0),
+        "spine": ((0, back_y, torso_z), (0, front_y, torso_z + h * 0.04)),
+        "neck_chain": [tuple(p) for p in neck_curve[::3]],
+        "head": ((0, head_y + h * 0.08, head_z), (0, head_y - h * 0.22, head_z - h * 0.04)),
+        "limbs": limbs,
+        "tail": (tuple(tail_root), tuple(tail_tip)),
+        "tail_chain": tail_pts[::4],
+        "eyes": eyes,
+        "eye_radius": eye_r,
+        "voxel_divisor": 85.0,
+        "max_faces": 45000,
+    }
+    return parts, rig
+
+
+def plan_biped(h, length, name="Sentinel"):
+    """Contoured athletic biped/sentinel with sculpted torso, headgear, and articulated arms/legs."""
+    word = name.lower()
+    armored = any(w in word for w in ("knight", "warrior", "sentinel", "guardian", "golem", "titan", "paladin", "android", "robot", "soldier"))
+    horned = any(w in word for w in ("demon", "devil", "drake", "beast", "titan"))
+
+    leg_len = h * 0.49
+    torso_z = leg_len + h * 0.22
+    chest_top = torso_z + h * 0.14
+    head_z = chest_top + h * 0.12
+    shoulder_x = h * 0.23
+    shoulder_z = torso_z + h * 0.08
+    hip_x = h * 0.10
+    arm_r = h * 0.042
+    leg_r = h * 0.055
+
+    # Athletic torso: pelvis, muscular waist, and broad pectoral chest
+    parts = [
+        add_ellipsoid("Pelvis", (0, 0, leg_len + h * 0.06), (h * 0.16, h * 0.11, h * 0.08)),
+        add_ellipsoid("Waist", (0, 0, torso_z - h * 0.04), (h * 0.13, h * 0.10, h * 0.10)),
+        add_ellipsoid("Chest", (0, -h * 0.015, torso_z + h * 0.04), (h * 0.22, h * 0.15, h * 0.14)),
+        add_limb("Neck", (0, 0, chest_top), (0, 0, head_z - h * 0.06), h * 0.048),
+    ]
+
+    # Sculpted cranium, face/jaw, and brow
+    parts.append(add_ellipsoid("Head", (0, -h * 0.015, head_z), (h * 0.085, h * 0.10, h * 0.10)))
+    parts.append(add_ellipsoid("Jaw", (0, -h * 0.05, head_z - h * 0.05), (h * 0.06, h * 0.07, h * 0.05)))
+
+    eye_r = h * 0.018
+    eye_y = -h * 0.075
+    eye_z = head_z
+    eye_x = h * 0.042
+    eyes = []
+    for suffix, sign in (("L", 1), ("R", -1)):
+        eye_pos = (sign * eye_x, eye_y, eye_z)
+        eyes.append(eye_pos)
+        parts.append(add_ellipsoid("Brow.%s" % suffix, (sign * eye_x, eye_y + h * 0.01, eye_z + eye_r * 0.9),
+                                   (eye_r * 1.3, eye_r * 1.6, eye_r * 0.7), segments=12, rings=8))
+
+        if armored:
+            # Armored shoulder pauldrons
+            p_pos = (sign * (shoulder_x + h * 0.03), 0, shoulder_z + h * 0.04)
+            parts.append(add_ellipsoid("Pauldron.%s" % suffix, p_pos, (h * 0.09, h * 0.09, h * 0.06), segments=12, rings=8))
+
+        if horned:
+            h_base = Vector((sign * eye_x * 1.1, eye_y + h * 0.04, head_z + h * 0.07))
+            h_mid = h_base + Vector((sign * h * 0.06, h * 0.08, h * 0.12))
+            h_tip = h_mid + Vector((sign * h * 0.03, h * 0.12, h * 0.06))
+            parts.append(add_tapered_path("Horn.%s" % suffix, [h_base, h_mid, h_tip], h * 0.035, h * 0.005, sides=6))
+
+    if armored and not horned:
+        # Centered helm crest
+        c_base = Vector((0, -h * 0.03, head_z + h * 0.09))
+        c_mid = c_base + Vector((0, h * 0.06, h * 0.07))
+        c_tip = c_mid + Vector((0, h * 0.12, h * 0.03))
+        parts.append(add_tapered_path("Crest", [c_base, c_mid, c_tip], h * 0.04, h * 0.008, sides=6))
+
+    limbs = {}
+    # Articulated arms (shoulder -> elbow -> hand)
+    for suffix, sign in (("L", 1), ("R", -1)):
+        name = "Arm.%s" % suffix
+        shoulder = Vector((sign * shoulder_x, 0, shoulder_z))
+        elbow = Vector((sign * (shoulder_x + h * 0.03), -h * 0.01, shoulder_z - h * 0.20))
+        hand = Vector((sign * (shoulder_x + h * 0.04), 0, shoulder_z - h * 0.40))
+        parts.append(add_sweep(name, _catmull_rom([shoulder, elbow, hand], 5),
+                               _resample([arm_r * 1.3, arm_r * 1.05, arm_r * 0.9], 12), sides=12))
+        parts.append(add_ellipsoid("%s_Fist" % name, tuple(hand + Vector((0, -h * 0.01, 0))),
+                                   (arm_r * 1.1, arm_r * 1.3, arm_r * 1.0), segments=12, rings=8))
+        limbs[name] = (tuple(shoulder), tuple(elbow), tuple(hand))
+
+    # Articulated legs (hip -> knee -> foot with boot)
+    for suffix, sign in (("L", 1), ("R", -1)):
+        name = "Leg.%s" % suffix
+        hip = Vector((sign * hip_x, 0, leg_len))
+        knee = Vector((sign * hip_x, -h * 0.02, leg_len * 0.52))
+        ankle = Vector((sign * hip_x, 0, leg_r * 1.5))
+        foot_sole = Vector((sign * hip_x, -h * 0.04, leg_r))
+        parts.append(add_sweep(name, _catmull_rom([hip, knee, ankle], 5),
+                               _resample([leg_r * 1.5, leg_r * 1.15, leg_r * 0.95], 12), sides=12))
+        parts.append(add_ellipsoid("%s_Foot" % name, tuple(foot_sole),
+                                   (leg_r * 1.0, leg_r * 2.2, leg_r * 0.75), segments=12, rings=8))
+        limbs[name] = (tuple(hip), tuple(knee), tuple(foot_sole))
+
+    rig = {
+        "root": (0, 0, 0),
+        "spine": ((0, 0, leg_len), (0, 0, chest_top)),
+        "neck_chain": [(0, 0, chest_top), (0, 0, head_z - h * 0.05)],
+        "head": ((0, 0, head_z - h * 0.05), (0, -h * 0.02, head_z + h * 0.10)),
+        "limbs": limbs,
+        "tail": None,
+        "eyes": eyes,
+        "eye_radius": eye_r,
+        "voxel_divisor": 85.0,
+        "max_faces": 45000,
+    }
+    return parts, rig
+
+
 DRAGON_WORDS = ("dragon",)
 HORNED_WORDS = ("dragon", "wyrm", "leviathan", "naga")
 
@@ -376,6 +515,8 @@ def plan_serpent(h, length, segments, name="Serpent"):
     word = name.lower()
     dragon = any(w in word for w in DRAGON_WORDS)
     horned = any(w in word for w in HORNED_WORDS)
+    is_hooded = any(w in word for w in ("cobra", "naga", "viper"))
+    is_rattle = "rattle" in word
     L = length
     leg_len = h * 0.42 if dragon else 0.0
 
@@ -391,7 +532,12 @@ def plan_serpent(h, length, segments, name="Serpent"):
         return h * profile[-1][1]
 
     def width_scale(s):
-        return 1.25 if s < 0.075 else 1.12  # broad skull, slightly wide body
+        base_w = 1.25 if s < 0.075 else 1.12  # broad skull, slightly wide body
+        if is_hooded and 0.08 <= s <= 0.24:
+            # Flared muscular cobra hood
+            hood_factor = math.sin((s - 0.08) / 0.16 * math.pi)
+            return base_w + hood_factor * 1.85
+        return base_w
 
     head_r = radius(0.065)
     chest_z = (leg_len * 0.85 + radius(0.32) * 0.95) if dragon else radius(0.32) * 0.95
@@ -424,6 +570,14 @@ def plan_serpent(h, length, segments, name="Serpent"):
     jaw_s = [i / 20.0 * 0.075 + 0.004 for i in range(21)]
     jaw_pts = [centre(s) + Vector((0, 0, -radius(s) * 0.55)) for s in jaw_s]
     parts.append(add_sweep("Jaw", jaw_pts, [(radius(s) * 0.85, radius(s) * 0.45) for s in jaw_s], sides=16))
+
+    # Curved venom fangs under upper snout
+    fang_r = head_r * 0.08
+    for suffix, sign in (("L", 1), ("R", -1)):
+        fang_base = centre(0.022) + Vector((sign * head_r * 0.38, -head_r * 0.15, -radius(0.022) * 0.4))
+        fang_mid = fang_base + Vector((0, head_r * 0.1, -head_r * 0.35))
+        fang_tip = fang_base + Vector((sign * head_r * 0.05, head_r * 0.2, -head_r * 0.6))
+        parts.append(add_tapered_path("Fang.%s" % suffix, [fang_base, fang_mid, fang_tip], fang_r, fang_r * 0.15, sides=8))
 
     eye_s = 0.05
     eye_c = centre(eye_s)
@@ -478,7 +632,7 @@ def plan_serpent(h, length, segments, name="Serpent"):
                     tip = root + Vector((sign * spread * thigh * 0.6, -leg_len * 0.14, -thigh * 0.2))
                     mid = (root + tip) / 2 + Vector((0, 0, thigh * 0.18))
                     parts.append(add_tapered_path("%s_Claw%d" % (leg_name, k), [root, mid, tip], thigh * 0.12, thigh * 0.01, sides=8))
-                limbs[leg_name] = (tuple(hip), tuple(ankle))
+                limbs[leg_name] = (tuple(hip), tuple(knee), tuple(ankle))
 
         # Half-folded resting wings: elbow raised, wrist swept back, fingers trailing along the body.
         span = min(L * 0.55, h * 3.2)
@@ -506,7 +660,13 @@ def plan_serpent(h, length, segments, name="Serpent"):
             for k, tip in enumerate(tips):
                 parts.append(add_tapered_path("Finger%d.%s" % (k, suffix), [wrist, wrist.lerp(tip, 0.5) + Vector((0, 0, span * 0.02)), tip],
                                               strut * 0.8, strut * 0.2, sides=10))
-            wings["Wing.%s" % suffix] = (tuple(shoulder), tuple(wrist))
+            wings["Wing.%s" % suffix] = (tuple(shoulder), tuple(elbow), tuple(wrist))
+
+    if is_rattle:
+        for idx, s_r in enumerate((0.93, 0.95, 0.97, 0.99)):
+            r_c = centre(s_r)
+            r_size = radius(0.9) * (1.1 - 0.15 * idx)
+            parts.append(add_ellipsoid("Rattle%d" % idx, tuple(r_c), (r_size * 1.3, r_size * 0.8, r_size * 1.2), segments=12, rings=8))
 
     # Rig: a spine bone over the torso, chains forward to the head and back to the tail tip.
     chest, hips = centre(0.3), centre(0.48)
@@ -529,36 +689,118 @@ def plan_serpent(h, length, segments, name="Serpent"):
     return parts, rig
 
 
-def plan_avian(h, length):
-    leg_len = h * 0.32
-    torso_r = (h * 0.17, length * 0.32, h * 0.2)
+def plan_avian(h, length, name="Phoenix"):
+    """Sculpted raptor/phoenix with deep breast keel, aerodynamic wing feathers, and fanned tail."""
+    word = name.lower()
+    leg_len = h * 0.35
+    torso_r = (h * 0.18, length * 0.35, h * 0.22)
     torso_z = leg_len + torso_r[2] * 0.85
-    head_y = -length * 0.32
-    head_z = torso_z + h * 0.3
-    leg_r = h * 0.035
-    parts = [add_ellipsoid("Torso", (0, 0, torso_z), torso_r)]
-    parts.append(add_limb("Neck", (0, -torso_r[1] * 0.6, torso_z + h * 0.08), (0, head_y, head_z - h * 0.06), h * 0.06))
-    parts.append(add_ellipsoid("Head", (0, head_y, head_z), (h * 0.08, h * 0.1, h * 0.08)))
-    parts.append(add_cone("Beak", (0, head_y - h * 0.08, head_z), (0, head_y - h * 0.24, head_z - h * 0.03), h * 0.035))
-    limbs = {}
+    head_y = -length * 0.35
+    head_z = torso_z + h * 0.32
+    span = min(length * 0.95, h * 1.5)
+
+    # Aerodynamic torso keel
+    parts = [add_ellipsoid("Keel", (0, -length * 0.06, torso_z), torso_r)]
+
+    # S-curved cervical neck
+    neck_pts = [
+        Vector((0, -torso_r[1] * 0.7, torso_z + h * 0.06)),
+        Vector((0, head_y + h * 0.08, torso_z + h * 0.20)),
+        Vector((0, head_y, head_z - h * 0.05)),
+    ]
+    neck_curve = _catmull_rom(neck_pts, 5)
+    parts.append(add_sweep("Neck", neck_curve, _resample([h * 0.085, h * 0.065, h * 0.055], len(neck_curve)), sides=14))
+
+    # Raptor skull, hooked upper beak, and fitted lower beak
+    parts.append(add_ellipsoid("Head", (0, head_y, head_z), (h * 0.08, h * 0.11, h * 0.085)))
+    parts.append(add_tapered_path("BeakUpper", [
+        (0, head_y - h * 0.08, head_z),
+        (0, head_y - h * 0.18, head_z - h * 0.01),
+        (0, head_y - h * 0.24, head_z - h * 0.06),
+    ], h * 0.04, h * 0.005, sides=8))
+    parts.append(add_tapered_path("BeakLower", [
+        (0, head_y - h * 0.08, head_z - h * 0.03),
+        (0, head_y - h * 0.18, head_z - h * 0.04),
+    ], h * 0.03, h * 0.005, sides=8))
+
+    # Feathered crown crest swept back
+    parts.append(add_tapered_path("Crest", [
+        (0, head_y + h * 0.04, head_z + h * 0.06),
+        (0, head_y + h * 0.16, head_z + h * 0.12),
+        (0, head_y + h * 0.30, head_z + h * 0.08),
+    ], h * 0.035, h * 0.005, sides=6))
+
+    # Piercing eyes
+    eye_r = h * 0.018
+    eye_y = head_y - h * 0.03
+    eye_z = head_z + h * 0.01
+    eye_x = h * 0.062
+    eyes = []
     for suffix, sign in (("L", 1), ("R", -1)):
-        hip = (sign * torso_r[0] * 0.45, 0, leg_len + leg_r)
-        foot = (sign * torso_r[0] * 0.45, -h * 0.02, leg_r)
-        parts.append(add_limb("Leg.%s" % suffix, hip, foot, leg_r))
-        limbs["Leg.%s" % suffix] = (hip, foot)
-        wing_root = (sign * torso_r[0] * 0.8, -torso_r[1] * 0.1, torso_z + torso_r[2] * 0.4)
-        span = h * 0.9
-        parts.append(add_wing("Wing.%s" % suffix, wing_root, span, length * 0.35, h * 0.03, sign))
-        limbs["Wing.%s" % suffix] = (wing_root, (wing_root[0] + sign * span, wing_root[1], wing_root[2]))
-    tail_root = (0, torso_r[1] * 0.8, torso_z)
-    tail_tip = (0, torso_r[1] * 0.8 + length * 0.3, torso_z - h * 0.05)
-    parts.append(add_cone("Tail", tail_root, tail_tip, h * 0.07))
+        eye_pos = (sign * eye_x, eye_y, eye_z)
+        eyes.append(eye_pos)
+        parts.append(add_ellipsoid("Brow.%s" % suffix, (sign * eye_x, eye_y, eye_z + eye_r * 0.8),
+                                   (eye_r * 1.3, eye_r * 1.6, eye_r * 0.6), segments=12, rings=8))
+
+    limbs = {}
+    # Articulated aerodynamic wings with primary/secondary flight feathers
+    for suffix, sign in (("L", 1), ("R", -1)):
+        shoulder = Vector((sign * torso_r[0] * 0.75, -torso_r[1] * 0.1, torso_z + torso_r[2] * 0.4))
+        elbow = Vector((sign * span * 0.40, -span * 0.04, torso_z + torso_r[2] * 0.6))
+        wrist = Vector((sign * span * 0.85, span * 0.15, torso_z + torso_r[2] * 0.5))
+        wing_tip = Vector((sign * span * 1.15, span * 0.35, torso_z + torso_r[2] * 0.3))
+        trailing_mid = Vector((sign * span * 0.75, span * 0.45, torso_z + torso_r[2] * 0.2))
+        trailing_in = Vector((sign * torso_r[0] * 0.8, span * 0.25, torso_z + torso_r[2] * 0.25))
+
+        # Structural wing bone sweep
+        wing_arm = [shoulder, elbow, wrist]
+        parts.append(add_sweep("WingArm.%s" % suffix, _catmull_rom(wing_arm, 5),
+                               _resample([h * 0.045, h * 0.035, h * 0.025], 11), sides=10))
+
+        # Membrane / flight feather vane
+        wing_loop = [shoulder, elbow, wrist, wing_tip, trailing_mid, trailing_in]
+        if sign < 0:
+            wing_loop.reverse()
+        parts.append(add_membrane("WingFeathers.%s" % suffix, [tuple(p) for p in wing_loop], max(h * 0.015, 0.02)))
+        limbs["Wing.%s" % suffix] = (tuple(shoulder), tuple(elbow), tuple(wrist))
+
+    # Spread tail plumage fan
+    tail_root = Vector((0, torso_r[1] * 0.7, torso_z + h * 0.02))
+    tail_l = tail_root + Vector((h * 0.25, length * 0.35, -h * 0.04))
+    tail_c = tail_root + Vector((0, length * 0.40, -h * 0.03))
+    tail_r = tail_root + Vector((-h * 0.25, length * 0.35, -h * 0.04))
+    parts.append(add_membrane("TailFan", [tuple(tail_root), tuple(tail_l), tuple(tail_c), tuple(tail_r)], max(h * 0.018, 0.02)))
+
+    # Raptor legs with talons
+    leg_r = h * 0.035
+    for suffix, sign in (("L", 1), ("R", -1)):
+        name = "Leg.%s" % suffix
+        hip = Vector((sign * torso_r[0] * 0.45, 0, leg_len + leg_r))
+        knee = Vector((sign * torso_r[0] * 0.45, h * 0.02, leg_len * 0.52))
+        ankle = Vector((sign * torso_r[0] * 0.45, -h * 0.02, leg_r))
+        parts.append(add_sweep(name, _catmull_rom([hip, knee, ankle], 5),
+                               _resample([leg_r * 1.5, leg_r * 1.1, leg_r * 0.9], 11), sides=10))
+        # 3 forward radiating talons + 1 rear hallux
+        for k, ang in enumerate((-0.35, 0.0, 0.35)):
+            t_root = ankle
+            t_tip = ankle + Vector((sign * math.sin(ang) * h * 0.08, -math.cos(ang) * h * 0.08, -leg_r * 0.4))
+            parts.append(add_tapered_path("%s_Talon%d" % (name, k), [t_root, t_tip], leg_r * 0.35, leg_r * 0.05, sides=6))
+        # Rear hallux
+        parts.append(add_tapered_path("%s_Hallux" % name, [ankle, ankle + Vector((0, h * 0.06, -leg_r * 0.4))],
+                                      leg_r * 0.32, leg_r * 0.05, sides=6))
+        limbs[name] = (tuple(hip), tuple(knee), tuple(ankle))
+
     rig = {
         "root": (0, 0, 0),
         "spine": ((0, torso_r[1] * 0.6, torso_z), (0, -torso_r[1] * 0.6, torso_z + h * 0.08)),
-        "head": ((0, head_y + h * 0.06, head_z - h * 0.04), (0, head_y - h * 0.2, head_z)),
+        "neck_chain": [tuple(p) for p in neck_curve[::3]],
+        "head": ((0, head_y, head_z), (0, head_y - h * 0.22, head_z - h * 0.04)),
         "limbs": limbs,
-        "tail": (tail_root, tail_tip),
+        "tail": (tuple(tail_root), tuple(tail_c)),
+        "eyes": eyes,
+        "eye_radius": eye_r,
+        "voxel_divisor": 85.0,
+        "max_faces": 45000,
     }
     return parts, rig
 
@@ -567,13 +809,15 @@ def build_body(spec):
     h = spec["heightCm"] / 100.0
     length = spec["bodyLengthCm"] / 100.0
     archetype = spec["archetype"]
+    name = spec.get("name", "Creature")
     if archetype == "quadruped":
-        parts, rig = plan_quadruped(h, length)
+        parts, rig = plan_quadruped(h, length, name)
     elif archetype == "biped":
-        parts, rig = plan_biped(h, length)
+        parts, rig = plan_biped(h, length, name)
     elif archetype == "serpent":
-        parts, rig = plan_serpent(h, length, spec["segmentCount"], spec["name"])
+        parts, rig = plan_serpent(h, length, spec["segmentCount"], name)
     else:
+        parts, rig = plan_avian(h, length, name)
         parts, rig = plan_avian(h, length)
 
     joints = [o for o in bpy.context.scene.objects if o.type == "MESH" and o not in parts]
@@ -973,12 +1217,26 @@ def build_armature(spec, rig):
     head.parent = head_parent
     head.use_connect = False
 
-    for name, (start, end) in sorted(rig["limbs"].items()):
-        bone = eb.new(name)
-        bone.head = Vector(start)
-        bone.tail = Vector(end)
-        bone.parent = spine
-        bone.use_connect = False
+    for name, points in sorted(rig["limbs"].items()):
+        if isinstance(points, (list, tuple)) and len(points) >= 3:
+            parent = spine
+            base, dot, suffix = name.partition(".")
+            labels = ["", "Mid", "End", "Tip"]
+            for i in range(len(points) - 1):
+                bone_name = "%s%s%s%s" % (base, labels[min(i, len(labels) - 1)], dot, suffix)
+                bone = eb.new(bone_name)
+                bone.head = Vector(points[i])
+                bone.tail = Vector(points[i + 1])
+                bone.parent = parent
+                bone.use_connect = i > 0
+                parent = bone
+        else:
+            start, end = points
+            bone = eb.new(name)
+            bone.head = Vector(start)
+            bone.tail = Vector(end)
+            bone.parent = spine
+            bone.use_connect = False
 
     if rig.get("tail"):
         tail = eb.new("Tail")
@@ -1140,18 +1398,23 @@ def iter_fcurves(obj):
         yield fc
 
 
+def _finalize_action_fcurves(arm_obj, loop=True):
+    for fc in iter_fcurves(arm_obj):
+        for kp in fc.keyframe_points:
+            kp.interpolation = "BEZIER"
+            kp.handle_left_type = "AUTO_CLAMPED"
+            kp.handle_right_type = "AUTO_CLAMPED"
+        if loop and not any(m.type == "CYCLES" for m in fc.modifiers):
+            fc.modifiers.new(type="CYCLES")
+        fc.update()
+
+
 def animate(spec, arm_obj, fps):
+    scene = bpy.context.scene
     breath_hz = float(spec["breathHz"])
-    # One breath per loop; gait snapped to an integer number of cycles so the loop is seamless.
-    loop_frames = max(24, int(round(fps / breath_hz)))
-    loop_seconds = loop_frames / float(fps)
-    gait_cycles = max(1, int(round(float(spec["gaitHz"]) * loop_seconds)))
+    gait_hz = float(spec["gaitHz"])
     h = spec["heightCm"] / 100.0
     archetype = spec["archetype"]
-
-    scene = bpy.context.scene
-    scene.frame_start = 1
-    scene.frame_end = loop_frames + 1
 
     activate(arm_obj)
     bpy.ops.object.mode_set(mode="POSE")
@@ -1160,86 +1423,262 @@ def animate(spec, arm_obj, fps):
         pb.rotation_mode = "XYZ"
 
     arm_obj.animation_data_create()
-    action = bpy.data.actions.new("%s_IdleLoop" % spec["name"])
-    arm_obj.animation_data.action = action
+    chained = "Tail01" in pose or "Tail02" in pose
+
+    # ------------------------------------------------------------------------- #
+    # 1. Idle Loop Action                                                       #
+    # ------------------------------------------------------------------------- #
+    loop_frames_idle = max(24, int(round(fps / breath_hz)))
+    loop_sec_idle = loop_frames_idle / float(fps)
+    gait_cycles_idle = max(1, int(round(gait_hz * loop_sec_idle)))
+
+    action_idle = bpy.data.actions.new("%s_IdleLoop" % spec["name"])
+    arm_obj.animation_data.action = action_idle
 
     step = 2
-    keyed = 0
-    for frame in range(1, loop_frames + 2, step):
-        t = (frame - 1) / float(loop_frames)
+    keyed_idle = 0
+    for frame in range(1, loop_frames_idle + 2, step):
+        t = (frame - 1) / float(loop_frames_idle)
         breath = math.sin(2 * math.pi * t)
-        gait = 2 * math.pi * gait_cycles * t
+        micro_gait = 2 * math.pi * gait_cycles_idle * t
 
         spine = pose["Spine"]
-        # Creatures with neck/tail chains breathe by rotation only: a scaled Spine would pump every
-        # child bone with it, and FBX cannot carry Blender's per-bone "inherit scale: none".
-        pump = 0.0 if "Tail01" in pose else 1.0
+        pump = 0.0 if chained else 1.0
         spine.scale = (1.0 + 0.035 * breath * pump, 1.0 + 0.01 * breath * pump, 1.0 + 0.035 * breath * pump)
         spine.rotation_euler = (0.03 * breath, 0.0, 0.0)
         spine.keyframe_insert("scale", frame=frame)
         spine.keyframe_insert("rotation_euler", frame=frame)
 
         head = pose["Head"]
-        head.rotation_euler = (0.06 * math.sin(2 * math.pi * t + 0.8), 0.05 * math.sin(gait * 0.5), 0.0)
+        head.rotation_euler = (0.05 * math.sin(2 * math.pi * t + 0.8), 0.04 * math.sin(micro_gait * 0.5), 0.0)
         head.keyframe_insert("rotation_euler", frame=frame)
 
         root = pose["Root"]
-        bob = 0.012 * h * abs(math.sin(gait)) if archetype != "serpent" else 0.0
-        # Root bone points world +Z, so its local Y is world up.
-        root.location = (0.0, bob, 0.0)
+        root.location = (0.0, 0.0, 0.0)
         root.keyframe_insert("location", frame=frame)
 
-        chained = "Tail01" in pose
         for pb in pose:
             name = pb.name
             if name.startswith("Leg"):
                 phase = 0.0 if name.endswith(".L") else math.pi
-                if name.startswith("LegB"):
+                if "B" in name:
                     phase += math.pi
-                # A resting creature with a bone chain shifts its weight; the others walk in place.
-                swing = 0.05 if chained else 0.38
-                pb.rotation_euler = (swing * math.sin(gait + phase), 0.0, 0.0)
+                if "Mid" in name or "Knee" in name:
+                    pb.rotation_euler = (0.02 * math.cos(micro_gait + phase), 0.0, 0.0)
+                else:
+                    pb.rotation_euler = (0.03 * math.sin(micro_gait + phase), 0.0, 0.0)
                 pb.keyframe_insert("rotation_euler", frame=frame)
             elif name.startswith("Arm"):
                 phase = math.pi if name.endswith(".L") else 0.0
-                pb.rotation_euler = (0.3 * math.sin(gait + phase), 0.0, 0.04 * breath)
+                if "Mid" in name:
+                    pb.rotation_euler = (0.03 * breath, 0.0, 0.0)
+                else:
+                    pb.rotation_euler = (0.04 * math.sin(micro_gait + phase), 0.0, 0.04 * breath)
                 pb.keyframe_insert("rotation_euler", frame=frame)
             elif name.startswith("Wing"):
-                if chained:  # folded wings rise and settle with each breath
-                    side = 1.0 if name.endswith(".L") else -1.0
-                    pb.rotation_euler = (0.0, 0.05 * breath, side * 0.06 * breath)
+                side = 1.0 if name.endswith(".L") else -1.0
+                if "Mid" in name:
+                    pb.rotation_euler = (0.0, 0.03 * breath, side * 0.04 * breath)
                 else:
-                    pb.rotation_euler = (0.0, 0.0, 0.18 * breath + 0.5 * math.sin(gait))
+                    pb.rotation_euler = (0.0, 0.06 * breath, side * 0.08 * breath)
                 pb.keyframe_insert("rotation_euler", frame=frame)
             elif name == "Tail":
-                pb.rotation_euler = (0.08 * breath, 0.0, 0.35 * math.sin(gait + 1.2))
+                pb.rotation_euler = (0.06 * breath, 0.0, 0.18 * math.sin(micro_gait * 0.5))
                 pb.keyframe_insert("rotation_euler", frame=frame)
             elif name.startswith("Tail"):
-                # A wave travelling down the tail, growing toward the tip.
-                k = int(name[4:])
-                pb.rotation_euler = (0.02 * breath, 0.0, (0.04 + 0.025 * k) * math.sin(gait - 0.7 * k))
+                k = int(name[4:]) if name[4:].isdigit() else 1
+                pb.rotation_euler = (0.02 * breath, 0.0, (0.03 + 0.02 * k) * math.sin(micro_gait * 0.5 - 0.5 * k))
                 pb.keyframe_insert("rotation_euler", frame=frame)
             elif name.startswith("Neck"):
-                k = int(name[4:])
-                pb.rotation_euler = (0.025 * math.sin(2 * math.pi * t + 0.4 * k), 0.0, 0.03 * math.sin(gait * 0.5 - 0.5 * k))
+                k = int(name[4:]) if name[4:].isdigit() else 1
+                pb.rotation_euler = (0.02 * math.sin(2 * math.pi * t + 0.3 * k), 0.0, 0.02 * math.sin(micro_gait * 0.5 - 0.4 * k))
                 pb.keyframe_insert("rotation_euler", frame=frame)
         if archetype == "serpent":
-            spine.rotation_euler = (0.03 * breath, 0.0, (0.05 if chained else 0.22) * math.sin(gait))
+            spine.rotation_euler = (0.03 * breath, 0.0, 0.08 * math.sin(micro_gait * 0.5))
             spine.keyframe_insert("rotation_euler", frame=frame)
-        keyed += 1
+        keyed_idle += 1
 
-    for fc in iter_fcurves(arm_obj):
-        for kp in fc.keyframe_points:
-            kp.interpolation = "BEZIER"
-            kp.handle_left_type = "AUTO_CLAMPED"
-            kp.handle_right_type = "AUTO_CLAMPED"
-        if not any(m.type == "CYCLES" for m in fc.modifiers):
-            fc.modifiers.new(type="CYCLES")
-        fc.update()
+    _finalize_action_fcurves(arm_obj, loop=True)
 
+    # ------------------------------------------------------------------------- #
+    # 2. Walk Loop Action                                                       #
+    # ------------------------------------------------------------------------- #
+    # 2 full gait cycles so both left and right strides seamlessly loop
+    loop_frames_walk = max(30, int(round(fps / gait_hz * 2.0)))
+    action_walk = bpy.data.actions.new("%s_WalkLoop" % spec["name"])
+    arm_obj.animation_data.action = action_walk
+
+    keyed_walk = 0
+    for frame in range(1, loop_frames_walk + 2, step):
+        t = (frame - 1) / float(loop_frames_walk)
+        gait = 4 * math.pi * t  # 2 full stride cycles
+
+        root = pose["Root"]
+        bob = 0.022 * h * abs(math.sin(gait)) if archetype != "serpent" else 0.0
+        root.location = (0.0, bob, 0.0)
+        root.keyframe_insert("location", frame=frame)
+
+        spine = pose["Spine"]
+        if archetype == "biped":
+            spine.rotation_euler = (0.02 * math.sin(gait), 0.04 * math.sin(gait * 0.5), 0.03 * math.cos(gait * 0.5))
+        elif archetype == "quadruped":
+            spine.rotation_euler = (0.04 * math.sin(gait), 0.03 * math.sin(gait * 0.5), 0.0)
+        elif archetype == "avian":
+            spine.rotation_euler = (0.08 * math.sin(gait), 0.0, 0.0)
+        elif archetype == "serpent":
+            spine.rotation_euler = (0.0, 0.0, 0.28 * math.sin(gait))
+        spine.keyframe_insert("rotation_euler", frame=frame)
+
+        head = pose["Head"]
+        head.rotation_euler = (0.04 * math.sin(gait), -0.03 * math.sin(gait * 0.5), 0.0)
+        head.keyframe_insert("rotation_euler", frame=frame)
+
+        for pb in pose:
+            name = pb.name
+            if name.startswith("Leg"):
+                phase = 0.0 if name.endswith(".L") else math.pi
+                if "B" in name:
+                    phase += math.pi  # diagonal quadruped trot (FL+BR vs FR+BL)
+                if "Mid" in name:
+                    # Knee/elbow flexion on backswing
+                    flex = 0.35 * max(0.0, -math.sin(gait + phase))
+                    pb.rotation_euler = (flex, 0.0, 0.0)
+                else:
+                    swing = 0.42 * math.sin(gait + phase)
+                    pb.rotation_euler = (swing, 0.0, 0.0)
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name.startswith("Arm"):
+                phase = math.pi if name.endswith(".L") else 0.0
+                if "Mid" in name:
+                    flex = 0.26 * max(0.0, math.sin(gait + phase))
+                    pb.rotation_euler = (flex, 0.0, 0.0)
+                else:
+                    swing = 0.34 * math.sin(gait + phase)
+                    pb.rotation_euler = (swing, 0.0, 0.0)
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name.startswith("Wing"):
+                side = 1.0 if name.endswith(".L") else -1.0
+                if archetype == "avian":
+                    # Flight flap cycle
+                    if "Mid" in name:
+                        pb.rotation_euler = (0.0, 0.35 * math.sin(gait + 0.4), side * 0.45 * max(0.0, math.sin(gait)))
+                    else:
+                        pb.rotation_euler = (0.0, 0.55 * math.sin(gait), side * 0.35 * math.cos(gait))
+                else:
+                    pb.rotation_euler = (0.0, 0.12 * math.sin(gait), side * 0.18 * math.sin(gait))
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name == "Tail":
+                pb.rotation_euler = (0.08 * math.sin(gait), 0.0, 0.32 * math.sin(gait * 0.5))
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name.startswith("Tail"):
+                k = int(name[4:]) if name[4:].isdigit() else 1
+                pb.rotation_euler = (0.03 * math.sin(gait), 0.0, (0.08 + 0.03 * k) * math.sin(gait - 0.65 * k))
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name.startswith("Neck"):
+                k = int(name[4:]) if name[4:].isdigit() else 1
+                pb.rotation_euler = (0.03 * math.sin(gait - 0.3 * k), 0.0, 0.05 * math.sin(gait * 0.5 - 0.3 * k))
+                pb.keyframe_insert("rotation_euler", frame=frame)
+        keyed_walk += 1
+
+    _finalize_action_fcurves(arm_obj, loop=True)
+
+    # ------------------------------------------------------------------------- #
+    # 3. Attack / Roar Action                                                   #
+    # ------------------------------------------------------------------------- #
+    attack_frames = 60
+    action_attack = bpy.data.actions.new("%s_AttackAction" % spec["name"])
+    arm_obj.animation_data.action = action_attack
+
+    keyed_attack = 0
+    for frame in range(1, attack_frames + 1, step):
+        t = (frame - 1) / float(attack_frames - 1)
+        root = pose["Root"]
+        spine = pose["Spine"]
+        head = pose["Head"]
+
+        if t < 0.32:
+            # Anticipation: creature pulls back, coils down
+            p = t / 0.32
+            root.location = (0.0, -0.06 * h * p, -0.05 * h * p)
+            spine.rotation_euler = (-0.16 * p, 0.0, 0.0)
+            head.rotation_euler = (-0.22 * p, 0.0, 0.0)
+            arm_pose = (-0.20 * p, 0.0, -0.15 * p)
+            leg_pose = (0.18 * p, 0.0, 0.0)
+            wing_pose = (0.0, -0.15 * p, -0.20 * p)
+        elif t < 0.65:
+            # Climax: explosive forward strike / roar
+            p = (t - 0.32) / 0.33
+            p_ease = math.sin(p * math.pi * 0.5)
+            root.location = (0.0, _lerp(-0.06 * h, 0.14 * h, p_ease), _lerp(-0.05 * h, 0.08 * h, p_ease))
+            spine.rotation_euler = (_lerp(-0.16, 0.24, p_ease), 0.0, 0.0)
+            head.rotation_euler = (_lerp(-0.22, 0.38, p_ease), 0.0, 0.0)
+            arm_pose = (_lerp(-0.20, 0.60, p_ease), 0.0, _lerp(-0.15, 0.25, p_ease))
+            leg_pose = (_lerp(0.18, -0.22, p_ease), 0.0, 0.0)
+            wing_pose = (0.0, _lerp(-0.15, 0.50, p_ease), _lerp(-0.20, 0.70, p_ease))
+        else:
+            # Recovery: return smoothly toward resting stance
+            p = (t - 0.65) / 0.35
+            p_ease = 1.0 - math.cos(p * math.pi * 0.5)
+            root.location = (0.0, _lerp(0.14 * h, 0.0, p_ease), _lerp(0.08 * h, 0.0, p_ease))
+            spine.rotation_euler = (_lerp(0.24, 0.0, p_ease), 0.0, 0.0)
+            head.rotation_euler = (_lerp(0.38, 0.0, p_ease), 0.0, 0.0)
+            arm_pose = (_lerp(0.60, 0.0, p_ease), 0.0, _lerp(0.25, 0.0, p_ease))
+            leg_pose = (_lerp(-0.22, 0.0, p_ease), 0.0, 0.0)
+            wing_pose = (0.0, _lerp(0.50, 0.0, p_ease), _lerp(0.70, 0.0, p_ease))
+
+        root.keyframe_insert("location", frame=frame)
+        spine.keyframe_insert("rotation_euler", frame=frame)
+        head.keyframe_insert("rotation_euler", frame=frame)
+
+        for pb in pose:
+            name = pb.name
+            if name.startswith("Leg"):
+                pb.rotation_euler = leg_pose
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name.startswith("Arm"):
+                pb.rotation_euler = arm_pose
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name.startswith("Wing"):
+                side = 1.0 if name.endswith(".L") else -1.0
+                pb.rotation_euler = (wing_pose[0], wing_pose[1], side * wing_pose[2])
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name == "Tail" or name.startswith("Tail"):
+                pb.rotation_euler = (0.15 * math.sin(t * math.pi * 3.0), 0.0, 0.45 * math.sin(t * math.pi * 2.0))
+                pb.keyframe_insert("rotation_euler", frame=frame)
+            elif name.startswith("Neck"):
+                pb.rotation_euler = (spine.rotation_euler[0] * 0.6, 0.0, 0.0)
+                pb.keyframe_insert("rotation_euler", frame=frame)
+        keyed_attack += 1
+
+    _finalize_action_fcurves(arm_obj, loop=False)
+
+    # ------------------------------------------------------------------------- #
+    # Push Actions to NLA Tracks for Multi-Take FBX Export                      #
+    # ------------------------------------------------------------------------- #
+    actions = [action_idle, action_walk, action_attack]
+    for act in actions:
+        track = arm_obj.animation_data.nla_tracks.new()
+        track.name = act.name
+        start_f = int(act.frame_range[0])
+        strip = track.strips.new(act.name, start_f, act)
+        strip.action_frame_start = act.frame_range[0]
+        strip.action_frame_end = act.frame_range[1]
+
+    # Leave IdleLoop as the primary active action for preview
+    arm_obj.animation_data.action = action_idle
+    scene.frame_start = 1
+    scene.frame_end = loop_frames_idle + 1
     bpy.ops.object.mode_set(mode="OBJECT")
     scene.frame_set(1)
-    return {"loopFrames": loop_frames, "fps": fps, "gaitCycles": gait_cycles, "keyframes": keyed, "action": action.name}
+
+    return {
+        "loopFrames": loop_frames_idle,
+        "fps": fps,
+        "gaitCycles": gait_cycles_idle,
+        "keyframes": keyed_idle + keyed_walk + keyed_attack,
+        "action": action_idle.name,
+        "actions": [a.name for a in actions],
+    }
 
 
 # --------------------------------------------------------------------------- #
@@ -1270,8 +1709,8 @@ def export_fbx(out_path, body, arm_obj):
         armature_nodetype="NULL",
         bake_anim=True,
         bake_anim_use_all_bones=True,
-        bake_anim_use_nla_strips=False,
-        bake_anim_use_all_actions=False,
+        bake_anim_use_nla_strips=True,
+        bake_anim_use_all_actions=True,
         bake_anim_force_startend_keying=True,
         bake_anim_step=1.0,
         bake_anim_simplify_factor=0.0,
