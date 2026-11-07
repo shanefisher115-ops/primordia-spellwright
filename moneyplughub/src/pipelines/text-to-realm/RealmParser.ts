@@ -131,6 +131,14 @@ export interface CameraShot {
   focusTargetId: string | null;
 }
 
+export interface SdfWorldConfig {
+  seed: number;
+  relief: number;
+  density: number;
+  heightScaleCm: number;
+  shaderGlsl: string;
+}
+
 export interface SpatialManifest {
   schema: "primordia.realm-manifest/1";
   manifestId: string;
@@ -139,6 +147,7 @@ export interface SpatialManifest {
   keywords: string[];
   bounds: { min: Vector3; max: Vector3 };
   terrain: TerrainConfig;
+  sdfWorld?: SdfWorldConfig;
   meshes: MeshAllocation[];
   entities: EntitySpec[];
   lighting: LightingConfig;
@@ -248,6 +257,101 @@ function fbm(x: number, y: number, seed: number, octaves: number): number {
     freq *= 2;
   }
   return sum / norm;
+}
+
+export function smin(a: number, b: number, k = 0.35): number {
+  const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k));
+  return b * (1 - h) + a * h - k * h * (1 - h);
+}
+
+export function smax(a: number, b: number, k = 0.35): number {
+  return -smin(-a, -b, k);
+}
+
+export function sdGyroid(x: number, y: number, z: number, scale = 0.001, thickness = 0.05, bias = 0.2): number {
+  const sx = x * scale;
+  const sy = y * scale;
+  const sz = z * scale;
+  const dotVal = Math.sin(sx) * Math.cos(sy) + Math.sin(sy) * Math.cos(sz) + Math.sin(sz) * Math.cos(sx);
+  return (Math.abs(dotVal - bias) - thickness) / scale;
+}
+
+export function emitSdfWorldShader(params: { seed: number; relief: number; density: number; heightScaleCm: number }): string {
+  const seed = params.seed.toFixed(1);
+  const relief = params.relief.toFixed(4);
+  const density = params.density.toFixed(4);
+  const heightScale = params.heightScaleCm.toFixed(1);
+
+  return `// PrimordiaOS Sovereign SDF World Shader (Generated Engine Core)
+#define SEED ${seed}
+#define RELIEF ${relief}
+#define DENSITY ${density}
+#define HEIGHT_SCALE ${heightScale}
+
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float smax(float a, float b, float k) {
+  return -smin(-a, -b, k);
+}
+
+float hash2(vec2 p) {
+  p = fract(p * vec2(443.897, 441.423));
+  p += dot(p, p.yx + 19.19);
+  return fract(p.x * p.y);
+}
+
+float noise2d(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+             mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float fbm2d(vec2 p) {
+  float sum = 0.0, amp = 0.5;
+  for(int i = 0; i < 5; i++) {
+    sum += amp * noise2d(p);
+    p = p * 2.02 + 11.7;
+    amp *= 0.5;
+  }
+  return sum;
+}
+
+float sdGyroid(vec3 p, float scale, float thickness, float bias) {
+  p *= scale;
+  return abs(dot(sin(p), cos(p.zxy)) - bias) / scale - thickness;
+}
+
+vec2 evaluateWorld(vec3 p) {
+  vec2 warp = vec2(fbm2d(p.xz * 0.00012 + 3.1), fbm2d(p.xz * 0.00012 + 7.7)) * 24.0;
+  vec2 wp = p.xz + warp;
+  float macro = fbm2d(wp * 0.00008);
+  float ridge = 1.0 - abs(fbm2d(wp * 0.00016) * 2.0 - 1.0);
+  float groundY = ((macro * macro * 1.3 + ridge * 0.7) - 0.45) * HEIGHT_SCALE * RELIEF;
+  float dGround = p.y - groundY;
+  float gyroid = sdGyroid(p, 0.00045, 0.12, 0.28);
+  float caveCarve = (p.y < groundY - 4.0) ? -gyroid : -9999.0;
+  float dTerrain = smax(dGround, caveCarve, 3.0);
+
+  vec2 cell = vec2(60.0);
+  vec2 q = mod(p.xz + cell * 0.5, cell) - cell * 0.5;
+  vec2 id = floor((p.xz + cell * 0.5) / cell);
+  float h = hash2(id);
+  float dArch = 9999.0;
+  if (h < DENSITY * 0.35) {
+    float towerH = 12.0 + h * 24.0;
+    vec2 dBox2 = abs(vec2(length(q) - 1.8, p.y - groundY - towerH * 0.5)) - vec2(1.8, towerH * 0.5);
+    dArch = length(max(dBox2, 0.0)) + min(max(dBox2.x, dBox2.y), 0.0);
+  }
+
+  float dist = smin(dTerrain, dArch, 2.5);
+  float matId = (dist == dArch) ? 2.0 : 1.0;
+  return vec2(dist, matId);
+}
+`;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -427,7 +531,7 @@ export class RealmParser {
     const timeOfDay = resolveTimeOfDay(tokenSet, profile.defaultTime);
     const fogBoost = tokens.some((t) => FOG_WORDS.includes(t)) ? 2.2 : 1;
 
-    const terrain = buildTerrain(request, profile, noiseSeed, tokenSet);
+    const { terrain, sdfWorld } = buildTerrain(request, profile, noiseSeed, tokenSet);
     const heightAt = (x: number, y: number) => sampleHeight(terrain, x, y);
 
     const weights = resolveMeshWeights(profile, tokenSet);
@@ -510,6 +614,7 @@ export class RealmParser {
       keywords,
       bounds: { min: vec(-half, -half, minZ), max: vec(half, half, maxZ) },
       terrain,
+      sdfWorld,
       meshes,
       entities,
       lighting,
@@ -597,21 +702,36 @@ function buildTerrain(
   profile: ThemeProfile,
   noiseSeed: number,
   tokens: Set<string>,
-): TerrainConfig {
+): { terrain: TerrainConfig; sdfWorld: SdfWorldConfig } {
   const mountainous = MESH_LEXICON.rock.some((w) => ["mountain", "mountains", "peak", "cliff", "cliffs", "canyon"].includes(w) && tokens.has(w));
-  const heightScale = Math.round(profile.terrainHeightCm * (mountainous ? 2.2 : 1) * Math.sqrt(request.extentCm / 20000));
+  const relief = mountainous ? 2.2 : 1;
+  const heightScale = Math.round(profile.terrainHeightCm * relief * Math.sqrt(request.extentCm / 20000));
   const samples: number[] = [];
   const res = TERRAIN_RESOLUTION;
   for (let j = 0; j < res; j++) {
     for (let i = 0; i < res; i++) {
       const u = i / (res - 1);
       const v = j / (res - 1);
-      const n = fbm(u * 4, v * 4, noiseSeed, 5);
-      // Flatten the centre so the hero area is walkable.
+
+      // Tectonic domain warping for geological drift
+      const warpU = (fbm(u * 3.1, v * 7.7, noiseSeed, 3) - 0.5) * 0.25;
+      const warpV = (fbm(u * 11.2, v * 1.4, (noiseSeed + 100) >>> 0, 3) - 0.5) * 0.25;
+      const wu = u + warpU;
+      const wv = v + warpV;
+
+      // Primary macro terrain elevation
+      const macro = fbm(wu * 4, wv * 4, noiseSeed, 5);
+      // Ridge noise for sharp peaks and tectonic crests
+      const ridge = 1.0 - Math.abs(fbm(wu * 8.8, wv * 8.8, (noiseSeed + 200) >>> 0, 4) * 2 - 1);
+
+      // Walkable central hero clearing
       const dx = u - 0.5;
       const dy = v - 0.5;
       const radial = Math.min(1, Math.sqrt(dx * dx + dy * dy) * 2.2);
-      const h = (n - 0.42) * heightScale * (0.35 + 0.65 * radial);
+
+      // SDF elevation blending with continuous smooth profile
+      const rawElevation = (macro * macro * 1.3 + ridge * 0.7) - 0.45;
+      const h = rawElevation * heightScale * (0.35 + 0.65 * radial);
       samples.push(Math.round(h));
     }
   }
@@ -619,7 +739,8 @@ function buildTerrain(
   const waterEnabled = profile.waterByDefault || WATER_WORDS.some((w) => tokens.has(w));
   const waterLevel = waterEnabled ? (sorted[Math.floor(sorted.length * 0.22)] as number) : (sorted[0] as number) - 1000;
   const folder = themeFolder(request.theme);
-  return {
+
+  const terrain: TerrainConfig = {
     extentCm: request.extentCm,
     resolution: res,
     heightScaleCm: heightScale,
@@ -627,6 +748,21 @@ function buildTerrain(
     materialPath: `/Game/Primordia/Realm/${folder}/MI_Landscape`,
     water: { enabled: waterEnabled, levelCm: waterLevel, materialPath: `/Game/Primordia/Realm/${folder}/MI_Water` },
   };
+
+  const sdfWorld: SdfWorldConfig = {
+    seed: noiseSeed,
+    relief,
+    density: request.density,
+    heightScaleCm: heightScale,
+    shaderGlsl: emitSdfWorldShader({
+      seed: noiseSeed,
+      relief,
+      density: request.density,
+      heightScaleCm: heightScale,
+    }),
+  };
+
+  return { terrain, sdfWorld };
 }
 
 /** Bilinear height lookup in world cm. */
@@ -645,6 +781,14 @@ export function sampleHeight(terrain: TerrainConfig, x: number, y: number): numb
   const top = at(i0, j0) + (at(i1, j0) - at(i0, j0)) * tx;
   const bottom = at(i0, j1) + (at(i1, j1) - at(i0, j1)) * tx;
   return top + (bottom - top) * ty;
+}
+
+export function calculateNormalAt(terrain: TerrainConfig, x: number, y: number): Vector3 {
+  const step = terrain.extentCm / (terrain.resolution - 1);
+  const dzdx = (sampleHeight(terrain, x + step, y) - sampleHeight(terrain, x - step, y)) / (2 * step);
+  const dzdy = (sampleHeight(terrain, x, y + step) - sampleHeight(terrain, x, y - step)) / (2 * step);
+  const len = Math.sqrt(dzdx * dzdx + dzdy * dzdy + 1.0) || 1.0;
+  return vec(-dzdx / len, -dzdy / len, 1.0 / len);
 }
 
 function slopeAt(terrain: TerrainConfig, x: number, y: number): number {
