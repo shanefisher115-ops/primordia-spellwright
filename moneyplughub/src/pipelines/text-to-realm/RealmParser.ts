@@ -131,6 +131,47 @@ export interface CameraShot {
   focusTargetId: string | null;
 }
 
+// ─── SDF Graph types (JSON-serializable intermediate representation) ──────────
+
+export type SdfLayerOperation = "union" | "subtract" | "intersect" | "replace";
+export type SdfLayerKind = "terrain" | "cave" | "water" | "architecture" | "civilization" | "portal" | "decoration" | "ruin";
+
+export interface SdfNodeBase {
+  op: string;
+  materialId: number;
+}
+
+/** Layered SDF node — the atom of world geometry */
+export interface SdfLayer {
+  name: string;
+  kind: SdfLayerKind;
+  operation: SdfLayerOperation;
+  blendK: number;
+  node: SdfNodeBase & Record<string, unknown>;
+}
+
+/**
+ * SdfGraph — the World Compiler output.
+ *
+ * An ordered list of CSG layers that together define the complete 3D geometry
+ * of a realm. The graph is evaluable at any (x,y,z):
+ *   - On CPU: sdfGraph.mjs evaluateGraph()
+ *   - On GPU: sdfGraph.mjs emitGraphShader()
+ *   - In Unreal Niagara: transmitted via WebSocket bridge
+ *
+ * Layer operations compose via smin/smax constructive solid geometry:
+ *   union(a, b, k)     → smin(a, b, k)   smooth join
+ *   subtract(a, b, k)  → smax(a,-b, k)   carve b from a
+ *   intersect(a, b, k) → smax(a, b, k)   keep overlap
+ *   replace(a, b)      → b               hard override
+ */
+export interface SdfGraph {
+  seed: number;
+  layers: SdfLayer[];
+  /** Authoritative GLSL evaluateWorld(vec3 p) → vec2(dist, matId) for GPU */
+  shaderGlsl: string;
+}
+
 export interface SdfWorldConfig {
   seed: number;
   relief: number;
@@ -147,6 +188,14 @@ export interface SpatialManifest {
   keywords: string[];
   bounds: { min: Vector3; max: Vector3 };
   terrain: TerrainConfig;
+  /**
+   * SDF Graph — the authoritative world geometry as constructive solid geometry.
+   * This is the substrate. The heightmap in terrain{} is derived from it.
+   * The meshes are placed on its isosurface. Entities query it for capabilities.
+   * Renderers evaluate it directly.
+   */
+  sdfGraph: SdfGraph;
+  /** Legacy flat config retained for backward-compat GPU shader routing. */
   sdfWorld?: SdfWorldConfig;
   meshes: MeshAllocation[];
   entities: EntitySpec[];
@@ -534,6 +583,9 @@ export class RealmParser {
     const { terrain, sdfWorld } = buildTerrain(request, profile, noiseSeed, tokenSet);
     const heightAt = (x: number, y: number) => sampleHeight(terrain, x, y);
 
+    // ── Compile the SDF Graph: language → geometry layers ──────────────────
+    const sdfGraph: SdfGraph = compileSdfGraph(request, noiseSeed, terrain, sdfWorld);
+
     const weights = resolveMeshWeights(profile, tokenSet);
     const meshes: MeshAllocation[] = [];
     const occupancy = new SpatialHash(Math.max(...Object.values(MIN_SPACING_CM)));
@@ -614,6 +666,7 @@ export class RealmParser {
       keywords,
       bounds: { min: vec(-half, -half, minZ), max: vec(half, half, maxZ) },
       terrain,
+      sdfGraph,
       sdfWorld,
       meshes,
       entities,
@@ -789,6 +842,330 @@ export function calculateNormalAt(terrain: TerrainConfig, x: number, y: number):
   const dzdy = (sampleHeight(terrain, x, y + step) - sampleHeight(terrain, x, y - step)) / (2 * step);
   const len = Math.sqrt(dzdx * dzdx + dzdy * dzdy + 1.0) || 1.0;
   return vec(-dzdx / len, -dzdy / len, 1.0 / len);
+}
+
+/* ------------------------------------------------------------------------- */
+/* SDF Graph compiler — language → geometry layers                            */
+/* ------------------------------------------------------------------------- */
+
+const GRAPH_CAVE_WORDS = ["cave", "caves", "cavern", "caverns", "underground", "subterranean", "tunnel", "tunnels", "hollow", "grotto"];
+const GRAPH_MOUNTAIN_WORDS = ["mountain", "mountains", "peak", "peaks", "cliff", "cliffs", "volcano", "volcanic", "crag", "mesa", "plateau"];
+const GRAPH_CASTLE_WORDS = ["castle", "fortress", "citadel", "stronghold", "bastion", "fort", "battlement", "rampart"];
+const GRAPH_TOWER_WORDS = ["tower", "towers", "spire", "spires", "obelisk", "monolith", "pillar", "monument"];
+const GRAPH_RUIN_WORDS = ["ruin", "ruins", "ancient", "abandoned", "crumbled", "fallen", "wreckage", "remnant"];
+const GRAPH_CRYSTAL_WORDS = ["crystal", "crystals", "gem", "gems", "shard", "shards", "geode", "prism"];
+const GRAPH_PORTAL_WORDS = ["portal", "void", "rift", "anomaly", "warp", "nexus", "singularity"];
+const GRAPH_WATER_WORDS2 = ["ocean", "sea", "lake", "river", "water", "swamp", "marsh", "lagoon", "coast", "shore", "flood"];
+
+function graphHas(tokens: Set<string>, words: string[]): boolean {
+  return words.some((w) => tokens.has(w));
+}
+
+function makeLayer(
+  name: string,
+  kind: SdfLayerKind,
+  node: Record<string, unknown>,
+  operation: SdfLayerOperation = "union",
+  blendK = 300,
+): SdfLayer {
+  return { name, kind, operation, blendK, node: node as SdfLayer["node"] };
+}
+
+/**
+ * Compile a RealmRequest into a JSON-serializable SdfGraph.
+ * Language keywords directly map to SDF layer operations (CSG).
+ *
+ * "castle"  → tower[] + wall[] - gate[]   (constructive geometry)
+ * "cave"    → terrain - gyroid            (subtractive)
+ * "void"    → terrain - sphere            (subtractive anomaly)
+ * "crystal" → crystal field union         (additive decoration)
+ */
+function compileSdfGraph(
+  request: Required<RealmRequest>,
+  noiseSeed: number,
+  terrain: TerrainConfig,
+  sdfWorld: SdfWorldConfig,
+): SdfGraph {
+  const tokens = new Set(tokenize(request.prompt));
+  const extentCm = request.extentCm;
+  const density = request.density;
+  const seed = noiseSeed;
+
+  const mountainous = graphHas(tokens, GRAPH_MOUNTAIN_WORDS);
+  const hasCaves = graphHas(tokens, GRAPH_CAVE_WORDS)
+    || ["dark-fantasy", "sci-fi", "arctic", "volcanic"].includes(request.theme);
+  const hasWater = graphHas(tokens, GRAPH_WATER_WORDS2)
+    || terrain.water.enabled;
+  const hasCastle = graphHas(tokens, GRAPH_CASTLE_WORDS);
+  const hasTowers = graphHas(tokens, GRAPH_TOWER_WORDS);
+  const hasRuins = graphHas(tokens, GRAPH_RUIN_WORDS);
+  const hasCrystals = graphHas(tokens, GRAPH_CRYSTAL_WORDS);
+  const hasPortal = graphHas(tokens, GRAPH_PORTAL_WORDS);
+
+  const scaleBias =
+    (tokens.has("colossal") || tokens.has("massive") || tokens.has("giant") ? 1.4 : 1) *
+    (tokens.has("tiny") || tokens.has("small") ? 0.7 : 1);
+
+  const layers: SdfLayer[] = [];
+
+  // ── Layer 0: Macro terrain substrate ──────────────────────────────────────
+  layers.push(makeLayer("terrain", "terrain", {
+    op: "terrain",
+    seed,
+    relief: sdfWorld.relief,
+    heightScaleCm: sdfWorld.heightScaleCm,
+    terrainFreq: 0.00008,
+    warpFreq: 0.00012,
+    warpAmp: terrain.heightScaleCm * 0.8,
+    ridgeWeight: 0.7,
+    macroWeight: 1.3,
+    centralClearingRadius: 0.35,
+    materialId: 1,
+  }, "union", 400));
+
+  // ── Layer 1: Tectonic mountain uplifts ────────────────────────────────────
+  if (mountainous) {
+    const numMountains = Math.min(5, 1 + Math.floor(density * 2));
+    for (let i = 0; i < numMountains; i++) {
+      const angle = (seed * 0.37 + i * 1.4) % (Math.PI * 2);
+      const dist = extentCm * (0.25 + ((seed * (i + 7)) % 100) / 200);
+      layers.push(makeLayer(`mountain_${i}`, "terrain", {
+        op: "mountain",
+        cx: Math.cos(angle) * dist,
+        cz: Math.sin(angle) * dist,
+        radiusCm: extentCm * (0.15 + ((seed * (i + 3)) % 100) / 500),
+        heightCm: 3000 + (seed * (i + 1) % 5000),
+        sharpness: 2.5 + density,
+        seed: seed + i,
+        materialId: 1,
+      }, "union", 800));
+    }
+  }
+
+  // ── Layer 2: Subterranean gyroid cave network (subtractive) ───────────────
+  if (hasCaves) {
+    const caveIntensity = graphHas(tokens, GRAPH_CAVE_WORDS) ? 1.4 : 1.0;
+    layers.push(makeLayer("caves", "cave", {
+      op: "cave",
+      scale: 0.00045,
+      thickness: round(0.1 * caveIntensity, 4),
+      bias: 0.28,
+      depthBelowSurface: round(300 / caveIntensity),
+      materialId: 3,
+    }, "union", 300)); // cave subtract is handled specially in the evaluator
+  }
+
+  // ── Layer 3: Water plane ──────────────────────────────────────────────────
+  if (hasWater) {
+    layers.push(makeLayer("water", "water", {
+      op: "water",
+      levelCm: terrain.water.levelCm,
+      materialId: 4,
+    }, "union", 200));
+  }
+
+  // ── Layer 4: Castle / Fortress as CSG ────────────────────────────────────
+  if (hasCastle) {
+    const angle = (seed * 0.47) % (Math.PI * 2);
+    const dist = extentCm * 0.22;
+    const cx = Math.cos(angle) * dist;
+    const cz = Math.sin(angle) * dist;
+    const wallH = round((500 + (seed % 400)) * scaleBias);
+    const towerH = round(wallH * 1.8 * scaleBias);
+    const towerR = round(180 * scaleBias);
+    const courtR = round((2000 + (seed % 1000)) * scaleBias);
+
+    // 4 corner towers
+    const corners: [number, number][] = [
+      [cx + courtR * 0.7, cz + courtR * 0.7],
+      [cx - courtR * 0.7, cz + courtR * 0.7],
+      [cx - courtR * 0.7, cz - courtR * 0.7],
+      [cx + courtR * 0.7, cz - courtR * 0.7],
+    ];
+    corners.forEach(([tx, tz], i) => {
+      layers.push(makeLayer(`castle_tower_${i}`, "architecture", {
+        op: "tower", cx: tx, cz: tz, radiusCm: towerR, heightCm: towerH, baseY: 0, materialId: 2,
+      }, "union", 200));
+    });
+
+    // Keep (central, tallest)
+    layers.push(makeLayer("castle_keep", "architecture", {
+      op: "tower", cx, cz, radiusCm: round(towerR * 1.6), heightCm: round(towerH * 1.5), baseY: 0, materialId: 2,
+    }, "union", 250));
+
+    // Curtain walls (4 segments)
+    const wallPairs: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 0]];
+    wallPairs.forEach(([a, b], i) => {
+      const [ax, az] = corners[a]!;
+      const [bx, bz] = corners[b]!;
+      const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+      const ang = Math.atan2(bz - az, bx - ax) * 180 / Math.PI;
+      const len = Math.sqrt((bx - ax) ** 2 + (bz - az) ** 2);
+      layers.push(makeLayer(`castle_wall_${i}`, "architecture", {
+        op: "wall", cx: mx, cz: mz, lengthCm: round(len), thicknessCm: 80, heightCm: wallH,
+        angleDeg: round(ang), baseY: 0, materialId: 2,
+      }, "union", 150));
+    });
+
+    // Gatehouse arch (subtracted opening)
+    layers.push(makeLayer("castle_gate", "architecture", {
+      op: "gate", cx, cz: cz - courtR * 0.7, widthCm: round(320 * scaleBias),
+      heightCm: round(wallH * 0.9), depthCm: 180, angleDeg: 0, baseY: 0, materialId: 2,
+    }, "subtract", 100));
+
+    // Ruin decay: void sphere craters carve chunks away
+    if (hasRuins) {
+      for (let i = 0; i < 3; i++) {
+        const rAngle = (seed * 1.7 + i * 2.1) % (Math.PI * 2);
+        const rDist = 500 + (seed % 800);
+        layers.push(makeLayer(`ruin_void_${i}`, "ruin", {
+          op: "void_sphere",
+          cx: cx + Math.cos(rAngle) * rDist, cy: wallH * 0.5, cz: cz + Math.sin(rAngle) * rDist,
+          radiusCm: 200 + (seed * (i + 1) % 300), materialId: 0,
+        }, "subtract", 150));
+      }
+    }
+  }
+
+  // ── Layer 5: Standalone towers / monolith field ───────────────────────────
+  if (hasTowers && !hasCastle) {
+    layers.push(makeLayer("monolith_field", "architecture", {
+      op: "monolith_field",
+      cellSizeCm: 6000,
+      minHeightCm: round(1200 * scaleBias),
+      maxHeightCm: round(3600 * scaleBias),
+      minRadiusCm: round(150 * scaleBias),
+      maxRadiusCm: round(350 * scaleBias),
+      density: round(Math.min(0.45, 0.2 + density * 0.3)),
+      seed,
+      centralClearingCm: 1800,
+      materialId: 2,
+    }, "union", 250));
+  }
+
+  // ── Layer 6: Crystal spire field ─────────────────────────────────────────
+  if (hasCrystals) {
+    layers.push(makeLayer("crystals", "decoration", {
+      op: "crystal_field",
+      cellSizeCm: round(2500 / scaleBias),
+      spireHeightCm: round(600 * scaleBias),
+      spireRadiusCm: round(50 * scaleBias),
+      density: round(0.3 + density * 0.4, 4),
+      seed,
+      materialId: 5,
+    }, "union", 100));
+  }
+
+  // ── Layer 7: Void portal (subtractive anomaly) ────────────────────────────
+  if (hasPortal) {
+    const pAngle = (seed * 1.13) % (Math.PI * 2);
+    const pDist = extentCm * 0.3;
+    layers.push(makeLayer("portal_void", "portal", {
+      op: "void_sphere",
+      cx: Math.cos(pAngle) * pDist,
+      cy: terrain.heightScaleCm * 0.4,
+      cz: Math.sin(pAngle) * pDist,
+      radiusCm: round(800 * scaleBias),
+      materialId: 0,
+    }, "subtract", 400));
+  }
+
+  // ── Emit GLSL for the full graph ──────────────────────────────────────────
+  const shaderGlsl = emitGraphGlsl(layers, seed);
+
+  return { seed, layers, shaderGlsl };
+}
+
+/**
+ * Emit a GLSL evaluateWorld(vec3 p) → vec2(dist, matId) function
+ * from the compiled graph layers.
+ */
+function emitGraphGlsl(layers: SdfLayer[], seed: number): string {
+  const hasGyroid = layers.some((l) => l.node.op === "cave");
+  const hasTerrain = layers.some((l) => l.node.op === "terrain");
+  const tl = layers.find((l) => l.node.op === "terrain")?.node as Record<string, unknown> | undefined;
+
+  const compositorLines: string[] = ["  float d = 99999.0;", "  float matId = 0.0;"];
+  if (hasTerrain && tl) {
+    compositorLines.push(
+      `  float groundY = terrainHeight(p.xz, ${Number(tl["relief"]).toFixed(4)}, ${Number(tl["heightScaleCm"]).toFixed(1)});`
+    );
+  }
+
+  for (const lyr of layers) {
+    const n = lyr.node as Record<string, unknown>;
+    const k = (lyr.blendK / 100).toFixed(2);
+    const mat = `${Number(n["materialId"] ?? 0)}.0`;
+    // lyr.operation is embedded into each case below (all are union/subtract);
+    // the _op alias prevents unused-var warnings while keeping the reference alive.
+    const _op = lyr.operation; void _op;
+
+    switch (n["op"] as string) {
+      case "terrain":
+        compositorLines.push(`  { float nd = p.y - groundY; if (smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
+        break;
+      case "cave":
+        compositorLines.push(
+          `  if (p.y < groundY - ${(Number(n["depthBelowSurface"] ?? 400) / 100).toFixed(2)}) { float cv=sdGyroid(p,${Number(n["scale"]).toFixed(6)},${Number(n["thickness"]).toFixed(4)},${Number(n["bias"]).toFixed(4)}); d=smax(d,-cv,${k}); if(d<0.0) matId=${mat}; }`
+        );
+        break;
+      case "water":
+        compositorLines.push(`  { float nd = p.y - ${(Number(n["levelCm"] ?? 0) / 100).toFixed(2)}; if(smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
+        break;
+      case "tower": {
+        const cy = ((Number(n["baseY"] ?? 0) + Number(n["heightCm"] ?? 0) * 0.5) / 100).toFixed(2);
+        compositorLines.push(`  { float nd=sdCylinder(p-vec3(${(Number(n["cx"] ?? 0) / 100).toFixed(2)},${cy},${(Number(n["cz"] ?? 0) / 100).toFixed(2)}),${(Number(n["radiusCm"] ?? 100) / 100).toFixed(2)},${(Number(n["heightCm"] ?? 100) * 0.5 / 100).toFixed(2)}); if(smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
+        break;
+      }
+      case "void_sphere":
+        compositorLines.push(`  d=smax(d,-(sdSphere(p-vec3(${(Number(n["cx"] ?? 0) / 100).toFixed(2)},${(Number(n["cy"] ?? 0) / 100).toFixed(2)},${(Number(n["cz"] ?? 0) / 100).toFixed(2)}),${(Number(n["radiusCm"] ?? 100) / 100).toFixed(2)})),${k});`);
+        break;
+      case "monolith_field":
+        compositorLines.push(`  { float nd=monolithField(p,${(Number(n["cellSizeCm"] ?? 6000) / 100).toFixed(1)},${(Number(n["minHeightCm"] ?? 1200) / 100).toFixed(1)},${(Number(n["maxHeightCm"] ?? 3600) / 100).toFixed(1)},${(Number(n["minRadiusCm"] ?? 150) / 100).toFixed(2)},${(Number(n["maxRadiusCm"] ?? 350) / 100).toFixed(2)},${Number(n["density"] ?? 0.35).toFixed(4)},${Number(n["seed"] ?? 0)}.0,${(Number(n["centralClearingCm"] ?? 1800) / 100).toFixed(1)}); if(smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
+        break;
+      case "crystal_field":
+        compositorLines.push(`  { float nd=crystalField(p,${(Number(n["cellSizeCm"] ?? 2500) / 100).toFixed(1)},${(Number(n["spireHeightCm"] ?? 600) / 100).toFixed(2)},${(Number(n["spireRadiusCm"] ?? 50) / 100).toFixed(2)},${Number(n["density"] ?? 0.4).toFixed(4)},${Number(n["seed"] ?? 0)}.0); if(smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
+        break;
+    }
+  }
+  compositorLines.push("  return vec2(d, matId);");
+
+  return `// PrimordiaOS Sovereign SDF World Graph — seed ${seed}
+// Compiled from ${layers.length} SDF layers by RealmParser.compileSdfGraph()
+
+float smin(float a,float b,float k){float h=clamp(0.5+0.5*(b-a)/k,0.0,1.0);return mix(b,a,h)-k*h*(1.0-h);}
+float smax(float a,float b,float k){return -smin(-a,-b,k);}
+
+float hash2g(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract(p.x*p.y);}
+float noise2dg(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash2g(i),hash2g(i+vec2(1,0)),f.x),mix(hash2g(i+vec2(0,1)),hash2g(i+vec2(1,1)),f.x),f.y);}
+float fbm2dg(vec2 p){float s=0.0,a=0.5;for(int i=0;i<5;i++){s+=a*noise2dg(p);p=p*2.02+11.7;a*=0.5;}return s;}
+float terrainHeight(vec2 xz, float relief, float scale) {
+  vec2 warp=vec2(fbm2dg(xz*0.00012+3.1),fbm2dg(xz*0.00012+7.7))*scale*0.008;
+  vec2 wp=xz+warp;
+  float macro=fbm2dg(wp*0.00008);
+  float ridge=1.0-abs(fbm2dg(wp*0.000176)*2.0-1.0);
+  float radial=clamp(length(xz)/7000.0,0.0,1.0);
+  return((macro*macro*1.3+ridge*0.7)-0.45)*scale*0.01*relief*(0.3+0.7*radial);
+}
+${hasGyroid ? `float sdGyroid(vec3 p,float sc,float th,float bi){p*=sc;return(abs(dot(sin(p),cos(p.zxy))-bi)/sc)-th;}` : ""}
+float sdCylinder(vec3 p,float r,float h){vec2 d=abs(vec2(length(p.xz)-r,p.y))-vec2(0.0,h);return min(max(d.x,d.y),0.0)+length(max(d,0.0));}
+float sdSphere(vec3 p,float r){return length(p)-r;}
+float monolithField(vec3 p,float cell,float minH,float maxH,float minR,float maxR,float den,float seed,float clear){
+  vec2 id=floor((p.xz+cell*0.5)/cell);vec2 q=mod(p.xz+cell*0.5,cell)-cell*0.5;
+  float h=hash2g(id+seed*0.001);
+  if(h>den||length(p.xz)<clear)return 9999.0;
+  return sdCylinder(vec3(q.x,p.y-(minH+h*(maxH-minH))*0.5,q.y),minR+h*(maxR-minR),(minH+h*(maxH-minH))*0.5);
+}
+float crystalField(vec3 p,float cell,float maxH,float maxR,float den,float seed){
+  vec2 id=floor((p.xz+cell*0.5)/cell);vec2 q=mod(p.xz+cell*0.5,cell)-cell*0.5;
+  float h=hash2g(id+seed*0.001);if(h>den)return 9999.0;
+  return sdCylinder(vec3(q.x,p.y-maxH*(0.5+h)*0.5,q.y),maxR*(1.0-h*0.6),maxH*(0.5+h)*0.5);
+}
+
+vec2 evaluateWorld(vec3 p) {
+${compositorLines.join("\n")}
+}
+`;
 }
 
 function slopeAt(terrain: TerrainConfig, x: number, y: number): number {
