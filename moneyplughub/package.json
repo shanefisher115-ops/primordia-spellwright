@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/**/*.test.mjs",
     "realm": "node dist/pipelines/master-orchestrator.js",
     "web": "node web/server.mjs",
     "web:dev": "node web/server.mjs --dev"
@@ -17,5 +18,16 @@
   "devDependencies": {
     "@types/node": "^20.14.0",
     "typescript": "^5.5.0"
+  },
+  "build": {
+    "extraResources": [
+      {
+        "from": "resources/blender/",
+        "to": "blender",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
   }
 }
