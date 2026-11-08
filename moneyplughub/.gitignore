@@ -4,3 +4,5 @@ out/
 traces/
 __pycache__/
 web/.data/
+web/.env
+!web/.env.example
