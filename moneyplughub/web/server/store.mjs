@@ -69,6 +69,26 @@ CREATE TABLE IF NOT EXISTS legacy_tokens (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS revoked_receipts (receipt_id TEXT PRIMARY KEY, revoked_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS identities (     -- external sign-in accounts (Google)
+  provider TEXT NOT NULL,
+  subject TEXT NOT NULL,                     -- the provider's stable account id ("sub")
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT,                                -- only when the provider says it's verified; shown in Profile
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER,
+  PRIMARY KEY (provider, subject)
+);
+CREATE INDEX IF NOT EXISTS identities_user ON identities(user_id);
+CREATE TABLE IF NOT EXISTS oauth_states (   -- pending "Continue with Google" round trips (single use, 10 minutes)
+  state TEXT PRIMARY KEY,
+  browser_hash TEXT NOT NULL,                -- hash of the mph_oauth cookie that ties the round trip to one browser
+  code_verifier TEXT NOT NULL,
+  nonce TEXT NOT NULL,
+  mode TEXT NOT NULL,                        -- login | link
+  user_id TEXT,                              -- link: the signed-in user who started it
+  legacy_user_id TEXT,                       -- login: an old device account to claim
+  expires_at INTEGER NOT NULL
+);
 `;
 
 export class ConflictError extends Error {}
@@ -106,7 +126,7 @@ export async function openStore(dataDir, { sessionTtlMs = 30 * 86400e3 } = {}) {
   };
 
   // Housekeeping: expired challenges and sessions.
-  const sweep = () => { q("DELETE FROM challenges WHERE expires_at < ?").run(now()); q("DELETE FROM sessions WHERE expires_at < ?").run(now()); };
+  const sweep = () => { for (const t of ["challenges", "sessions", "oauth_states"]) q(`DELETE FROM ${t} WHERE expires_at < ?`).run(now()); };
   sweep();
   setInterval(sweep, 10 * 60e3).unref();
 
@@ -166,7 +186,8 @@ export async function openStore(dataDir, { sessionTtlMs = 30 * 86400e3 } = {}) {
     async removeCredential(userId, id) {
       return tx(() => {
         const count = q("SELECT COUNT(*) AS n FROM credentials WHERE user_id = ?").get(userId).n;
-        if (count <= 1) return { ok: false, reason: "You can't remove your only passkey. Add another one first." };
+        const others = q("SELECT COUNT(*) AS n FROM identities WHERE user_id = ?").get(userId).n;
+        if (count <= 1 && others === 0) return { ok: false, reason: "You can't remove your only way to sign in. Add another passkey or link Google first." };
         const res = q("DELETE FROM credentials WHERE user_id = ? AND id = ?").run(userId, String(id));
         return res.changes ? { ok: true } : { ok: false, reason: "That passkey isn't on your account." };
       });
@@ -214,6 +235,52 @@ export async function openStore(dataDir, { sessionTtlMs = 30 * 86400e3 } = {}) {
     async legacyUser(token) { return q("SELECT user_id FROM legacy_tokens WHERE token_hash = ?").get(sha256(token || ""))?.user_id || null; },
     async dropLegacyTokens(userId) { q("DELETE FROM legacy_tokens WHERE user_id = ?").run(userId); },
     async renameUser(userId, displayName) { q("UPDATE users SET display_name = ? WHERE id = ?").run(displayName, userId); },
+
+    // ---------- external identities (Google)
+    async createOAuthState({ browserHash, codeVerifier, nonce, mode, userId = null, legacyUserId = null }) {
+      const state = randomBytes(24).toString("base64url");
+      q("INSERT INTO oauth_states (state, browser_hash, code_verifier, nonce, mode, user_id, legacy_user_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(state, browserHash, codeVerifier, nonce, mode, userId, legacyUserId, now() + 10 * 60e3);
+      return state;
+    },
+    async takeOAuthState(state) {
+      return tx(() => {
+        const row = q("SELECT * FROM oauth_states WHERE state = ?").get(String(state || ""));
+        if (row) q("DELETE FROM oauth_states WHERE state = ?").run(row.state);
+        return row && row.expires_at >= now() ? row : null;
+      });
+    },
+    async identityUser(provider, subject) {
+      const row = q("SELECT user_id FROM identities WHERE provider = ? AND subject = ?").get(provider, String(subject));
+      if (row) q("UPDATE identities SET last_used_at = ? WHERE provider = ? AND subject = ?").run(now(), provider, String(subject));
+      return row?.user_id || null;
+    },
+    async addIdentity(userId, { provider, subject, email }) {
+      tx(() => {
+        if (q("SELECT 1 FROM identities WHERE user_id = ? AND provider = ?").get(userId, provider)) throw new ConflictError(`This account already has a ${provider} sign-in linked.`);
+        q("INSERT INTO identities (provider, subject, user_id, email, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)").run(provider, String(subject), userId, email || null, now(), now());
+      });
+    },
+    async createUserWithIdentity({ userId, userHandle, displayName, identity }) {
+      return tx(() => {
+        q("INSERT INTO users (id, user_ref, user_handle, display_name, created_at) VALUES (?, ?, ?, ?, ?)").run(userId, userRefFor(userId), userHandle, displayName, now());
+        q("INSERT INTO identities (provider, subject, user_id, email, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)").run(identity.provider, String(identity.subject), userId, identity.email || null, now(), now());
+        return rowToUser(q("SELECT * FROM users WHERE id = ?").get(userId));
+      });
+    },
+    async listIdentities(userId) {
+      return q("SELECT provider, email, created_at, last_used_at FROM identities WHERE user_id = ? ORDER BY created_at").all(userId)
+        .map(r => ({ provider: r.provider, email: r.email, createdAt: r.created_at, lastUsedAt: r.last_used_at }));
+    },
+    async removeIdentity(userId, provider) {
+      return tx(() => {
+        const passkeys = q("SELECT COUNT(*) AS n FROM credentials WHERE user_id = ?").get(userId).n;
+        const ids = q("SELECT COUNT(*) AS n FROM identities WHERE user_id = ?").get(userId).n;
+        if (passkeys === 0 && ids <= 1) return { ok: false, reason: `Add a passkey before unlinking ${provider === "google" ? "Google" : provider}, so you can still sign in.` };
+        const res = q("DELETE FROM identities WHERE user_id = ? AND provider = ?").run(userId, provider);
+        return res.changes ? { ok: true } : { ok: false, reason: "That sign-in isn't linked to your account." };
+      });
+    },
   };
 
   function insertCredential(userId, c) {

@@ -1,11 +1,13 @@
 // Account screens for server mode: sign up / sign in / recovery, the one-time recovery codes
 // screen, and the account panel on Profile.
 import { authApi, passkeysSupported, legacyToken } from "./auth.js";
+// Google's "G" mark for the sign-in button (Google branding guidelines: the button shows the G and "Continue with Google").
+const G_ICON = `<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-16.7z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>`;
 import { esc, copyText } from "./ui.js";
 
 const dateText = ts => (ts ? new Date(ts).toLocaleDateString() : "never");
 
-export const auth = ({ health, onDone }) => {
+export const auth = ({ health, onDone, error = "" }) => {
   let root;
   const busy = (btn, on, label) => { btn.disabled = on; if (label) btn.textContent = label; };
   const show = (sel, msg) => { const el = root.querySelector(sel); el.textContent = msg || ""; el.hidden = !msg; };
@@ -18,9 +20,17 @@ export const auth = ({ health, onDone }) => {
         <div class="onboard auth">
           <div class="eyebrow">MoneyPlugHub 2.0</div>
           <h1>Every habit you build leaves a sigil.</h1>
-          <p class="lede">Your progress, achievements and signed receipts are kept on the server under your account. You sign in with a passkey: your device's fingerprint, face or PIN. There's no password to remember or leak.</p>
-          ${supported ? "" : `<p class="err">This browser can't use passkeys here. Passkeys need a current browser and a secure (https) connection. You can still try the <button class="linkish" data-switch-mode="local">offline demo</button>.</p>`}
-          ${legacy ? `<div class="panel notice"><b>You have progress from before accounts existed.</b><p class="muted">Create a passkey below and that progress becomes your account.</p></div>` : ""}
+          <p class="lede">Your progress, achievements and signed receipts are kept on the server under your account. Sign in with ${health.googleSignIn ? "your Google account or " : ""}a passkey: your device's fingerprint, face or PIN. There's no password to remember or leak.</p>
+          ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
+          ${supported || health.googleSignIn ? "" : `<p class="err">This browser can't use passkeys here. Passkeys need a current browser and a secure (https) connection. You can still try the <button class="linkish" data-switch-mode="local">offline demo</button>.</p>`}
+          ${legacy ? `<div class="panel notice"><b>You have progress from before accounts existed.</b><p class="muted">Sign in below${health.googleSignIn ? " with Google or a new passkey" : " with a new passkey"} and that progress becomes your account.</p></div>` : ""}
+          ${health.googleSignIn ? `
+          <div class="google-row">
+            <button class="btn google" id="g-go" type="button">${G_ICON}<span>Continue with Google</span></button>
+            <span class="muted">${legacy ? "Your earlier progress moves to your Google sign-in." : "Works whether you're new or coming back."}</span>
+            <p class="err" id="g-err" hidden></p>
+          </div>
+          <div class="or"><span>or use a passkey</span></div>` : ""}
           <div class="auth-grid">
             <form class="panel" id="signup" novalidate>
               <h2>${legacy ? "Keep your progress" : "Create your account"}</h2>
@@ -67,7 +77,12 @@ export const auth = ({ health, onDone }) => {
           onDone(out);
         } catch (err) { show("#rc-err", err.message); busy(btn, false, "Sign in with code"); }
       });
-      root.querySelector("#su-name").focus();
+      root.querySelector("#g-go")?.addEventListener("click", async e => {
+        const btn = e.currentTarget; show("#g-err"); btn.disabled = true;
+        try { await authApi.google({ mode: "login", claimLegacy: legacy }); }
+        catch (err) { show("#g-err", err.message); btn.disabled = false; }
+      });
+      if (!health.googleSignIn) root.querySelector("#su-name").focus();
     },
     update() {},
   };
@@ -100,18 +115,25 @@ export const accountPanel = game => {
   const refresh = async () => { try { me = await authApi.me(); } catch { /* keep the last copy */ } render(); };
   function render() {
     if (!me?.signedIn) { root.innerHTML = ""; return; }
-    const low = me.recoveryCodesLeft <= 2;
+    const googleId = (me.identities || []).find(i => i.provider === "google");
+    const methods = me.passkeys.length + (googleId ? 1 : 0);
+    const low = !googleId && me.recoveryCodesLeft <= 2;
     root.innerHTML = `
       <div class="panel"><div class="panel-head"><h2>Account &amp; sign-in</h2><span class="count mono">${esc(me.userRef)}</span></div>
         <div class="profile-grid">
           <div style="display:grid;gap:10px">
+            ${googleId || game.googleSignIn ? `
+            <span class="eyebrow">Google</span>
+            ${googleId
+              ? `<ul class="ledger"><li><span>${esc(googleId.email || "Google account")}<br><span class="muted" style="font-size:12px">Linked ${dateText(googleId.createdAt)} · last used ${dateText(googleId.lastUsedAt)}</span></span>${methods > 1 ? `<button class="btn sm" data-acct="unlink-google">Unlink</button>` : ""}</li></ul>`
+              : `<div><button class="btn" data-acct="link-google">Link your Google account</button></div>`}` : ""}
             <span class="eyebrow">Passkeys</span>
-            <ul class="ledger">${me.passkeys.map(p => `<li><span>${esc(p.nickname || "Passkey")}${p.backedUp ? ' <span class="tag" title="Synced by your password manager or platform">synced</span>' : ""}<br><span class="muted" style="font-size:12px">Added ${dateText(p.createdAt)} · last used ${dateText(p.lastUsedAt)}</span></span>${me.passkeys.length > 1 ? `<button class="btn sm" data-remove="${esc(p.id)}">Remove</button>` : ""}</li>`).join("")}</ul>
+            ${me.passkeys.length ? `<ul class="ledger">${me.passkeys.map(p => `<li><span>${esc(p.nickname || "Passkey")}${p.backedUp ? ' <span class="tag" title="Synced by your password manager or platform">synced</span>' : ""}<br><span class="muted" style="font-size:12px">Added ${dateText(p.createdAt)} · last used ${dateText(p.lastUsedAt)}</span></span>${methods > 1 ? `<button class="btn sm" data-remove="${esc(p.id)}">Remove</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted" style="font-size:13.5px">No passkeys yet. A passkey lets you sign in even when Google isn't available.</p>`}
             <div><button class="btn" data-acct="add">Add a passkey on this device</button></div>
           </div>
           <div style="display:grid;gap:10px;align-content:start">
             <span class="eyebrow">Recovery codes</span>
-            <p class="${low ? "err" : "muted"}" style="font-size:13.5px">${me.recoveryCodesLeft} of 8 unused.${low ? " Make new ones soon." : ""}</p>
+            <p class="${low ? "err" : "muted"}" style="font-size:13.5px">${googleId && !me.recoveryCodesLeft ? "Optional: Google handles account recovery. Codes help if you ever lose access to your Google account." : `${me.recoveryCodesLeft} of 8 unused.${low ? " Make new ones soon." : ""}`}</p>
             ${newCodes ? `<ol class="codes">${newCodes.map(c => `<li class="mono">${esc(c)}</li>`).join("")}</ol><p class="muted" style="font-size:13px">Your old codes no longer work. Save these now: they won't be shown again.</p><div class="actions"><button class="btn sm" data-acct="copy-codes">Copy codes</button></div>` : `<div><button class="btn" data-acct="codes">Make new recovery codes</button></div>`}
             <span class="eyebrow" style="margin-top:6px">Sessions</span>
             <div class="actions"><button class="btn" data-acct="logout">Sign out</button>${confirmAll ? `<span class="confirm" style="padding:6px 10px">Sign out on every device?<button class="btn danger sm" data-acct="logout-all">Sign out everywhere</button><button class="btn sm" data-acct="cancel">Cancel</button></span>` : `<button class="btn" data-acct="ask-all">Sign out everywhere</button>`}</div>
@@ -132,6 +154,8 @@ export const accountPanel = game => {
           if (rm) { const out = await authApi.removePasskey(rm.dataset.remove); me = { ...me, passkeys: out.passkeys }; }
           const what = b?.dataset.acct;
           if (what === "add") { b.disabled = true; b.textContent = "Waiting for your passkey…"; const out = await authApi.addPasskey(); me = { ...me, passkeys: out.passkeys }; }
+          if (what === "link-google") { b.disabled = true; await authApi.google({ mode: "link" }); return; }
+          if (what === "unlink-google") { await authApi.unlinkGoogle(); await refresh(); return; }
           if (what === "codes") { newCodes = (await authApi.newRecoveryCodes()).recoveryCodes; await refresh(); return; }
           if (what === "copy-codes") { copyText(newCodes.join("\n"), b); return; }
           if (what === "ask-all") confirmAll = true;

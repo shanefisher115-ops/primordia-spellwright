@@ -20,6 +20,7 @@
  * Environment:
  *   MPH_ORIGIN          public origin(s), comma separated (default http://localhost:<port>)
  *   MPH_RP_ID           passkey relying-party id, the site's domain (default: host of the first origin)
+ *   MPH_GOOGLE_CLIENT_ID / MPH_GOOGLE_CLIENT_SECRET  enable "Continue with Google" (redirect URI: <origin>/api/auth/google/callback)
  *   MPH_PROVIDER_TOKEN  provider webhook secret (endpoint is off without it, except in --dev)
  *   MPH_DATA_DIR        data directory (default web/.data)
  */
@@ -32,7 +33,8 @@ import { contentLoader } from "./server/content.mjs";
 import { loadKeys } from "./server/keys.mjs";
 import { openStore, ConflictError } from "./server/store.mjs";
 import { createAuthority, HttpError } from "./server/authority.mjs";
-import { createAuth } from "./server/auth.mjs";
+import { createAuth, readCookie } from "./server/auth.mjs";
+import { createGoogle } from "./server/google.mjs";
 import { verifyReceipt, auditEvents } from "./server/receipts.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -78,6 +80,19 @@ const keys = await loadKeys(DATA);
 const store = await openStore(DATA);
 const authority = createAuthority({ store, keys, loadContent, dev: DEV });
 const auth = createAuth({ store, HttpError, config: { rpId: RP_ID, rpName: "MoneyPlugHub", origins: ORIGINS, secureCookies: SECURE } });
+const google = createGoogle({
+  store, auth, HttpError, readCookie,
+  config: {
+    clientId: process.env.MPH_GOOGLE_CLIENT_ID, clientSecret: process.env.MPH_GOOGLE_CLIENT_SECRET,
+    redirectUri: `${ORIGINS[0]}/api/auth/google/callback`, secureCookies: SECURE,
+    // Overridable only so the test suite can stand in for Google.
+    endpoints: {
+      auth: process.env.MPH_GOOGLE_AUTH_URL || "https://accounts.google.com/o/oauth2/v2/auth",
+      token: process.env.MPH_GOOGLE_TOKEN_URL || "https://oauth2.googleapis.com/token",
+      jwks: process.env.MPH_GOOGLE_JWKS_URL || "https://www.googleapis.com/oauth2/v3/certs",
+    },
+  },
+});
 
 // ---------- helpers
 const send = (res, status, body) => {
@@ -118,7 +133,7 @@ async function api(req, res, pathname) {
   const route = `${method} ${pathname}`;
 
   if (route === "GET /api/health") {
-    return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: DEV, rpId: RP_ID });
+    return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: DEV, rpId: RP_ID, googleSignIn: google.enabled });
   }
   if (route === "GET /.well-known/mph-receipt-keys.json") {
     return send(res, 200, { keys: [{ keyId: keys.keyId, alg: "Ed25519", use: "achievement-receipts", createdAt: keys.createdAt, jwk: keys.publicJwk }] });
@@ -137,10 +152,16 @@ async function api(req, res, pathname) {
     return send(res, 200, { result: out.result });
   }
 
+  // Google sends the browser back here with a top-level GET; it answers with a redirect, not JSON.
+  if (route === "GET /api/auth/google/callback") {
+    rateLimit("auth:" + ip(req), LIMITS.auth);
+    return google.callback(req, res);
+  }
+
   // Everything below is called by the app in a browser.
   if (method !== "GET") checkCsrf(req);
 
-  const authRoute = auth.routes[route];
+  const authRoute = auth.routes[route] || google.routes[route];
   if (authRoute) {
     if (route.endsWith("/recover")) rateLimit("recover:" + ip(req), LIMITS.recover);
     else rateLimit("auth:" + ip(req), LIMITS.auth);
@@ -200,4 +221,5 @@ createServer(async (req, res) => {
   console.log(`Receipt signing key: ${keys.keyId}`);
   if (DEV && !process.env.MPH_PROVIDER_TOKEN) console.log(`Dev provider token (x-provider-token): ${PROVIDER_TOKEN}`);
   if (!PROVIDER_TOKEN) console.log("Provider evidence endpoint is off. Set MPH_PROVIDER_TOKEN to enable it.");
+  console.log(google.enabled ? `Google sign-in on (redirect URI ${ORIGINS[0]}/api/auth/google/callback)` : "Google sign-in off. Set MPH_GOOGLE_CLIENT_ID and MPH_GOOGLE_CLIENT_SECRET to enable it.");
 });

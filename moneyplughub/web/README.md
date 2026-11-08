@@ -32,16 +32,51 @@ The app uses verified mode whenever the server is reachable. You can switch to t
 
 ## Accounts
 
-Verified play needs an account. You sign in with a **passkey**: the device's fingerprint, face or PIN, or a passkey synced by a password manager. There are no passwords.
+Verified play needs an account. There are no passwords. You sign in with **Google** (when it's set up, see below) or a **passkey**: the device's fingerprint, face or PIN, or a passkey synced by a password manager.
 
-- **Sign up:** enter a name, then create a passkey. The server shows **8 recovery codes** once. Each one signs you in a single time if you lose every device.
-- **Sign in:** choose "Sign in with a passkey" (no username needed), or use a recovery code.
-- **Profile → Account & sign-in:** add a passkey on another device, remove one (never your last), make new recovery codes, sign out, or sign out everywhere.
+- **Continue with Google:** one button for new and returning players. A new Google user gets an account named after their Google first name. Google handles account recovery, so recovery codes are optional for them.
+- **Passkey sign-up:** enter a name, then create a passkey. The server shows **8 recovery codes** once. Each one signs you in a single time if you lose every device.
+- **Sign in:** "Continue with Google", "Sign in with a passkey" (no username needed), or a recovery code.
+- **Profile → Account & sign-in:**
+  - link or unlink Google
+  - add or remove passkeys
+  - make new recovery codes
+  - sign out, or sign out everywhere
+
+  You can never remove your last way to sign in.
 - **Sessions** are a random token in an `HttpOnly`, `SameSite=Strict` cookie, valid for 30 days and renewed as you use it. The server stores only its hash. Page scripts can't read it.
 - **CSRF:** every browser POST must carry `X-MPH-Request: 1` and, if present, an allowed `Origin`.
 - **Old device accounts** from before passkeys existed are imported automatically. A browser that still has its old token sees "Keep your progress", and creating a passkey attaches that progress to it.
 
 Passkey verification is in [`server/webauthn.mjs`](server/webauthn.mjs). It checks the challenge (single use, 5 minutes), origin, relying-party id, user-presence flag and signature, and rejects counters that go backwards. It supports EdDSA, ES256 and RS256 keys with "none" attestation.
+
+Google sign-in is in [`server/google.mjs`](server/google.mjs). It uses OpenID Connect with PKCE and a nonce:
+- The sign-in starts with a POST that needs the CSRF header.
+- The round trip is single use (10 minutes) and tied to the browser by an `HttpOnly` cookie, so a callback link from someone else's sign-in can't be replayed into your browser.
+- The ID token's signature is checked against Google's published keys, along with its issuer, audience, expiry and nonce.
+- Accounts are keyed on Google's stable account id. The email is stored only when Google marks it verified, and only for display in Profile.
+
+### Setting up Google sign-in
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or pick a project.
+2. **APIs & Services → OAuth consent screen:**
+   - choose **External**
+   - fill in the app name, support email and developer email
+   - add the scopes `openid`, `email` and `profile`
+   - while it's in *Testing*, add your own Google address under **Test users**
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID:**
+   - choose **Web application**
+   - under **Authorized redirect URIs**, add `http://localhost:5179/api/auth/google/callback`
+   - when you deploy, also add `https://<your-domain>/api/auth/google/callback`
+4. Copy the client ID and client secret into environment variables in your own terminal. Don't commit them or paste them anywhere public. For example, in PowerShell:
+   ```powershell
+   $env:MPH_GOOGLE_CLIENT_ID = "<client id>"
+   $env:MPH_GOOGLE_CLIENT_SECRET = "<client secret>"
+   npm run web:dev
+   ```
+5. The server log should say `Google sign-in on`, and the sign-in screen should show **Continue with Google**.
+
+Before real users can sign in, publish the consent screen. Google asks for a privacy policy URL, a home page, and an authorized domain, and may review the app. The redirect URI must match `MPH_ORIGIN` exactly.
 
 ## Database
 
@@ -63,6 +98,9 @@ Accounts live in SQLite at `web/.data/moneyplughub.db`, using Node's built-in `n
 | `GET /api/auth/me` | session | Account, passkeys, recovery codes left |
 | `POST /api/auth/passkeys/options`, `/passkeys/verify`, `/passkeys/remove` | session | Manage passkeys |
 | `POST /api/auth/recovery-codes` | session | Replace all recovery codes |
+| `POST /api/auth/google/start` | none (link: session) | `{ mode: "login" \| "link" }`, returns Google's sign-in URL |
+| `GET /api/auth/google/callback` | state cookie | Google returns here, then the server redirects into the app |
+| `POST /api/auth/google/unlink` | session | Remove Google (only if a passkey remains) |
 | `POST /api/auth/logout`, `/logout-all` | session | End this session, or all of them |
 | `GET /api/state` | session | Your account state, including receipts |
 | `POST /api/events` | session | `{ type, ...fields }`, one of the fixed event types. The only way to change progress. |
@@ -81,11 +119,24 @@ Accounts live in SQLite at `web/.data/moneyplughub.db`, using Node's built-in `n
 | `--dev` | off | Time travel, simulated bank sync, and receipts marked `development` |
 | `MPH_ORIGIN` | `http://localhost:<port>` | Public origin(s), comma separated. Production must be `https://…`, and the server refuses to start otherwise unless the host is localhost. |
 | `MPH_RP_ID` | host of `MPH_ORIGIN` | Passkey relying-party id: your domain. **Don't change it after launch:** passkeys are bound to it. |
+| `MPH_GOOGLE_CLIENT_ID` / `MPH_GOOGLE_CLIENT_SECRET` | unset | Turn on "Continue with Google". The redirect URI is `<MPH_ORIGIN>/api/auth/google/callback`. |
 | `MPH_PROVIDER_TOKEN` | unset | Secret for the provider webhook. Without it the endpoint is off, except in `--dev`, where a random token is printed at start. |
 | `MPH_DATA_DIR` | `web/.data` | Database, receipt key, revocations. Gitignored. Back it up: losing `keys.json` means old receipts can't be verified. |
 | `MPH_RATE_AUTH` / `MPH_RATE_RECOVER` / `MPH_RATE_USER` | 60 / 10 / 120 | Requests per minute: auth per IP, recovery codes per IP, game events per account |
 
 The server also sends a strict Content-Security-Policy (no inline scripts), `nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, and HSTS when the origin is https.
+
+## Tests
+
+From the `moneyplughub` folder, `npm test` runs everything. `npm run test:web` runs only the web app's tests:
+
+| Suite | What it covers |
+|---|---|
+| `web/test/balance.test.mjs` | XP pacing: rewards, per-action cap, reserve, ladders, a simulated year of play |
+| `web/test/server.test.mjs` | passkeys (with a software authenticator), sessions, CSRF, recovery codes, legacy migration, achievement tamper checks |
+| `web/test/google.test.mjs` | Google sign-in against a fake Google (`fakegoogle.mjs`): forged and expired tokens, wrong audience and nonce, replays, linking |
+
+The runner starts a production-mode server on a temporary data folder and removes it afterwards.
 
 ## Layout
 
@@ -94,6 +145,7 @@ web/
   server.mjs            HTTP server: static files, API, CSRF, security headers, rate limits
   server/
     auth.mjs            passkey accounts, sessions, recovery codes
+    google.mjs          "Continue with Google" (OpenID Connect + PKCE), linking
     webauthn.mjs        WebAuthn verification (CBOR, COSE keys, signatures)
     authority.mjs       event handlers; runs the rules in "authority" mode
     receipts.mjs        receipt signing/verification, event hash chain

@@ -116,7 +116,7 @@ export function createAuth({ store, config, HttpError }) {
       const user = await store.load(userId);
       return {
         signedIn: true, userRef: user.userRef, displayName: user.displayName,
-        passkeys: await store.listCredentials(userId), recoveryCodesLeft: await store.recoveryCodesLeft(userId),
+        passkeys: await store.listCredentials(userId), identities: await store.listIdentities(userId), recoveryCodesLeft: await store.recoveryCodesLeft(userId),
       };
     },
 
@@ -160,5 +160,5 @@ export function createAuth({ store, config, HttpError }) {
     },
   };
 
-  return { routes, requireUser, sessionUserId };
+  return { routes, requireUser, sessionUserId, startSession };
 }

@@ -91,6 +91,25 @@ export const authApi = {
   },
   removePasskey: id => call("POST", "/api/auth/passkeys/remove", { id }),
   newRecoveryCodes: () => call("POST", "/api/auth/recovery-codes"),
+  // "Continue with Google": the server returns Google's sign-in URL and the browser goes there.
+  async google({ mode = "login", claimLegacy = false } = {}) {
+    const legacy = claimLegacy ? legacyToken() : null;
+    const { url } = await call("POST", "/api/auth/google/start", { mode, legacyToken: legacy || undefined });
+    location.assign(url);
+  },
+  unlinkGoogle: () => call("POST", "/api/auth/google/unlink"),
   logout: () => call("POST", "/api/auth/logout"),
   logoutAll: () => call("POST", "/api/auth/logout-all"),
+};
+
+// Messages for the ?authError=… codes the Google callback redirects with.
+export const AUTH_ERRORS = {
+  cancelled: "Google sign-in was cancelled.",
+  expired: "That sign-in took too long or was already used. Try again.",
+  state: "That sign-in didn't start in this browser. Start again from this page.",
+  token: "Google's answer couldn't be verified. Try again.",
+  "identity-taken": "That Google account is already linked to a different MoneyPlugHub account. Sign in with it instead.",
+  "already-linked": "This account already has a Google sign-in linked.",
+  "signed-out": "You were signed out before Google finished. Sign in and try again.",
+  disabled: "Google sign-in isn't set up on this server.",
 };

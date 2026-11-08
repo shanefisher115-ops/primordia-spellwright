@@ -3,9 +3,19 @@
 import { loadContent } from "./data.js";
 import { createGame } from "./game.js";
 import { createRemoteGame, serverHealth, SignedOutError } from "./remote.js";
-import { authApi } from "./auth.js";
+import { authApi, AUTH_ERRORS, LEGACY_TOKEN_KEY } from "./auth.js";
 import * as V from "./views.js";
-import { esc, fmt } from "./ui.js";
+import { esc, fmt, toast } from "./ui.js";
+
+// Results of the Google redirect arrive as ?authError=…, ?welcome=google, ?linked=google or ?claimed=1.
+// Read them once and strip them from the address bar.
+const redirect = (() => {
+  const q = new URLSearchParams(location.search);
+  const out = { error: AUTH_ERRORS[q.get("authError")] || (q.get("authError") ? "Sign-in didn't complete. Try again." : ""), welcome: q.get("welcome") === "google", linked: q.get("linked") === "google", claimed: q.get("claimed") === "1" };
+  if ([...q.keys()].length) history.replaceState(null, "", location.pathname + location.hash);
+  if (out.claimed) { try { localStorage.removeItem(LEGACY_TOKEN_KEY); } catch { /* ignore */ } }
+  return out;
+})();
 
 const MODE_KEY = "mph.mode";
 const main = document.getElementById("main");
@@ -85,6 +95,7 @@ function showAuth(health) {
   main.replaceChildren(host);
   const view = V.auth({
     health,
+    error: redirect.error,
     onDone(result) {
       if (!result?.recoveryCodes) { location.reload(); return; }
       const next = document.createElement("div");
@@ -125,6 +136,12 @@ async function start() {
   }
   game.serverAvailable = Boolean(health);
   renderBanner(health);
+  const notes = [];
+  if (redirect.welcome) notes.push({ kind: "info", text: "You're signed in with Google. Add a passkey in Profile if you'd like a second way in." });
+  if (redirect.linked) notes.push({ kind: "info", text: "Google is now linked to your account." });
+  if (redirect.claimed) notes.push({ kind: "info", text: "Your earlier progress is now tied to your Google sign-in." });
+  if (redirect.error && game.remote) notes.push({ kind: "info", text: redirect.error });
+  if (notes.length) setTimeout(() => toast(notes, game), 300);
   game.subscribe(() => {
     if (!game.state.profile || currentKey.startsWith("onboarding")) { currentKey = ""; route(); return; }
     current?.update();

@@ -38,6 +38,7 @@ export async function createRemoteGame(content, health, me) {
     account: me,
     environment: health.environment,
     devTools: health.devTools,
+    googleSignIn: Boolean(health.googleSignIn),
     startJourney: ({ name, classId, monthlyExpenses }) => send("profile.create", { name, classId, monthlyExpenses }),
     updateProfile: patch => send("profile.update", patch),
     completeTask: taskId => send("task.complete", { taskId }),

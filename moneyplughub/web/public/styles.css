@@ -357,3 +357,11 @@ textarea.save { width: 100%; min-height: 120px; font-family: var(--mono); font-s
 .codes { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .codes li { background: var(--sunk); border-radius: 8px; padding: 8px 10px; font-size: 14px; letter-spacing: .04em; text-align: center; }
 label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+
+/* ---------- Google sign-in */
+.google-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.btn.google { background: #FFFFFF; color: #1F1F1F; border: 1px solid #747775; font-weight: 600; padding: 10px 16px; gap: 10px; }
+.btn.google:hover { background: #F2F2F2; border-color: #1F1F1F; }
+.google-row .err { flex-basis: 100%; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
