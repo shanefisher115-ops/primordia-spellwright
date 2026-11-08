@@ -2,6 +2,8 @@
 # Logs go to web/logs/server-YYYYMMDD.log. See web/DEPLOY.md.
 #   powershell -ExecutionPolicy Bypass -File web\scripts\run-beta.ps1
 $ErrorActionPreference = "Stop"
+# Windows PowerShell 5.1 would otherwise write the server's output to the log as UTF-16.
+$PSDefaultParameterValues["Out-File:Encoding"] = "utf8"
 $web = Split-Path -Parent $PSScriptRoot
 # Relative paths in .env.beta (like MPH_DATA_DIR) are relative to the moneyplughub folder.
 Set-Location (Split-Path -Parent $web)

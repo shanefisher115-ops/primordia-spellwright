@@ -16,11 +16,15 @@
     "web": "node --env-file-if-exists=web/.env web/server.mjs",
     "web:dev": "node --env-file-if-exists=web/.env web/server.mjs --dev",
     "beta": "powershell -NoProfile -ExecutionPolicy Bypass -File web/scripts/run-beta.ps1",
-    "test:web": "node web/test/run.mjs"
+    "test:web": "node web/test/run.mjs",
+    "test:worker": "node web/test/run-worker.mjs",
+    "worker:dev": "cd web/worker && wrangler dev",
+    "worker:deploy": "cd web/worker && wrangler deploy"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
-    "typescript": "^5.5.0"
+    "typescript": "^5.5.0",
+    "wrangler": "^4.158.0"
   },
   "build": {
     "extraResources": [

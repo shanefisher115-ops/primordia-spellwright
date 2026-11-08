@@ -1,5 +1,7 @@
 # Closed beta on your own PC (Tailscale Funnel)
 
+> The hosted beta now runs on Cloudflare Workers instead. See [`worker/README.md`](worker/README.md). This guide is still useful for running a copy from your own PC.
+
 This runs the real, verified MoneyPlugHub on your Windows PC. Tailscale Funnel gives it a stable public https address, at no cost.
 
 ```

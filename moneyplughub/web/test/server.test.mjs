@@ -9,6 +9,8 @@ import { canonicalize } from "../public/js/seal.js";
 import { check, done } from "./check.mjs";
 
 const [BASE, PROVIDER, DATA] = process.argv.slice(2);
+// DATA is the Node data folder, or the Worker's local D1 file (run-worker.mjs).
+const dbFile = d => d.endsWith(".sqlite") ? d : path.join(d, "moneyplughub.db");
 const ORIGIN = BASE;
 
 // A client keeps its own cookie, like a browser profile.
@@ -154,7 +156,7 @@ v = await client()("POST", "/api/receipts/verify", { receipt: forged });
 check("self-signed forged receipt fails", !v.body.valid && v.body.checks.digest && !v.body.checks.signature);
 check("event chain intact", (await S("GET", "/api/audit")).body.intact === true);
 // Tamper with the database directly
-const db = new DatabaseSync(path.join(DATA, "moneyplughub.db"));
+const db = new DatabaseSync(dbFile(DATA));
 const row = db.prepare("SELECT id, state_json FROM users WHERE user_ref = ?").get(sreg.body.userRef);
 const doc = JSON.parse(row.state_json); doc.events[2].id = "task_structural_024";
 db.prepare("UPDATE users SET state_json = ? WHERE id = ?").run(JSON.stringify(doc), row.id);

@@ -1,0 +1,30 @@
+# MoneyPlugHub on Cloudflare Workers (free plan). See web/worker/README.md.
+# Secrets (never in this file), set with `wrangler secret put NAME`: MPH_RECEIPT_KEY, MPH_GOOGLE_CLIENT_ID,
+#   MPH_GOOGLE_CLIENT_SECRET, MPH_PLAID_CLIENT_ID, MPH_PLAID_SECRET, MPH_BANK_KEY, MPH_INVITE_CODES, MPH_ALLOWED_EMAILS
+name = "moneyplughub-beta"
+main = "index.mjs"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+routes = [{ pattern = "moneyplughub.com", custom_domain = true }]
+
+[build]
+command = "node build.mjs"
+
+[assets]
+directory = "dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/.well-known/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "moneyplughub-beta"
+database_id = "ad041527-2f6b-4318-b69b-830847ba4ce1"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[vars]
+MPH_ORIGIN = "https://moneyplughub.com"
+MPH_PLAID_ENV = "sandbox"

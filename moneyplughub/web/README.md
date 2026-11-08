@@ -2,7 +2,7 @@
 
 A playable version of MoneyPlugHub 2.0, built on the content layer in [`../content`](../content). You can complete real money tasks, earn XP and level up, keep a streak, unlock achievements, and collect, equip, evolve, invoke and verify sigils.
 
-No dependencies and no build step: plain ES modules, a `node:http` server and Node's built-in SQLite.
+No runtime dependencies and no build step: plain ES modules, a `node:http` server and Node's built-in SQLite. The same API also runs on Cloudflare Workers with D1. That's how the hosted closed beta at https://moneyplughub.com runs; see [`worker/README.md`](worker/README.md). [`DEPLOY.md`](DEPLOY.md) covers the older option of hosting from your own PC.
 
 ## Run it
 
@@ -206,14 +206,15 @@ From the `moneyplughub` folder, `npm test` runs everything. `npm run test:web` r
 | `web/test/deploy.test.mjs` | the closed-beta configuration: invites, trusted proxy, signing key from a secret, backups |
 | `web/test/google.test.mjs` | Google sign-in against a fake Google (`fakegoogle.mjs`): forged and expired tokens, wrong audience and nonce, replays, linking |
 
-The runner starts a production-mode server on a temporary data folder and removes it afterwards.
+The runner starts a production-mode server on a temporary data folder and removes it afterwards. `npm run test:worker` runs the server, Google, forge and bank suites against the Cloudflare Worker in Wrangler's local runtime with a fresh D1 database.
 
 ## Layout
 
 ```
 web/
-  server.mjs            HTTP server: static files, API, CSRF, security headers, rate limits
+  server.mjs            Node host: static files, backups, timers; hands /api to server/app.mjs
   server/
+    app.mjs             the API shared by Node and the Worker: routes, CSRF, security headers, rate limits
     auth.mjs            passkey accounts, sessions, recovery codes
     google.mjs          "Continue with Google" (OpenID Connect + PKCE), linking
     webauthn.mjs        WebAuthn verification (CBOR, COSE keys, signatures)
@@ -221,7 +222,10 @@ web/
     receipts.mjs        receipt signing/verification, event hash chain
     keys.mjs            Ed25519 receipt key management
     store.mjs           SQLite store + one-time import of the old JSON files
+    store-d1.mjs        the same store on Cloudflare D1 (Worker)
+    store-common.mjs    tables and helpers shared by both stores
     content.mjs         loads content/data, reloads on change
+  worker/               Cloudflare Worker host (index.mjs, http.mjs, build.mjs, wrangler.toml)
   public/
     js/game.js          the rules (modes: local, authority, mirror)
     js/dsl.js           condition interpreter (records bindings for receipts)

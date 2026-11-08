@@ -10,3 +10,8 @@ web/.env.beta
 !web/.env.beta.example
 web/.data-beta/
 web/logs/
+
+# Cloudflare Worker build output and local state
+web/worker/dist/
+web/worker/.wrangler/
+web/worker/.dev.vars

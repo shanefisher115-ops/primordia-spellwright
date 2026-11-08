@@ -6,6 +6,8 @@ import { makeAuthenticator } from "./softauth.mjs";
 import { check, done } from "./check.mjs";
 
 const [BASE, FAKE, DATA] = process.argv.slice(2);
+// DATA is the Node data folder, or the Worker's local D1 file (run-worker.mjs).
+const dbFile = d => d.endsWith(".sqlite") ? d : path.join(d, "moneyplughub.db");
 
 function client() {
   let cookie = "";
@@ -44,7 +46,7 @@ const roles = Object.fromEntries((item?.accounts || []).map(a => [a.subtype, a.r
 check("savings counts as savings, checking doesn't", roles.savings === "general" && roles.checking === "ignore");
 check("bank notices tell the player what was confirmed", (r.body.notices || []).some(n => /Your bank confirmed/.test(n.text)));
 
-const db = new DatabaseSync(path.join(DATA, "moneyplughub.db"), { readOnly: true });
+const db = new DatabaseSync(dbFile(DATA), { readOnly: true });
 const row = db.prepare("SELECT access_token_enc, state_json FROM bank_items").get();
 db.close();
 check("the bank access token is encrypted at rest", row && /^v1:/.test(row.access_token_enc) && !row.access_token_enc.includes("access-sandbox"));

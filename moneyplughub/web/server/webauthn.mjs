@@ -95,7 +95,7 @@ export function coseToJwk(cose) {
 function verifySignature(alg, jwk, data, signature) {
   const key = createPublicKey({ key: jwk, format: "jwk" });
   try {
-    if (alg === ALGS.ES256) return cryptoVerify("sha256", data, { key, dsaEncoding: "der" }, signature);
+    if (alg === ALGS.ES256) return cryptoVerify("sha256", data, key, signature); // WebAuthn ES256 signatures are DER, the default
     if (alg === ALGS.EdDSA) return cryptoVerify(null, data, key, signature);
     if (alg === ALGS.RS256) return cryptoVerify("sha256", data, key, signature);
   } catch { return false; }
