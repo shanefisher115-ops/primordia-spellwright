@@ -396,3 +396,8 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .ritual-done { color: var(--ok); font-weight: 600; font-size: 14px; }
 
 .invite-field { max-width: 360px; }
+
+/* ---------- bank connection */
+.bank-item { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; }
+.bank-item select { max-width: 200px; }
+.tag.bank-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }

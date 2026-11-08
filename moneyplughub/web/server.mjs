@@ -22,6 +22,7 @@
  *   MPH_ORIGIN          public origin(s), comma separated (default http://localhost:<port>)
  *   MPH_RP_ID           passkey relying-party id, the site's domain (default: host of the first origin)
  *   MPH_GOOGLE_CLIENT_ID / MPH_GOOGLE_CLIENT_SECRET  enable "Continue with Google" (redirect URI: <origin>/api/auth/google/callback)
+ *   MPH_PLAID_CLIENT_ID / MPH_PLAID_SECRET / MPH_PLAID_ENV (sandbox|production) + MPH_BANK_KEY  bank connections
  *   MPH_PROVIDER_TOKEN  provider webhook secret (endpoint is off without it, except in --dev)
  *   MPH_DATA_DIR        data directory (default web/.data)
  */
@@ -38,6 +39,9 @@ import { verifySigil } from "./public/js/seal.js";
 import { createAuth, readCookie } from "./server/auth.mjs";
 import { createGoogle } from "./server/google.mjs";
 import { invitePolicy } from "./server/invites.mjs";
+import { plaidClient } from "./server/plaid.mjs";
+import { secretBox } from "./server/secretbox.mjs";
+import { createBank } from "./server/bank.mjs";
 import { verifyReceipt, auditEvents } from "./server/receipts.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -103,6 +107,17 @@ const google = createGoogle({
   },
 });
 
+// Bank connections need Plaid credentials and MPH_BANK_KEY (to encrypt access tokens at rest).
+const plaid = plaidClient({ clientId: process.env.MPH_PLAID_CLIENT_ID, secret: process.env.MPH_PLAID_SECRET, env: process.env.MPH_PLAID_ENV || "sandbox", baseUrl: process.env.MPH_PLAID_URL });
+const bankBox = secretBox(process.env.MPH_BANK_KEY);
+const bank = createBank({ store, authority, plaid, box: bankBox, HttpError, auth });
+if (bank.enabled) {
+  // Plaid Link runs Plaid's script in an iframe from cdn.plaid.com.
+  SECURITY_HEADERS["Content-Security-Policy"] = SECURITY_HEADERS["Content-Security-Policy"].replace("script-src 'self'", "script-src 'self' https://cdn.plaid.com") + "; frame-src https://cdn.plaid.com";
+  setTimeout(() => bank.syncDue().catch(err => console.error("Bank sync failed:", err.message)), 30_000).unref();
+  setInterval(() => bank.syncDue().catch(err => console.error("Bank sync failed:", err.message)), 3600e3).unref();
+}
+
 // ---------- helpers
 const send = (res, status, body) => {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
@@ -152,7 +167,7 @@ async function api(req, res, pathname) {
   const route = `${method} ${pathname}`;
 
   if (route === "GET /api/health") {
-    return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: DEV, rpId: RP_ID, googleSignIn: google.enabled, invite: { codes: invites.usesCodes, emails: invites.usesEmails } });
+    return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: DEV, rpId: RP_ID, googleSignIn: google.enabled, bank: { enabled: bank.enabled, env: bank.env }, invite: { codes: invites.usesCodes, emails: invites.usesEmails } });
   }
   if (route === "GET /.well-known/mph-receipt-keys.json") {
     return send(res, 200, { keys: [{ keyId: keys.keyId, alg: "Ed25519", use: "achievement-receipts", createdAt: keys.createdAt, jwk: keys.publicJwk }] });
@@ -187,7 +202,8 @@ async function api(req, res, pathname) {
   // Everything below is called by the app in a browser.
   if (method !== "GET") checkCsrf(req);
 
-  const authRoute = auth.routes[route] || google.routes[route];
+  if (route === "POST /api/bank/sync") rateLimit("banksync:" + ip(req), 6);
+  const authRoute = auth.routes[route] || google.routes[route] || bank.routes[route];
   if (authRoute) {
     if (route.endsWith("/recover")) rateLimit("recover:" + ip(req), LIMITS.recover);
     else rateLimit("auth:" + ip(req), LIMITS.auth);
@@ -272,5 +288,6 @@ createServer(async (req, res) => {
   if (HOST) console.log(`Listening on ${HOST}:${PORT} only${TRUST_PROXY ? ", trusting the local proxy's X-Forwarded-For" : ""}`);
   if (DEV && !process.env.MPH_PROVIDER_TOKEN) console.log(`Dev provider token (x-provider-token): ${PROVIDER_TOKEN}`);
   if (!PROVIDER_TOKEN) console.log("Provider evidence endpoint is off. Set MPH_PROVIDER_TOKEN to enable it.");
+  console.log(bank.enabled ? `Bank connections on (Plaid ${bank.env})` : plaid && !bankBox ? "Bank connections off: set MPH_BANK_KEY (32 random bytes, base64) to encrypt bank tokens." : "Bank connections off. Set MPH_PLAID_CLIENT_ID, MPH_PLAID_SECRET and MPH_BANK_KEY to enable them.");
   console.log(google.enabled ? `Google sign-in on (redirect URI ${ORIGINS[0]}/api/auth/google/callback)` : "Google sign-in off. Set MPH_GOOGLE_CLIENT_ID and MPH_GOOGLE_CLIENT_SECRET to enable it.");
 });

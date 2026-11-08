@@ -4,7 +4,8 @@
 //                          old-format accounts (to test migration), then runs the end-to-end suite
 //   3. google.test.mjs   - "Continue with Google" against a fake Google (fakegoogle.mjs)
 //   4. forge.test.mjs, forge.server.test.mjs - Sigil Forge rules, then forging and seals on the server
-//   5. deploy.test.mjs   - a second server configured like the Tailscale beta: invites, trusted proxy,
+//   5. bank.test.mjs     - bank connection against a fake Plaid (fakeplaid.mjs)
+//   6. deploy.test.mjs   - a second server configured like the Tailscale beta: invites, trusted proxy,
 //                          localhost bind, key from MPH_RECEIPT_KEY, backups
 import { spawn } from "node:child_process";
 import { createHash, generateKeyPairSync, createPublicKey } from "node:crypto";
@@ -13,6 +14,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startFakeGoogle } from "./fakegoogle.mjs";
+import { startFakePlaid } from "./fakeplaid.mjs";
+import { randomBytes } from "node:crypto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const server = path.resolve(here, "../server.mjs");
@@ -62,17 +65,21 @@ await writeFile(path.join(data, "index.json"), JSON.stringify({
 }));
 
 const fake = await startFakeGoogle({ clientId: CLIENT_ID, clientSecret: "test-secret", redirectUri: `${BASE}/api/auth/google/callback` });
-const main = await startServer(PORT, { MPH_DATA_DIR: data, MPH_PROVIDER_TOKEN: PROVIDER, MPH_RATE_AUTH: "1000", ...googleEnv(fake) });
+const plaid = await startFakePlaid({ clientId: "test-plaid-client", secret: "test-plaid-secret" });
+const plaidEnv = { MPH_PLAID_CLIENT_ID: "test-plaid-client", MPH_PLAID_SECRET: "test-plaid-secret", MPH_PLAID_ENV: "sandbox", MPH_PLAID_URL: plaid.base, MPH_BANK_KEY: randomBytes(32).toString("base64") };
+const main = await startServer(PORT, { MPH_DATA_DIR: data, MPH_PROVIDER_TOKEN: PROVIDER, MPH_RATE_AUTH: "1000", ...googleEnv(fake), ...plaidEnv });
 try {
   if (!main.up) { console.log("Server didn't start:\n" + main.log); failed++; }
   else {
     failed += await run("server.test.mjs", [BASE, PROVIDER, data]) ? 1 : 0;
     failed += await run("google.test.mjs", [BASE, fake.base, CLIENT_ID]) ? 1 : 0;
     failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
+    failed += await run("bank.test.mjs", [BASE, plaid.base, data]) ? 1 : 0;
   }
 } finally {
   await main.stop();
   await fake.close();
+  await plaid.close();
   await rm(data, { recursive: true, force: true });
 }
 

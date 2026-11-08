@@ -42,6 +42,7 @@ async function googleSignup(c, { sub, email, inviteCode }) {
 // ---------- configuration is reported to the app
 const health = (await client()("GET", "/api/health")).body;
 check("health says invites use codes and emails", health.invite?.codes === true && health.invite?.emails === true);
+check("without Plaid credentials bank connections are off", health.bank?.enabled === false && (await (await fetch(BASE + "/api/bank/items")).status) !== 200);
 
 // ---------- invite-only sign-up with passkeys
 check("passkey sign-up without a code is refused", (await passkeySignup(client())).status === 403);

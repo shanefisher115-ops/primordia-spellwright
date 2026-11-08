@@ -79,6 +79,24 @@ CREATE TABLE IF NOT EXISTS identities (     -- external sign-in accounts (Google
   PRIMARY KEY (provider, subject)
 );
 CREATE INDEX IF NOT EXISTS identities_user ON identities(user_id);
+CREATE TABLE IF NOT EXISTS bank_items (     -- linked bank connections (Plaid "items")
+  item_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  access_token_enc TEXT NOT NULL,            -- AES-256-GCM (secretbox.mjs); the plain token is never stored
+  institution TEXT,
+  state_json TEXT NOT NULL DEFAULT '{}',     -- accounts (type, role, last balance) and recurring-stream state; no transactions
+  cursor TEXT,
+  created_at INTEGER NOT NULL,
+  last_sync_at INTEGER,
+  last_error TEXT
+);
+CREATE INDEX IF NOT EXISTS bank_items_user ON bank_items(user_id);
+CREATE TABLE IF NOT EXISTS bank_seen (      -- ids of transactions/streams already turned into evidence, so re-syncs never double count
+  item_id TEXT NOT NULL REFERENCES bank_items(item_id) ON DELETE CASCADE,
+  ref TEXT NOT NULL,
+  PRIMARY KEY (item_id, ref)
+);
 CREATE TABLE IF NOT EXISTS oauth_states (   -- pending "Continue with Google" round trips (single use, 10 minutes)
   state TEXT PRIMARY KEY,
   browser_hash TEXT NOT NULL,                -- hash of the mph_oauth cookie that ties the round trip to one browser
@@ -238,6 +256,29 @@ export async function openStore(dataDir, { sessionTtlMs = 30 * 86400e3 } = {}) {
     // ---------- legacy device tokens from the anonymous-account era (claimable once)
     async legacyUser(token) { return q("SELECT user_id FROM legacy_tokens WHERE token_hash = ?").get(sha256(token || ""))?.user_id || null; },
     async dropLegacyTokens(userId) { q("DELETE FROM legacy_tokens WHERE user_id = ?").run(userId); },
+    // ---------- linked banks
+    async addBankItem({ itemId, userId, provider, accessTokenEnc, institution, state }) {
+      q("INSERT INTO bank_items (item_id, user_id, provider, access_token_enc, institution, state_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(itemId, userId, provider, accessTokenEnc, institution || null, JSON.stringify(state || {}), now());
+    },
+    async bankItem(itemId) {
+      const r = q("SELECT * FROM bank_items WHERE item_id = ?").get(String(itemId || ""));
+      return r && { itemId: r.item_id, userId: r.user_id, provider: r.provider, accessTokenEnc: r.access_token_enc, institution: r.institution,
+        state: JSON.parse(r.state_json), cursor: r.cursor, createdAt: r.created_at, lastSyncAt: r.last_sync_at, lastError: r.last_error };
+    },
+    async bankItems(userId) {
+      const ids = userId ? q("SELECT item_id FROM bank_items WHERE user_id = ? ORDER BY created_at").all(userId) : q("SELECT item_id FROM bank_items").all();
+      return Promise.all(ids.map(r => this.bankItem(r.item_id)));
+    },
+    async saveBankItem(item) {
+      q("UPDATE bank_items SET state_json = ?, cursor = ?, last_sync_at = ?, last_error = ? WHERE item_id = ?")
+        .run(JSON.stringify(item.state), item.cursor || null, item.lastSyncAt || null, item.lastError || null, item.itemId);
+    },
+    async removeBankItem(itemId) { q("DELETE FROM bank_items WHERE item_id = ?").run(itemId); },
+    // Refs not yet turned into evidence for this item. Mark them only after the evidence is saved.
+    async unseen(itemId, refs) { return refs.filter(ref => !q("SELECT 1 FROM bank_seen WHERE item_id = ? AND ref = ?").get(itemId, String(ref))); },
+    async markSeen(itemId, refs) { tx(() => { for (const ref of refs) q("INSERT OR IGNORE INTO bank_seen (item_id, ref) VALUES (?, ?)").run(itemId, String(ref)); }); },
+
     // Consistent snapshot of the whole database into one file (safe while the server runs).
     async backup(destFile) { db.exec(`VACUUM INTO '${String(destFile).replace(/'/g, "''")}'`); },
     async renameUser(userId, displayName) { q("UPDATE users SET display_name = ? WHERE id = ?").run(displayName, userId); },

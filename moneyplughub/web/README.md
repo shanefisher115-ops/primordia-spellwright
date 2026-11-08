@@ -89,6 +89,55 @@ From level 5, players can forge their own sigils on the **Forge** screen. A forg
 
 In the offline demo, forged sigils are saved in the browser and aren't signed.
 
+## Bank connection
+
+Players can link a bank on **Profile → Bank connection**, using [Plaid](https://plaid.com). The bank sign-in happens in Plaid's own window (Plaid Link), so MoneyPlugHub never sees bank usernames or passwords. Everything is read-only.
+
+**What it proves.** Bank data can confirm money facts, not behaviors:
+
+| From the bank | Becomes evidence | Confirms tasks like |
+|---|---|---|
+| A transfer into a savings account (not interest, not pending) | `savings-deposit` (general or emergency, per account) | "Move $5 to savings", "Transfer a fixed amount to savings" |
+| Income that isn't wages | `income` | "Earn a small side income", "Earn $100 outside your main job" |
+| A regular transfer into savings | `automation: savings` | "Automate your savings" |
+| Regular utilities / loan payments | `automation: bills / debt` | "Automate all your bills" |
+| A subscription that stopped charging | `subscription-cancelled` (yearly amount) | "Cancel or pause one subscription" |
+| A card or loan paid down to zero | `debt-cleared`, `debt-balance` | "Pay off one debt completely" |
+| Regular monthly costs | `monthly-expenses` | (used for emergency-fund months) |
+
+The same evidence unlocks the 21 **verified** achievements. A money task completed within 7 days of matching bank evidence, in either order, is marked **bank-verified** and pays a bonus of +50% of its XP. The task mapping is in `content/data/progression.json#bankVerification`.
+
+**What's stored:**
+- the access key from Plaid, encrypted with AES-256-GCM using `MPH_BANK_KEY`
+- per-account name, mask, type, the role you chose, and the last balance (for detecting a paid-off card)
+- the ids of transactions already counted, so a re-sync never double counts
+- the derived evidence (amounts and dates)
+
+**Raw transactions are never stored.** Disconnecting revokes access at Plaid and deletes the stored key and account data. Progress already earned stays.
+
+**Syncing:** at link time, every 24 hours in the background, and with **Sync now** (limited to 6 a minute).
+
+### Setting up Plaid (sandbox, free)
+
+1. Create an account at https://dashboard.plaid.com.
+2. **Developers → Keys:** copy your `client_id` and the **Sandbox** secret.
+3. Add these to `web/.env` (or `web/.env.beta`):
+   ```
+   MPH_PLAID_CLIENT_ID=...
+   MPH_PLAID_SECRET=...
+   MPH_PLAID_ENV=sandbox
+   MPH_BANK_KEY=...
+   ```
+   For the bank key, generate 32 random bytes:
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   ```
+   Keep `MPH_BANK_KEY` out of git and out of the backup folder. If you lose it, linked banks just need reconnecting.
+4. Restart the server. The log should say `Bank connections on (Plaid sandbox)`.
+5. Profile → **Connect a test bank** links Plaid's test bank in one click. Or use **Connect your bank** and sign in with `user_good` / `pass_good` in Plaid's window. Sandbox data is fake, so no real accounts are touched.
+
+**Real banks (`MPH_PLAID_ENV=production`)** need Plaid to approve production access (company details, use case and a security questionnaire), a privacy policy that covers bank data, and Plaid's per-connection pricing. Check Plaid's current terms. Do this on a proper host, not a home PC, because the database would then hold keys to real accounts.
+
 ## Database
 
 Accounts live in SQLite at `web/.data/moneyplughub.db`, using Node's built-in `node:sqlite`. Node prints an "experimental" warning for it at start.
@@ -119,7 +168,9 @@ Accounts live in SQLite at `web/.data/moneyplughub.db`, using Node's built-in `n
 | `GET /api/audit` | session | Recomputes your event hash chain |
 | `POST /api/receipts/verify` | none | Verifies any receipt: digest, signature, key, revocation |
 | `POST /api/sigils/verify` | none | `{ sigil }`: verifies a forged sigil's digests, lineage and Ed25519 signature |
-| `POST /api/provider/evidence` | `x-provider-token` | Linked-account data from a provider: `{ userRef, records }` |
+| `POST /api/bank/link-token`, `/exchange`, `/sandbox-link` | session | Link a bank through Plaid Link (sandbox: a test bank directly) |
+| `GET /api/bank/items`; `POST /api/bank/sync`, `/account-role`, `/remove` | session | List, sync, set an account's role (savings / emergency fund / ignore), disconnect |
+| `POST /api/provider/evidence` | `x-provider-token` | Linked-account data pushed by another provider: `{ userRef, records }` |
 | `POST /api/dev/evidence` | session, `--dev` only | Simulated bank sync |
 | `GET /.well-known/mph-receipt-keys.json` | none | Receipt public key (JWK) |
 
@@ -132,6 +183,8 @@ Accounts live in SQLite at `web/.data/moneyplughub.db`, using Node's built-in `n
 | `MPH_ORIGIN` | `http://localhost:<port>` | Public origin(s), comma separated. Production must be `https://…`, and the server refuses to start otherwise unless the host is localhost. |
 | `MPH_RP_ID` | host of `MPH_ORIGIN` | Passkey relying-party id: your domain. **Don't change it after launch:** passkeys are bound to it. |
 | `MPH_GOOGLE_CLIENT_ID` / `MPH_GOOGLE_CLIENT_SECRET` | unset | Turn on "Continue with Google". The redirect URI is `<MPH_ORIGIN>/api/auth/google/callback`. |
+| `MPH_PLAID_CLIENT_ID` / `MPH_PLAID_SECRET` / `MPH_PLAID_ENV` | unset / unset / `sandbox` | Plaid credentials for bank connections |
+| `MPH_BANK_KEY` | unset | 32 random bytes (base64) to encrypt bank access keys. Bank connections stay off without it. |
 | `MPH_PROVIDER_TOKEN` | unset | Secret for the provider webhook. Without it the endpoint is off, except in `--dev`, where a random token is printed at start. |
 | `MPH_DATA_DIR` | `web/.data` | Database, receipt key, revocations. Gitignored. Back it up: losing `keys.json` means old receipts can't be verified. |
 | `MPH_RATE_AUTH` / `MPH_RATE_RECOVER` / `MPH_RATE_USER` | 60 / 10 / 120 | Requests per minute: auth per IP, recovery codes per IP, game events per account |
@@ -147,6 +200,8 @@ From the `moneyplughub` folder, `npm test` runs everything. `npm run test:web` r
 | `web/test/balance.test.mjs` | XP pacing: rewards, per-action cap, reserve, ladders, a simulated year of play |
 | `web/test/server.test.mjs` | passkeys (with a software authenticator), sessions, CSRF, recovery codes, legacy migration, achievement tamper checks |
 | `web/test/forge.test.mjs`, `forge.server.test.mjs` | Sigil Forge rules (validation, rarity, realm, soul, digests), then forging over a session, real seals, the public verify endpoint and tampering |
+| `web/test/bank.test.mjs` | bank connection against a fake Plaid (`fakeplaid.mjs`): what counts as evidence, encryption at rest, no raw transactions stored, dedupe on re-sync, detecting cancelled subscriptions and paid-off cards, account roles, isolation between users, disconnecting |
+| `web/test/deploy.test.mjs` | the closed-beta configuration: invites, trusted proxy, signing key from a secret, backups |
 | `web/test/google.test.mjs` | Google sign-in against a fake Google (`fakegoogle.mjs`): forged and expired tokens, wrong audience and nonce, replays, linking |
 
 The runner starts a production-mode server on a temporary data folder and removes it afterwards.
@@ -181,7 +236,7 @@ web/
 
 - **One account per person isn't enforced.** Passkeys make accounts real and recoverable, but someone can still create several. Deduplicating linked bank accounts, once a provider is integrated, is the practical fix.
 - **Rate limits live in memory,** per server process.
-- **No linked-account provider is integrated.** `POST /api/provider/evidence` is the hook for one.
+- **Real bank connections need Plaid production approval.** Sandbox works today. Plaid Link's "update mode" (re-authenticating a bank without disconnecting it) isn't built: a bank that needs a new sign-in shows an error asking to reconnect.
 - **The receipt signing key is a local file.** Move it to a KMS for production.
 - **No account deletion or data export endpoint yet.**
 - **Social features aren't built:** referrals, lineage, crafting and trading.

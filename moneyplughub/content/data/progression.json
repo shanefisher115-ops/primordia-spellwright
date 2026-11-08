@@ -46,6 +46,68 @@
     "forgeChargeEvery": 4,
     "notes": "The XP reward is 10% of the XP the current level needs, so it stays meaningful at every level. It is bonus XP, so the per-action cap and reserve apply. Every 4th completed ritual earns a forge charge."
   },
+  "bankVerification": {
+    "description": "Money tasks a linked bank account can confirm. When evidence of the right kind arrives within windowDays of a completion, the completion is marked bank-verified and pays a bonus. Each evidence record confirms at most one completion.",
+    "bonusShare": 0.5,
+    "windowDays": 7,
+    "tasks": {
+      "task_micro_005": {
+        "kind": "savings-deposit",
+        "minAmount": 5
+      },
+      "task_daily_015": {
+        "kind": "savings-deposit"
+      },
+      "task_weekly_011": {
+        "kind": "savings-deposit"
+      },
+      "task_structural_001": {
+        "kind": "savings-deposit",
+        "account": "emergency"
+      },
+      "task_structural_003": {
+        "kind": "automation",
+        "what": "savings"
+      },
+      "task_structural_004": {
+        "kind": "automation",
+        "what": "bills"
+      },
+      "task_structural_025": {
+        "kind": "automation",
+        "what": "debt"
+      },
+      "task_structural_007": {
+        "kind": "debt-cleared"
+      },
+      "task_structural_024": {
+        "kind": "debt-balance",
+        "maxAmount": 0
+      },
+      "task_micro_023": {
+        "kind": "subscription-cancelled"
+      },
+      "task_weekly_028": {
+        "kind": "subscription-cancelled"
+      },
+      "task_monthly_002": {
+        "kind": "subscription-cancelled"
+      },
+      "task_lifestyle_005": {
+        "kind": "subscription-cancelled"
+      },
+      "task_weekly_034": {
+        "kind": "income"
+      },
+      "task_monthly_031": {
+        "kind": "income",
+        "minAmount": 100
+      },
+      "task_structural_019": {
+        "kind": "income"
+      }
+    }
+  },
   "streakSystem": {
     "definition": "A streak day is any local calendar day with at least one completed task. The day boundary is 04:00 in the user's timezone, so late-night completions count for the previous day.",
     "rewards": [

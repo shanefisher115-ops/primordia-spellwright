@@ -109,4 +109,4 @@ Pull or commit the new code, then restart: close the script window, or end the s
 - **Uptime:** when your PC sleeps or restarts, the site is down. Windows sleep settings matter.
 - **Your PC is now reachable on port 5180, but only through Funnel.** The server binds to `127.0.0.1`, so devices on your home network can't reach it directly.
 - **Privacy:** testers' names, emails and savings notes live on your PC. Tell testers that, and have a short privacy note before inviting people you don't know personally.
-- **Bank data:** verified savings and debt achievements stay locked until a bank-data provider is connected (`POST /api/provider/evidence`).
+- **Bank data:** bank connections work with Plaid's free sandbox (see README → Bank connection). Don't turn on real (production) bank connections on a home PC: the database would hold access keys to real accounts. Until then, verified savings and debt achievements can only come from sandbox data.

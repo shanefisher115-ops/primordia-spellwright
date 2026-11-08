@@ -39,6 +39,8 @@ export async function createRemoteGame(content, health, me) {
     environment: health.environment,
     devTools: health.devTools,
     googleSignIn: Boolean(health.googleSignIn),
+    bank: health.bank || { enabled: false },
+    async refresh() { const r = await request("GET", "/api/state"); if (r.status === 200) mirror.hydrate(r.data.state); },
     startJourney: ({ name, classId, monthlyExpenses }) => send("profile.create", { name, classId, monthlyExpenses }),
     updateProfile: patch => send("profile.update", patch),
     completeTask: taskId => send("task.complete", { taskId }),

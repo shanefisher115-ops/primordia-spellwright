@@ -416,6 +416,29 @@ export function createGame(content, opts = {}) {
     return { ...result, notices };
   }
 
+  // ---------- bank verification (progression.json#bankVerification)
+  // A money task completed within windowDays of matching bank evidence (either order) is marked
+  // bank-verified and pays a bonus. Each evidence record confirms at most one completion.
+  const BANK = C.progression.bankVerification || { tasks: {} };
+  const evidenceMatches = (rule, e) => e.kind === rule.kind && !e.verifies
+    && (!rule.what || e.what === rule.what) && (!rule.account || e.account === rule.account)
+    && (rule.minAmount === undefined || (e.amount ?? 0) >= rule.minAmount) && (rule.maxAmount === undefined || (e.amount ?? Infinity) <= rule.maxAmount);
+  function verifyCompletions(notices) {
+    const windowMs = (BANK.windowDays || 7) * DAY;
+    for (const c of state.completions) {
+      const rule = BANK.tasks[c.taskId];
+      if (!rule || c.bankVerified) continue;
+      const e = state.evidence.find(ev => evidenceMatches(rule, ev) && Math.abs((ev.occurredAt ?? ev.at) - c.at) <= windowMs);
+      if (!e) continue;
+      e.verifies = c.taskId;
+      c.bankVerified = e.ref || e.kind;
+      const xp = payBonus(Math.round(c.xp * (BANK.bonusShare ?? 0.5)));
+      logEvent("task.bank-verified", { id: c.taskId });
+      notices.push({ kind: "achievement", text: `Your bank confirmed: ${C.taskById[c.taskId]?.title}${bonusText(xp)}` });
+    }
+  }
+  const bankVerifiable = taskId => Boolean(BANK.tasks[taskId]);
+
   // ---------- weekly ritual (progression.json#weeklyRitual)
   // Weeks run Monday to Sunday on streak days (which roll over at 04:00).
   const RITUAL = C.progression.weeklyRitual;
@@ -471,7 +494,7 @@ export function createGame(content, opts = {}) {
     content: C,
     get state() { return state; },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    ritualStatus, now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
+    ritualStatus, bankVerifiable, now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
     owned, slots, evolution, displayName, sigil, allSigils: () => [...C.sigils, ...Object.values(state.forged)], unlockLevel, tierOf, board, countsByCategory, FAMILY_TAGS,
     identityPath() {
       const totals = {};
@@ -518,6 +541,7 @@ export function createGame(content, opts = {}) {
         logEvent("task.completed", { id: taskId, category: task.category });
         routeSigilXp(task, awarded);
         checkRitual(notices);
+        verifyCompletions(notices);
         if (task.sigilReward) {
           if (firstTime) grantSigil(task.sigilReward, taskId, notices);
           else addSigilXp(task.sigilReward, 50);
@@ -602,12 +626,15 @@ export function createGame(content, opts = {}) {
         const amount = r.amount === undefined ? undefined : Number(r.amount);
         if (amount !== undefined && !(amount >= 0 && Number.isFinite(amount))) return { ok: false, reason: "Evidence amounts must be zero or more." };
         if (r.kind === "automation" && !["savings", "bills", "debt"].includes(r.what)) return { ok: false, reason: "Automation evidence needs what: savings, bills or debt." };
-        clean.push({ at: now(), kind: r.kind, amount, account: r.account === "emergency" ? "emergency" : r.kind === "savings-deposit" ? "general" : undefined, what: r.what, source, ref: String(r.ref || "").slice(0, 64) || undefined });
+        // occurredAt: when the money actually moved (e.g. a transaction date). Never in the future.
+        const occurredAt = Number.isFinite(Number(r.occurredAt)) ? Math.min(Number(r.occurredAt), now()) : undefined;
+        clean.push({ at: now(), occurredAt, kind: r.kind, amount, account: r.account === "emergency" ? "emergency" : r.kind === "savings-deposit" ? "general" : undefined, what: r.what, source, ref: String(r.ref || "").slice(0, 64) || undefined });
       }
       return withLevelCheck(notices => {
         state.evidence.push(...clean);
         for (const e of clean) logEvent("evidence.recorded", { kind: e.kind, source });
         notices.push({ kind: "info", text: `Linked-account data received (${clean.length} record${clean.length === 1 ? "" : "s"}).` });
+        verifyCompletions(notices);
         return { ok: true, recorded: clean.length };
       });
     },

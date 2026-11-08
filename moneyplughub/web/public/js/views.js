@@ -3,6 +3,7 @@
 import { glyph } from "./glyph.js";
 import { esc, fmt, money, cap, famStyle, timeAgo, chipGroup, toast, copyText } from "./ui.js";
 import { accountPanel } from "./authviews.js";
+import { bankPanel } from "./bankview.js";
 export { auth, recoveryCodes } from "./authviews.js";
 
 const CATS = ["micro", "daily", "weekly", "monthly", "structural", "lifestyle"];
@@ -35,6 +36,7 @@ function availText(game, t) {
   return mins < 90 ? `Again in ${mins} min` : mins < 60 * 36 ? `Again in ${Math.round(mins / 60)} h` : `Again in ${Math.round(mins / 1440)} days`;
 }
 function rewardHint(game, t) {
+  if (game.bank?.enabled && game.bankVerifiable(t.id) && !t.sigilReward) return `<span class="tag bank-ok" title="Complete it, and when your linked bank shows the matching transaction you get a bonus.">bank can verify</span>`;
   if (!t.sigilReward) return "";
   const s = game.sigil(t.sigilReward);
   const have = game.owned(s.id);
@@ -196,7 +198,7 @@ export const today = game => {
       const feed = [...st.events].reverse().filter(e => ["task.completed", "achievement.unlocked", "sigil.acquired", "sigil.evolved", "level.up", "savings.updated"].includes(e.type)).slice(0, 8);
       root.querySelector("#feed").innerHTML = feed.length ? feed.map(e => {
         let ico = "•", cls = "", text = "";
-        if (e.type === "task.completed") { ico = "✓"; text = esc(C.taskById[e.id]?.title); }
+        if (e.type === "task.completed") { ico = "✓"; text = esc(C.taskById[e.id]?.title) + (st.completions.some(c => c.taskId === e.id && c.at === e.at && c.bankVerified) ? ' <span class="tag bank-ok">bank-verified</span>' : ""); }
         if (e.type === "achievement.unlocked") { ico = "★"; cls = "ach"; text = `Achievement: ${esc(C.achById[e.id]?.title)}`; }
         if (e.type === "sigil.acquired") { ico = "◎"; cls = "sig"; text = `Sigil earned: <a href="#/sigils/${e.id}">${esc(game.sigil(e.id)?.name)}</a>`; }
         if (e.type === "sigil.evolved") { ico = "◎"; cls = "sig"; text = `${esc(game.sigil(e.id)?.name)} evolved`; }
@@ -461,7 +463,8 @@ export const profile = game => {
   return {
     mount(r) {
       root = r;
-      root.innerHTML = `<div class="page" id="pf"></div>${game.remote ? `<div class="page" id="acct-host" style="margin-top:24px"></div>` : ""}`;
+      root.innerHTML = `<div class="page" id="pf"></div>${game.remote && game.bank?.enabled ? `<div class="page" id="bank-host" style="margin-top:24px"></div>` : ""}${game.remote ? `<div class="page" id="acct-host" style="margin-top:24px"></div>` : ""}`;
+      if (game.remote && game.bank?.enabled) bankPanel(game).mount(root.querySelector("#bank-host"));
       if (game.remote) accountPanel(game).mount(root.querySelector("#acct-host"));
       root.addEventListener("submit", async e => {
         e.preventDefault();
