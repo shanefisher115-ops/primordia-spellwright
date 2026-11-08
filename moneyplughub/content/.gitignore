@@ -1,0 +1,2 @@
+# The workspace .gitignore ignores every data/ folder; this one is source content and must be tracked.
+!data/

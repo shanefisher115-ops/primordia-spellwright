@@ -154,7 +154,7 @@ export const today = game => {
           <h1>${greet}, ${esc(st.profile.name)}.</h1>
           <p class="title">${esc(info.title)} · ${esc(game.classInfo()?.name || "")}</p>
           <div class="bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>
-          <div class="xpline"><span>${info.xpToNext ? `${fmt(info.xpInto)} / ${fmt(info.xpToNext)} XP to level ${info.level + 1}` : "Max level"}</span><span>${fmt(game.todaysXp())} XP today</span></div>
+          <div class="xpline"><span>${info.xpToNext ? `${fmt(info.xpInto)} / ${fmt(info.xpToNext)} XP to level ${info.level + 1}` : "Max level"}</span><span>${fmt(game.todaysXp())} XP today${st.xp.reserve ? ` · <span title="Bonus XP banked from achievements. Each task pays out up to its own XP again from here.">${fmt(st.xp.reserve)} XP in reserve</span>` : ""}</span></div>
         </div>
         <div class="streak ${streakActive ? "" : "cold"}">
           ${flame}<b>${st.streak.current}</b>
@@ -503,6 +503,7 @@ export const profile = game => {
         <div class="panel"><div class="stats">
           <div class="stat"><b>${info.level}</b><span>level</span></div>
           <div class="stat"><b>${fmt(st.xp.lifetime)}</b><span>lifetime XP</span></div>
+          <div class="stat"><b>${fmt(st.xp.reserve || 0)}</b><span>XP in reserve</span></div>
           <div class="stat"><b>${st.completions.length}</b><span>tasks completed</span></div>
           <div class="stat"><b>${st.streak.longest}</b><span>longest streak</span></div>
           <div class="stat"><b>${money(savedTotal)}</b><span>${remote ? "verified savings" : "savings logged"}</span></div>

@@ -1,0 +1,115 @@
+{
+  "version": "2.0.0",
+  "description": "Sigil Forge v2.0 tuning data. Explained in docs/sigil-forge.md.",
+  "families": {
+    "thrift":     { "element": "ember",  "motifs": ["coin", "ledger", "ember", "thread", "list", "hand", "scale", "lamp", "needle"], "heartBand": [15, 70], "palette": ["#C8742B", "#F2C14E", "#3B2A1A"] },
+    "vault":      { "element": "stone",  "motifs": ["stone", "gate", "lock", "keep", "reserve", "wall", "key", "depth", "hoard"], "heartBand": [20, 90], "palette": ["#1B1A22", "#5B4B8A", "#E8E3FF"] },
+    "flow":       { "element": "water",  "motifs": ["river", "tide", "channel", "current", "delta", "rain", "spring", "estuary", "well"], "heartBand": [15, 85], "palette": ["#1D6F8C", "#5CC8D7", "#E6F7FA"] },
+    "harvest":    { "element": "earth",  "motifs": ["seed", "root", "vine", "granary", "sun", "furrow", "orchard", "sickle", "bloom"], "heartBand": [15, 85], "palette": ["#4E7D2B", "#D9B44A", "#F5EBD0"] },
+    "shadow":     { "element": "dusk",   "motifs": ["chain", "mirror", "ash", "eclipse", "thorn", "severance", "veil", "debt-wraith", "dusk"], "heartBand": [20, 90], "palette": ["#2A1E2F", "#8E3B5B", "#D7C2CF"] },
+    "dream":      { "element": "mist",   "motifs": ["quill", "mist", "oracle", "lantern", "tower", "moth", "echo", "loom", "glass"], "heartBand": [20, 85], "palette": ["#6B5CA5", "#B9A7E8", "#F1ECFF"] },
+    "cosmic":     { "element": "star",   "motifs": ["star", "orbit", "web", "nebula", "axis", "constellation", "comet", "lattice", "void-gate"], "heartBand": [25, 90], "palette": ["#0F1A3D", "#4A6CD4", "#F4F1D0"] },
+    "lineage":    { "element": "wood",   "motifs": ["root", "branch", "crest", "kin", "hearth", "bloodline", "bough", "covenant", "seedling"], "heartBand": [20, 90], "palette": ["#5A3E2B", "#A8C686", "#F3EAD7"] },
+    "primordial": { "element": "origin", "motifs": ["origin", "fire", "void", "serpent", "heart", "first-light", "abyss", "spiral", "crown"], "heartBand": [90, 100], "palette": ["#0B0B0B", "#E4572E", "#FFD166"], "userCreatable": false }
+  },
+  "globalMotifs": ["eye", "hand", "key", "wing", "flame", "crown", "spiral", "door", "bell", "feather", "compass", "anchor"],
+  "rarity": {
+    "heartFloor": { "common": 20, "uncommon": 35, "rare": 55, "mythic": 75, "primordial": 92 },
+    "maxNodes": { "common": 3, "uncommon": 4, "rare": 5, "mythic": 7, "primordial": 9 },
+    "frames": { "common": "single ring", "uncommon": "single ring + 2 notches", "rare": "double ring + 4 cardinal notches", "mythic": "double ring + 8-point star crown", "primordial": "triple ring, animated slow rotation" },
+    "dropWeights": {
+      "description": "Probability of each rarity for random sigil drops (task chests, season rewards), by player tier.",
+      "byTier": {
+        "Kindling":   { "common": 0.80, "uncommon": 0.18, "rare": 0.02, "mythic": 0.0, "primordial": 0.0 },
+        "Saver":      { "common": 0.70, "uncommon": 0.25, "rare": 0.05, "mythic": 0.0, "primordial": 0.0 },
+        "Steward":    { "common": 0.60, "uncommon": 0.30, "rare": 0.09, "mythic": 0.01, "primordial": 0.0 },
+        "Keeper":     { "common": 0.52, "uncommon": 0.33, "rare": 0.13, "mythic": 0.02, "primordial": 0.0 },
+        "Warden":     { "common": 0.45, "uncommon": 0.35, "rare": 0.17, "mythic": 0.03, "primordial": 0.0 },
+        "Architect":  { "common": 0.38, "uncommon": 0.36, "rare": 0.21, "mythic": 0.05, "primordial": 0.0 },
+        "Sovereign":  { "common": 0.32, "uncommon": 0.36, "rare": 0.25, "mythic": 0.07, "primordial": 0.0 },
+        "Oracle":     { "common": 0.27, "uncommon": 0.35, "rare": 0.28, "mythic": 0.10, "primordial": 0.0 },
+        "Mythwright": { "common": 0.22, "uncommon": 0.34, "rare": 0.31, "mythic": 0.13, "primordial": 0.0 },
+        "Primordial": { "common": 0.18, "uncommon": 0.32, "rare": 0.33, "mythic": 0.16, "primordial": 0.01 }
+      }
+    },
+    "forgedRarity": {
+      "description": "Rarity the forge assigns to a user-created sigil. It's based on the validation score (0-100) and the creator's level. Forged sigils can never be primordial.",
+      "rules": [
+        { "rarity": "common", "when": "default" },
+        { "rarity": "uncommon", "when": "score >= 60 && creator.level >= 10" },
+        { "rarity": "rare", "when": "score >= 75 && creator.level >= 30 && intent.linkedGoal.targetAmount > 0" },
+        { "rarity": "mythic", "when": "score >= 90 && creator.level >= 60 && linkedGoalCompleted == true" }
+      ]
+    }
+  },
+  "evolution": {
+    "stages": [
+      { "stage": 0, "phase": "dormant", "prefix": "", "sigilXp": 0, "ownerLevel": 1, "ornament": "none" },
+      { "stage": 1, "phase": "kindled", "prefix": "Kindled", "sigilXp": 600, "ownerLevel": "unlockLevel", "ornament": "inner ring" },
+      { "stage": 2, "phase": "awakened", "prefix": "Awakened", "sigilXp": 2000, "ownerLevel": "unlockLevel + 5", "ornament": "inner ring + 4 rays" },
+      { "stage": 3, "phase": "radiant", "prefix": "Radiant", "sigilXp": 6000, "ownerLevel": "unlockLevel + 12", "ornament": "halo" },
+      { "stage": 4, "phase": "ascendant", "prefix": "Ascendant", "sigilXp": 15000, "ownerLevel": "unlockLevel + 20", "ornament": "halo + orbiting motes", "extra": "lineage depth >= 1 OR 1 craft using this sigil" },
+      { "stage": 5, "phase": "transcendent", "prefix": "Transcendent", "sigilXp": 40000, "ownerLevel": "unlockLevel + 30", "ornament": "full corona, animated", "extra": "a continuum transition into 'transcendent' exists (primordial sigils, or crafted sigils that inherited or gained one)" }
+    ],
+    "sigilXpSources": "Every task tagged with one of the family's affinity tags sends 50% of its XP to the equipped sigil of that family (and 10% to all other owned sigils of that family).",
+    "rarityMultiplier": { "common": 1.0, "uncommon": 1.15, "rare": 1.3, "mythic": 1.5, "primordial": 2.0 },
+    "lineageAcceleration": "Sigil XP requirement is reduced by 3% per active direct descendant who owns a sigil of the same family (max -30%).",
+    "capByTransitions": "A sigil can't evolve beyond the number of continuum transitions it has. Library sigils cap at common 2, uncommon 3, rare 3, mythic 4, primordial 5. Crafting is the way past a cap: each craft adds one transition (max 5).",
+    "onEvolve": "heart += 3 per stage (capped at 100); the tension curve is reweighted toward its peak; soul is unchanged; version +1; re-sealed with prevSealDigest."
+  },
+  "crafting": {
+    "cost": { "forgeCharges": 1, "minOwnerLevel": 15 },
+    "familyMatrix": {
+      "description": "Result family when crafting A x B (unordered). 'dominant' = the parent with higher heart. 'forbidden' = can't craft.",
+      "pairs": {
+        "thrift+vault": "vault", "thrift+flow": "flow", "thrift+harvest": "harvest", "thrift+shadow": "shadow", "thrift+dream": "dream", "thrift+cosmic": "cosmic", "thrift+lineage": "lineage",
+        "vault+flow": "vault", "vault+harvest": "harvest", "vault+shadow": "vault", "vault+dream": "dream", "vault+cosmic": "cosmic", "vault+lineage": "lineage",
+        "flow+harvest": "harvest", "flow+shadow": "shadow", "flow+dream": "dream", "flow+cosmic": "cosmic", "flow+lineage": "lineage",
+        "harvest+shadow": "shadow", "harvest+dream": "dream", "harvest+cosmic": "cosmic", "harvest+lineage": "lineage",
+        "shadow+dream": "dream", "shadow+cosmic": "cosmic", "shadow+lineage": "forbidden",
+        "dream+cosmic": "cosmic", "dream+lineage": "lineage",
+        "cosmic+lineage": "lineage",
+        "same+same": "dominant",
+        "primordial+any": "forbidden"
+      }
+    },
+    "rarityResult": {
+      "base": "max(rarityA, rarityB) if both are the same rarity, else the lower rarity + 1 step capped at the higher",
+      "upgradeChance": { "common": 0.10, "uncommon": 0.12, "rare": 0.18, "mythic": 0.0 },
+      "note": "Mythic can only be reached by crafting two rares (18%) or a rare with a mythic. Crafting never yields primordial."
+    },
+    "realmMerge": "See docs/compression.md#crafting-merge.",
+    "parentsAfterCraft": "Parents are kept, gain an 'echoed' ornament, and can't be crafted again for 7 days."
+  },
+  "validation": {
+    "errors": [
+      "schema: draft fails user-sigil.schema.json",
+      "name.collision: name equals a library sigil or another sealed sigil of the same owner",
+      "name.moderation: name or lore matches the moderation list",
+      "family.primordial: users can't forge primordial sigils",
+      "motif.unknown: primaryMotif not in the family motifs or global motifs",
+      "glyph.complexity: strokes > 24 or svgPath exceeds 400 commands",
+      "glyph.svgUnsafe: svgPath contains anything except path commands and numbers",
+      "intent.missing: intent.statement is empty or under 10 characters",
+      "brand.impersonation: glyph or name imitates a real brand, currency logo or financial institution"
+    ],
+    "warnings": [
+      "heart.clamped: heart outside the family band; clamped",
+      "curve.flat: tensionCurve variance < 0.002; the realm will feel static",
+      "contrast.low: contrast < 0.2; the glyph may not read at 24px",
+      "palette.accessibility: primary vs background contrast ratio < 3:1",
+      "intent.vague: no linkedGoal.targetAmount, targetDate or taskIds"
+    ],
+    "score": "100 - 15 * warnings, plus +10 if linkedGoal has an amount and a date, +5 if lore >= 120 characters. Clamped to 0-100."
+  },
+  "iconGuidelines": {
+    "canvas": "64x64 viewBox, 4px safe margin; must read at 24px and at 512px.",
+    "construction": "One base shape and one primary motif. Up to 3 secondary motifs. Strokes 3-24. Prefer symmetry.",
+    "lineWeight": "1.5 + 2 * shadowforge.contrast (px at 64 units)",
+    "frame": "Frame is determined by rarity (see rarity.frames) and is drawn by the renderer, not the creator.",
+    "stageOrnaments": "Drawn by the renderer per evolution stage. Creators never draw ornaments.",
+    "palette": "At most 3 colors from the family palette, or custom colors that pass a 3:1 contrast ratio against both light and dark backgrounds.",
+    "forbidden": ["real currency symbols as the primary motif", "bank or brand marks", "text other than a single rune letter", "photographic content", "hate symbols or symbols on the moderation list"],
+    "altText": "Every glyph needs a plain-language description (used by sigil.toSymbol and screen readers)."
+  }
+}

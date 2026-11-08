@@ -1,0 +1,492 @@
+{
+  "version": "2.0.0",
+  "xpModifiers": {
+    "description": "Final XP = floor(baseXp * (1 + sum(additive bonuses)) * product(multipliers)). Additive bonuses cap at +1.0, and the multiplier product caps at 2.0.",
+    "additive": {
+      "streak": "min(0.50, 0.01 * currentStreakDays)",
+      "mastery": "0.02 * masteryRank in the task's category (max +0.10)",
+      "identityClassAffinity": "+0.10 when the task's tags match the user's identity class affinity tags",
+      "lineage": "see lineageXpBonuses",
+      "levelMilestones": "+0.05 each at levels 25, 50 and 75 (permanent)"
+    },
+    "multipliers": {
+      "prestige": "1 + 0.10 * prestigeRank",
+      "season": "Seasonal events may set 1.25 on specific tags"
+    },
+    "antiAbuse": {
+      "repeatDecay": "The same task id repeats at 100% / 50% / 25% / 0% XP within its natural period (micro: 1 h, daily: 1 day, weekly: 7 days, monthly: 30 days, structural: once ever, lifestyle: 30 days)",
+      "dailyXpSoftCap": 1500,
+      "softCapRate": 0.25,
+      "verifiedTasks": "Structural and savings-milestone tasks need evidence (a linked-account signal or a user attestation plus a 24 h cool-off) before XP and sigils are granted."
+    }
+  },
+  "bonusXp": {
+    "description": "Pacing for XP that isn't task XP: achievement rewards and streak milestone bonuses. Implemented in web/public/js/game.js (payBonus, runAchievements).",
+    "achievementRewardsByRarity": {
+      "common": 40,
+      "uncommon": 120,
+      "rare": 350,
+      "mythic": 1000,
+      "primordial": 2500,
+      "xpTypeAchievements": 0
+    },
+    "perActionCap": "Bonus XP earned in one action can take the player up to the next level, not past it. The ceiling is set from the level at the start of the action.",
+    "reserve": "Bonus XP above the cap is banked in state.xp.reserve, never lost.",
+    "reserveRelease": "Each completed task pays out min(reserve, the task's own awarded XP) from the reserve, on top of the task XP. Reserve payouts don't count toward the daily soft cap.",
+    "ladders": "Achievements written as '<path> >= <number>' with the same path form a ladder (e.g. $50 ... $50,000 saved). When several rungs unlock in the same action, all unlock and get receipts, but only the highest rung pays XP.",
+    "targets": "A year of steady play (4 tasks a day) reaches about level 50; tasks are at least 65% of lifetime XP; one large verified deposit raises at most one level. Checked by web/test/balance.test.mjs."
+  },
+  "streakSystem": {
+    "definition": "A streak day is any local calendar day with at least one completed task. The day boundary is 04:00 in the user's timezone, so late-night completions count for the previous day.",
+    "rewards": [
+      {
+        "days": 3,
+        "bonusXp": 30
+      },
+      {
+        "days": 7,
+        "bonusXp": 100,
+        "grant": "streakShield"
+      },
+      {
+        "days": 14,
+        "bonusXp": 200
+      },
+      {
+        "days": 30,
+        "bonusXp": 500,
+        "grant": "streakShield"
+      },
+      {
+        "days": 60,
+        "bonusXp": 800
+      },
+      {
+        "days": 90,
+        "bonusXp": 1200,
+        "grant": "streakShield"
+      },
+      {
+        "days": 180,
+        "bonusXp": 2500,
+        "grant": "streakShield"
+      },
+      {
+        "days": 365,
+        "bonusXp": 5000,
+        "grant": "goldenShield"
+      }
+    ],
+    "shields": {
+      "streakShield": "Automatically covers one missed day. Holds at most 2. It's consumed silently and the user is notified the next day.",
+      "goldenShield": "Covers up to 3 consecutive missed days once. Holds at most 1.",
+      "restDays": "Users may pre-schedule up to 4 rest days per month. Rest days neither break nor extend the streak."
+    },
+    "breakBehavior": {
+      "onBreak": "The current streak resets to 0, the longest streak is kept, and the realm's continuum may fire the streak.broken transition.",
+      "comeback": "Restarting within 2 days of breaking a 14+ day streak grants Ashen Phoenix progress and a 3-day +0.10 comeback bonus.",
+      "noShame": "Copy never uses failure language. A broken streak is 'the ember resting', not 'you failed'."
+    }
+  },
+  "masterySystem": {
+    "description": "Per-category mastery (micro, daily, weekly, monthly, structural, lifestyle) from completions in that category.",
+    "ranks": [
+      {
+        "rank": 0,
+        "name": "Untried",
+        "completions": 0
+      },
+      {
+        "rank": 1,
+        "name": "Novice",
+        "completions": 5
+      },
+      {
+        "rank": 2,
+        "name": "Apprentice",
+        "completions": 15
+      },
+      {
+        "rank": 3,
+        "name": "Adept",
+        "completions": 25
+      },
+      {
+        "rank": 4,
+        "name": "Expert",
+        "completions": 60
+      },
+      {
+        "rank": 5,
+        "name": "Master",
+        "completions": 100
+      }
+    ],
+    "structuralOverride": "Structural mastery uses completions / 5 as thresholds (1, 3, 5, 12, 20), since structural tasks are rare and heavy.",
+    "rewards": "Each rank: +0.02 XP in that category, a category frame ornament, and at Master the category's mastery achievement and sigil."
+  },
+  "prestigeSystem": {
+    "unlock": "Reach level 100.",
+    "reset": "Level returns to 1, and the XP curve repeats. Kept: sigils, achievements, lineage, savings stats, mastery, streak. Lost: nothing else; level-based cosmetics are re-earned at a higher tint.",
+    "ranks": [
+      {
+        "rank": 1,
+        "name": "Prestige I · Ember-Reborn",
+        "multiplier": 1.1,
+        "grant": "sig_void_seed"
+      },
+      {
+        "rank": 2,
+        "name": "Prestige II · Twice-Kindled",
+        "multiplier": 1.2
+      },
+      {
+        "rank": 3,
+        "name": "Prestige III · Thrice-Forged",
+        "multiplier": 1.3
+      },
+      {
+        "rank": 4,
+        "name": "Prestige IV · Deep-Rooted",
+        "multiplier": 1.4
+      },
+      {
+        "rank": 5,
+        "name": "Prestige V · Ouroboros",
+        "multiplier": 1.5,
+        "grant": "sig_ouroboros_ledger"
+      }
+    ],
+    "beyondFive": "Ranks 6+ are cosmetic (serpent coil count) and add +0.05 multiplier each, up to the 2.0 cap.",
+    "seasonalPrestige": "Seasons (see ROADMAP v2.2) run a parallel 'season level' that resets every quarter without touching account prestige."
+  },
+  "financialIdentityClasses": {
+    "description": "Chosen at onboarding and changeable once per 30 days. A class sets affinity tags (+0.10 XP), the starter sigil, and the suggested task mix. It's a lens, not a limit.",
+    "classes": [
+      {
+        "id": "guardian",
+        "name": "Guardian",
+        "focus": "Security and emergency reserves",
+        "affinityTags": [
+          "saving",
+          "emergency-fund",
+          "insurance",
+          "security"
+        ],
+        "starterSigil": "sig_first_stone",
+        "path": "vault"
+      },
+      {
+        "id": "breaker",
+        "name": "Chainbreaker",
+        "focus": "Eliminating debt",
+        "affinityTags": [
+          "debt",
+          "bills"
+        ],
+        "starterSigil": "sig_iron_receipt",
+        "path": "shadow"
+      },
+      {
+        "id": "cultivator",
+        "name": "Cultivator",
+        "focus": "Growing income and side streams",
+        "affinityTags": [
+          "income",
+          "learning"
+        ],
+        "starterSigil": "sig_copper_seed",
+        "path": "harvest"
+      },
+      {
+        "id": "ascetic",
+        "name": "Ascetic",
+        "focus": "Spending less, wanting less",
+        "affinityTags": [
+          "behavior",
+          "shopping",
+          "lifestyle"
+        ],
+        "starterSigil": "sig_quiet_coin",
+        "path": "thrift"
+      },
+      {
+        "id": "navigator",
+        "name": "Navigator",
+        "focus": "Budgeting, systems and automation",
+        "affinityTags": [
+          "budgeting",
+          "automation",
+          "planning",
+          "tracking"
+        ],
+        "starterSigil": "sig_tally_mark",
+        "path": "flow"
+      },
+      {
+        "id": "hearthkeeper",
+        "name": "Hearthkeeper",
+        "focus": "Household, food and home costs",
+        "affinityTags": [
+          "food",
+          "home",
+          "utilities"
+        ],
+        "starterSigil": "sig_hearth_knot",
+        "path": "thrift"
+      },
+      {
+        "id": "dreamer",
+        "name": "Dreamer",
+        "focus": "Money mindset and reflection",
+        "affinityTags": [
+          "reflection",
+          "goals"
+        ],
+        "starterSigil": "sig_whispering_ledger",
+        "path": "dream"
+      },
+      {
+        "id": "kinbinder",
+        "name": "Kinbinder",
+        "focus": "Community, family and shared goals",
+        "affinityTags": [
+          "social"
+        ],
+        "starterSigil": "sig_kindred_spark",
+        "path": "lineage"
+      }
+    ]
+  },
+  "sigilIdentityPaths": {
+    "description": "A path is the sigil family a user has invested in most. It's computed as the family with the highest total sigil XP across owned sigils, and it's shown as the user's crest. Each path has 4 ranks.",
+    "paths": [
+      {
+        "family": "thrift",
+        "crest": "Lantern",
+        "ranks": [
+          "Ember-Hand",
+          "Listkeeper",
+          "Mender",
+          "Lantern-Sage"
+        ],
+        "capstone": "sig_lantern_of_lists"
+      },
+      {
+        "family": "vault",
+        "crest": "Keyhole",
+        "ranks": [
+          "Stonelayer",
+          "Sealwarden",
+          "Obsidian Keeper",
+          "Leviathan's Voice"
+        ],
+        "capstone": "sig_leviathan_reserve"
+      },
+      {
+        "family": "flow",
+        "crest": "Wave",
+        "ranks": [
+          "Tide-Watcher",
+          "Channeler",
+          "Tidecaller",
+          "Sovereign of Rivers"
+        ],
+        "capstone": "sig_sovereign_flow"
+      },
+      {
+        "family": "harvest",
+        "crest": "Sheaf",
+        "ranks": [
+          "Sower",
+          "Vinetender",
+          "Reaper",
+          "Gilded Steward"
+        ],
+        "capstone": "sig_gilded_harvest"
+      },
+      {
+        "family": "shadow",
+        "crest": "Broken Link",
+        "ranks": [
+          "Thread-Cutter",
+          "Chainbreaker",
+          "Mirror-Walker",
+          "Unbound"
+        ],
+        "capstone": "sig_crown_of_unbinding"
+      },
+      {
+        "family": "dream",
+        "crest": "Quill",
+        "ranks": [
+          "Whisperer",
+          "Margin-Reader",
+          "Dreamwright",
+          "Eclipse-Forger"
+        ],
+        "capstone": "sig_nightforge_eclipse"
+      },
+      {
+        "family": "cosmic",
+        "crest": "Star",
+        "ranks": [
+          "Stargazer",
+          "Lattice-Mapper",
+          "Fateweaver",
+          "Celestial Scribe"
+        ],
+        "capstone": "sig_celestial_ledger"
+      },
+      {
+        "family": "lineage",
+        "crest": "Tree",
+        "ranks": [
+          "Sparkgiver",
+          "Rootbinder",
+          "Grove Keeper",
+          "Elder"
+        ],
+        "capstone": "sig_elder_tree"
+      }
+    ],
+    "rankThresholds": {
+      "sigilXpInFamily": [
+        0,
+        2000,
+        8000,
+        25000
+      ]
+    }
+  },
+  "lineageXpBonuses": {
+    "description": "Lineage turns referrals into a long-lived bond. Bonuses are paid by the system and are never deducted from descendants.",
+    "referral": {
+      "referrerOnSignup": 0,
+      "referrerOnRefereeFirstWeek": 300,
+      "refereeOnJoin": 150,
+      "refereeStarterSigil": "inviter's sigil family common sigil"
+    },
+    "ongoingShare": [
+      {
+        "generation": 1,
+        "share": 0.05,
+        "note": "5% of a direct descendant's task XP, as a bonus"
+      },
+      {
+        "generation": 2,
+        "share": 0.02
+      },
+      {
+        "generation": 3,
+        "share": 0.01
+      }
+    ],
+    "caps": {
+      "dailyLineageXp": 500,
+      "requiresDescendantActive": "Only descendants with 1+ completed task in the last 14 days count."
+    },
+    "descendantMilestones": [
+      {
+        "event": "descendant reaches level 10",
+        "ancestorXp": 200
+      },
+      {
+        "event": "descendant reaches level 25",
+        "ancestorXp": 500
+      },
+      {
+        "event": "descendant unlocks a rare+ achievement",
+        "ancestorXp": 100
+      },
+      {
+        "event": "descendant forges their first sigil",
+        "ancestorXp": 150
+      }
+    ],
+    "selfBonus": "+0.02 additive XP per lineage depth level, max +0.10"
+  },
+  "lineagePrestige": {
+    "description": "Score = 100 * activeDirect + 40 * activeGen2 + 15 * activeGen3 + 250 * (depth - 1) + 50 * descendantRareAchievements. It's recomputed daily.",
+    "tiers": [
+      {
+        "tier": "Seedling",
+        "minScore": 0
+      },
+      {
+        "tier": "Sapling",
+        "minScore": 100
+      },
+      {
+        "tier": "Rootkeeper",
+        "minScore": 500
+      },
+      {
+        "tier": "Grovewarden",
+        "minScore": 2000
+      },
+      {
+        "tier": "Elder",
+        "minScore": 6000
+      },
+      {
+        "tier": "World-Tree",
+        "minScore": 20000
+      }
+    ]
+  },
+  "referralPrestigeTiers": {
+    "description": "Based on lifetime active referrals (a referee counts once they complete 7 streak days). Rewards are cosmetic or XP only. No cash payouts, to keep incentives about habits rather than recruitment.",
+    "tiers": [
+      {
+        "tier": "Spark",
+        "activeReferrals": 1,
+        "rewards": [
+          "sig_kindred_spark",
+          "referral frame: ember"
+        ]
+      },
+      {
+        "tier": "Torch",
+        "activeReferrals": 3,
+        "rewards": [
+          "+1 forge charge",
+          "referral frame: torch"
+        ]
+      },
+      {
+        "tier": "Beacon",
+        "activeReferrals": 5,
+        "rewards": [
+          "sig_rootbound_lineage",
+          "custom referral landing realm"
+        ]
+      },
+      {
+        "tier": "Lighthouse",
+        "activeReferrals": 15,
+        "rewards": [
+          "+2 forge charges",
+          "lineage clan creation"
+        ]
+      },
+      {
+        "tier": "Constellation",
+        "activeReferrals": 25,
+        "rewards": [
+          "sig_elder_tree",
+          "animated referral sigil"
+        ]
+      },
+      {
+        "tier": "First Fire",
+        "activeReferrals": 100,
+        "rewards": [
+          "sig_first_hearth (if not founder)",
+          "name in the Hall of Origins"
+        ]
+      }
+    ],
+    "integrity": "Referrals from the same device, payment instrument or IP cluster within 30 days are held for review. Self-referral voids the bonus."
+  }
+}

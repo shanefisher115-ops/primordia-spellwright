@@ -186,10 +186,10 @@ export function createGame(content, opts = {}) {
     logEvent("streak.extended", { length: s.current });
     for (const r of C.progression.streakSystem.rewards) {
       if (r.days === s.current) {
-        state.xp.lifetime += r.bonusXp;
+        const xp = payBonus(r.bonusXp);
         if (r.grant === "streakShield") s.shields = Math.min(2, s.shields + 1);
         if (r.grant === "goldenShield") s.golden = Math.min(1, s.golden + 1);
-        notices.push({ kind: "streak", text: `${r.days}-day streak! +${r.bonusXp} XP${r.grant ? ` and a ${r.grant === "goldenShield" ? "golden shield" : "streak shield"}` : ""}.` });
+        notices.push({ kind: "streak", text: `${r.days}-day streak!${bonusText(xp)}${r.grant ? ` You earned a ${r.grant === "goldenShield" ? "golden shield" : "streak shield"}.` : ""}` });
       }
     }
   }
@@ -333,6 +333,25 @@ export function createGame(content, opts = {}) {
       verify: s => (s && state.verified[s.id]) ? { lineageIntact: state.verified[s.id].checks.lineageIntact } : { lineageIntact: false },
     };
   }
+  // ---------- bonus XP pacing (progression.json#bonusXp)
+  // Bonus XP (achievements, streak milestones) earned in one action can take you up to the next
+  // level, not past it. The rest goes into a reserve that pays out alongside later task XP, so a
+  // big verified deposit or a pile of sign-up unlocks never skips a dozen levels at once.
+  let bonusCeiling = null;
+  function payBonus(amount) {
+    const room = bonusCeiling === null ? amount : Math.max(0, bonusCeiling - state.xp.lifetime);
+    const paid = Math.min(amount, room);
+    state.xp.lifetime += paid;
+    state.xp.reserve = (state.xp.reserve || 0) + (amount - paid);
+    return { paid, banked: amount - paid };
+  }
+  const bonusText = ({ paid, banked }) => banked ? ` (+${paid.toLocaleString()} XP now, +${banked.toLocaleString()} to your reserve)` : paid ? ` (+${paid.toLocaleString()} XP)` : "";
+
+  // Achievements written as "<path> >= <number>" with the same path form a ladder ($50, $100, …).
+  // When several rungs unlock together, only the highest pays XP; all of them still unlock.
+  const LADDER = /^\s*([A-Za-z_][\w.]*(?:\([^)]*\))?)\s*>=\s*(-?\d+(?:\.\d+)?)\s*$/;
+  const ladderOf = a => { const m = LADDER.exec(a.unlockCondition); return m ? { key: m[1], n: Number(m[2]) } : null; };
+
   function runAchievements(notices) {
     for (let pass = 0; pass < 5; pass++) {
       const ctx = buildContext();
@@ -343,13 +362,16 @@ export function createGame(content, opts = {}) {
         if (evaluate(a.unlockCondition, ctx, bindings)) fresh.push({ a, bindings });
       }
       if (!fresh.length) return;
+      const top = {};
+      for (const { a } of fresh) { const l = ladderOf(a); if (l && (!top[l.key] || l.n > ladderOf(top[l.key]).n)) top[l.key] = a; }
       for (const { a, bindings } of fresh) {
         state.achievements[a.id] = now();
-        state.xp.lifetime += a.xpReward;
+        const l = ladderOf(a), coveredBy = l && top[l.key] !== a ? top[l.key] : null;
+        const xp = coveredBy ? { paid: 0, banked: 0 } : payBonus(a.xpReward);
         logEvent("achievement.unlocked", { id: a.id, rarity: a.rarity });
         // On a server this signs a receipt over the achievement, the values the condition read and the event log head.
         if (opts.onUnlock) state.receipts[a.id] = opts.onUnlock(a, bindings, state);
-        notices.push({ kind: "achievement", achId: a.id, text: `Achievement: ${a.title}${a.xpReward ? ` (+${a.xpReward.toLocaleString()} XP)` : ""}` });
+        notices.push({ kind: "achievement", achId: a.id, text: `Achievement: ${a.title}${coveredBy ? ` (XP counted in ${coveredBy.title})` : bonusText(xp)}` });
         if (a.sigilReward && !grantSigil(a.sigilReward, a.id, notices)) {
           const bonus = 250 * (RARITIES.indexOf(a.rarity) + 1);
           addSigilXp(a.sigilReward, bonus);
@@ -359,16 +381,23 @@ export function createGame(content, opts = {}) {
   }
 
   function withLevelCheck(fn) {
-    const before = level();
+    const start = levelInfo();
+    const before = start.level;
     const notices = [];
-    const result = fn(notices) || {};
-    runAchievements(notices);
-    const after = level();
-    if (after > before) {
-      for (let l = before + 1; l <= after; l++) logEvent("level.up", { level: l });
-      const info = levelInfo();
-      notices.unshift({ kind: "level", text: `Level ${after}: ${info.title}`, level: after });
+    bonusCeiling = start.xpToNext ? start.row.cumulativeXp + start.xpToNext : null;
+    let result;
+    try {
+      result = fn(notices) || {};
       runAchievements(notices);
+      const after = level();
+      if (after > before) {
+        for (let l = before + 1; l <= after; l++) logEvent("level.up", { level: l });
+        const info = levelInfo();
+        notices.unshift({ kind: "level", text: `Level ${after}: ${info.title}`, level: after });
+        runAchievements(notices);
+      }
+    } finally {
+      bonusCeiling = null;
     }
     emit();
     return { ...result, notices };
@@ -439,14 +468,17 @@ export function createGame(content, opts = {}) {
         const firstTime = completionsOf(taskId).length === 0;
         state.completions.push({ taskId, at: now(), day: today(), xp: awarded });
         state.xp.lifetime += awarded;
+        // Banked bonus XP pays out alongside task XP: up to the same amount again per task.
+        const fromReserve = Math.min(state.xp.reserve || 0, awarded);
+        if (fromReserve) { state.xp.reserve -= fromReserve; state.xp.lifetime += fromReserve; }
         logEvent("task.completed", { id: taskId, category: task.category });
         routeSigilXp(task, awarded);
         if (task.sigilReward) {
           if (firstTime) grantSigil(task.sigilReward, taskId, notices);
           else addSigilXp(task.sigilReward, 50);
         }
-        notices.unshift({ kind: "xp", text: `+${awarded} XP · ${task.title}`, xp: awarded });
-        return { ok: true, awarded, preview: pv };
+        notices.unshift({ kind: "xp", text: `+${awarded} XP${fromReserve ? ` (+${fromReserve} from reserve)` : ""} · ${task.title}`, xp: awarded + fromReserve });
+        return { ok: true, awarded, fromReserve, preview: pv };
       });
     },
 

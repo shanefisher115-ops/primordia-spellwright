@@ -19,7 +19,7 @@
         "type": "savings",
         "unlockCondition": "stats.savings.emergencyMonths >= 3",
         "evidence": "verified",
-        "xpReward": 1500,
+        "xpReward": 350,
         "sigilReward": "sig_obsidian_vault",
         "rarity": "rare"
       },
@@ -31,7 +31,7 @@
         "result": true
       },
       "rewards": {
-        "xp": 1500,
+        "xp": 350,
         "sigil": {
           "id": "sig_obsidian_vault",
           "name": "Obsidian Vault",

@@ -18,7 +18,7 @@ xpToNext(L) = round_to_nearest_10( 25 · L^1.2 + 75 )
 | 99 | 6,280 | 283,490 |
 | 100 | — (max) | 289,770 |
 
-At about 250 XP/day (3-4 tasks plus streak bonus), level 50 takes about 8-9 months and level 100 about 3 years, before achievement XP and multipliers. The table in `xp-curve.json` lists `xpToNext`, `cumulativeXp`, `title`, `tier` and `rewards` for all 100 levels.
+Steady play (about 4 tasks a day) reaches level 50 in roughly a year and level 100 in about 3–4 years, including achievement XP. See [Bonus XP and the reserve](#bonus-xp-and-the-reserve). The table in `xp-curve.json` lists `xpToNext`, `cumulativeXp`, `title`, `tier` and `rewards` for all 100 levels.
 
 ## Tiers, titles and unlocks
 
@@ -64,6 +64,24 @@ finalXp = floor( baseXp × (1 + Σ additive) × Π multipliers )
 | Season | up to ×1.25 on featured tags |
 
 **Anti-abuse:** repeat decay per task period, a soft cap of 1,500 XP/day (above it, XP pays at 25%), and evidence for structural tasks.
+
+## Bonus XP and the reserve
+
+Task XP is the main way to level. **Bonus XP** (achievement rewards and streak milestone bonuses) is paced so it can't skip levels:
+
+1. **Per-action cap.** Bonus XP earned in one action (a task, a sign-up, a bank sync) can take you up to the next level, not past it.
+2. **Reserve.** Anything above the cap is banked in your **XP reserve**, not lost. The reserve shows on the Today screen and your profile.
+3. **Payout.** Each task you complete pays out up to its own XP again from the reserve. A 40 XP task with 500 XP in reserve gives you 80 XP.
+4. **Ladders.** When several rungs of the same achievement ladder unlock at once (e.g. $50 through $5,000 saved), all of them unlock with their own receipts, but only the highest rung pays XP.
+
+The rules are in `progression.json#bonusXp` and enforced by `web/test/balance.test.mjs`:
+
+| Scenario | Result |
+|---|---|
+| A new player's first verified deposit of $6,500 | +1 level at most. About 1,800 XP is banked and paid out over the next ~45 tasks. |
+| 30 days at 4 tasks a day, with a $400 deposit each month | about level 17 |
+| 90 days | about level 29 |
+| 365 days | about level 53, with tasks providing ~74% of all XP |
 
 ## Streak system
 

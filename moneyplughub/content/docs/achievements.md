@@ -24,8 +24,10 @@ On a server, only the condition evaluator grants achievements, and each unlock c
 
 ## Rewards
 
-- **`xpReward`** is paid once. XP and level achievements pay 0 XP so they don't feed back into themselves.
-- **`sigilReward`** is granted if the user doesn't own the sigil yet. If they do, it converts to **sigil XP** on the owned copy (1000 for rare, scaled by rarity), so duplicates still count.
+- **`xpReward`** is paid once and set by rarity: common 40, uncommon 120, rare 350, mythic 1,000, primordial 2,500. XP and level achievements pay 0 XP so they don't feed back into themselves. In total, achievements are worth about 54,000 XP, under a fifth of the 290,000 XP level curve. Tasks are meant to be the main way to level.
+- **Pacing:** XP from achievements and streak bonuses in a single action can take you up to the next level, not past it. Anything above that goes into your **XP reserve**, and each task you complete pays out up to its own XP again from the reserve. See [progression § Bonus XP](progression.md#bonus-xp-and-the-reserve).
+- **Ladders:** achievements like "$50 / $100 / … / $50,000 saved" share a path. If several rungs unlock in one action, they all unlock (each with its own receipt), but only the highest one pays XP.
+- **`sigilReward`** is granted if the user doesn't own the sigil yet. If they do, it converts to **sigil XP** on the owned copy (250 per rarity step: common 250 up to primordial 1,250), so duplicates still count.
 - Unlocking a rare-or-better achievement pays the user's direct ancestor 100 XP (see [lineage](lineage.md)).
 
 ## Condition DSL

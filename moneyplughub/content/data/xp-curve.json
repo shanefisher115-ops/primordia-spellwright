@@ -1,0 +1,1130 @@
+{
+  "$schema": "../schemas/xp-curve.schema.json",
+  "version": "2.0.0",
+  "formula": {
+    "xpToNext": "round_to_nearest_10(25 * level^1.2 + 75)",
+    "maxLevel": 100,
+    "totalXpToMax": 289770,
+    "pacingNote": "Steady play (about 4 tasks a day, ~150-200 task XP/day plus bonus XP) reaches level 50 (64,460 XP) in about a year and level 100 (289,770 XP) in about 3-4 years. Bonus XP pacing: progression.json#bonusXp."
+  },
+  "tiers": [
+    {
+      "tier": "Kindling",
+      "levels": [
+        1,
+        9
+      ],
+      "description": "You've struck the first spark of awareness.",
+      "sigilsUnlockable": [
+        "sig_ember_ledger",
+        "sig_copper_seed",
+        "sig_quiet_coin",
+        "sig_morning_ledger",
+        "sig_tally_mark"
+      ]
+    },
+    {
+      "tier": "Saver",
+      "levels": [
+        10,
+        19
+      ],
+      "description": "Saving is now a habit, not an event.",
+      "sigilsUnlockable": [
+        "sig_ration_rune",
+        "sig_hearth_knot",
+        "sig_pantry_glyph",
+        "sig_small_tide",
+        "sig_lantern_of_lists",
+        "sig_mended_cloak",
+        "sig_first_stone",
+        "sig_gatekeepers_lock",
+        "sig_iron_receipt",
+        "sig_wayfarers_token",
+        "sig_severed_thread"
+      ]
+    },
+    {
+      "tier": "Steward",
+      "levels": [
+        20,
+        29
+      ],
+      "description": "You manage your resources with care.",
+      "sigilsUnlockable": [
+        "sig_twin_flame_budget",
+        "sig_saltwater_seal",
+        "sig_riverstone_compact",
+        "sig_hollow_cart",
+        "sig_whispering_ledger",
+        "sig_wellspring"
+      ]
+    },
+    {
+      "tier": "Keeper",
+      "levels": [
+        30,
+        39
+      ],
+      "description": "You protect what you've built.",
+      "sigilsUnlockable": [
+        "sig_thornguard",
+        "sig_silver_barter",
+        "sig_lattice_of_accounts",
+        "sig_ninefold_streak",
+        "sig_moon_pantry",
+        "sig_unbound_chain",
+        "sig_verdant_coil",
+        "sig_kindred_spark"
+      ]
+    },
+    {
+      "tier": "Warden",
+      "levels": [
+        40,
+        49
+      ],
+      "description": "Your reserves stand like walls.",
+      "sigilsUnlockable": [
+        "sig_obsidian_vault",
+        "sig_ashen_phoenix",
+        "sig_mirror_of_inversion",
+        "sig_oracle_of_margins"
+      ]
+    },
+    {
+      "tier": "Architect",
+      "levels": [
+        50,
+        59
+      ],
+      "description": "You design your financial life deliberately.",
+      "sigilsUnlockable": [
+        "sig_starforged_covenant",
+        "sig_dreamwrights_quill",
+        "sig_tidecaller",
+        "sig_gilded_harvest",
+        "sig_rootbound_lineage",
+        "sig_fateweavers_loom",
+        "sig_debtbreaker_crown"
+      ]
+    },
+    {
+      "tier": "Sovereign",
+      "levels": [
+        60,
+        69
+      ],
+      "description": "Money moves at your direction.",
+      "sigilsUnlockable": [
+        "sig_sovereign_flow",
+        "sig_leviathan_reserve"
+      ]
+    },
+    {
+      "tier": "Oracle",
+      "levels": [
+        70,
+        79
+      ],
+      "description": "You see the long arc of time and compounding.",
+      "sigilsUnlockable": [
+        "sig_crown_of_unbinding",
+        "sig_aurora_concord"
+      ]
+    },
+    {
+      "tier": "Mythwright",
+      "levels": [
+        80,
+        89
+      ],
+      "description": "Your story is told in sigils.",
+      "sigilsUnlockable": [
+        "sig_nightforge_eclipse",
+        "sig_elder_tree",
+        "sig_celestial_ledger"
+      ]
+    },
+    {
+      "tier": "Primordial",
+      "levels": [
+        90,
+        100
+      ],
+      "description": "Your financial identity is complete and self-sustaining.",
+      "sigilsUnlockable": [
+        "sig_primordium_heart"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "level": 1,
+      "title": "Newly Kindled",
+      "tier": "Kindling",
+      "cumulativeXp": 0,
+      "xpToNext": 100,
+      "rewards": {
+        "cosmetics": [
+          "title-badge:kindling"
+        ],
+        "sigilsUnlockable": [
+          "sig_ember_ledger",
+          "sig_copper_seed",
+          "sig_quiet_coin",
+          "sig_morning_ledger",
+          "sig_tally_mark"
+        ]
+      }
+    },
+    {
+      "level": 2,
+      "title": "Kindling II",
+      "tier": "Kindling",
+      "cumulativeXp": 100,
+      "xpToNext": 130,
+      "rewards": {}
+    },
+    {
+      "level": 3,
+      "title": "Kindling III",
+      "tier": "Kindling",
+      "cumulativeXp": 230,
+      "xpToNext": 170,
+      "rewards": {}
+    },
+    {
+      "level": 4,
+      "title": "Kindling IV",
+      "tier": "Kindling",
+      "cumulativeXp": 400,
+      "xpToNext": 210,
+      "rewards": {}
+    },
+    {
+      "level": 5,
+      "title": "Kindling V",
+      "tier": "Kindling",
+      "cumulativeXp": 610,
+      "xpToNext": 250,
+      "rewards": {
+        "forgeCharges": 1
+      }
+    },
+    {
+      "level": 6,
+      "title": "Kindling VI",
+      "tier": "Kindling",
+      "cumulativeXp": 860,
+      "xpToNext": 290,
+      "rewards": {}
+    },
+    {
+      "level": 7,
+      "title": "Kindling VII",
+      "tier": "Kindling",
+      "cumulativeXp": 1150,
+      "xpToNext": 330,
+      "rewards": {}
+    },
+    {
+      "level": 8,
+      "title": "Kindling VIII",
+      "tier": "Kindling",
+      "cumulativeXp": 1480,
+      "xpToNext": 380,
+      "rewards": {}
+    },
+    {
+      "level": 9,
+      "title": "Kindling IX",
+      "tier": "Kindling",
+      "cumulativeXp": 1860,
+      "xpToNext": 420,
+      "rewards": {}
+    },
+    {
+      "level": 10,
+      "title": "Sworn Saver",
+      "tier": "Saver",
+      "cumulativeXp": 2280,
+      "xpToNext": 470,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:saver-etched",
+          "title-badge:saver"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_ration_rune",
+          "sig_hearth_knot",
+          "sig_pantry_glyph",
+          "sig_small_tide",
+          "sig_lantern_of_lists",
+          "sig_mended_cloak",
+          "sig_first_stone",
+          "sig_gatekeepers_lock",
+          "sig_iron_receipt",
+          "sig_wayfarers_token",
+          "sig_severed_thread"
+        ]
+      }
+    },
+    {
+      "level": 11,
+      "title": "Saver II",
+      "tier": "Saver",
+      "cumulativeXp": 2750,
+      "xpToNext": 520,
+      "rewards": {}
+    },
+    {
+      "level": 12,
+      "title": "Saver III",
+      "tier": "Saver",
+      "cumulativeXp": 3270,
+      "xpToNext": 570,
+      "rewards": {}
+    },
+    {
+      "level": 13,
+      "title": "Saver IV",
+      "tier": "Saver",
+      "cumulativeXp": 3840,
+      "xpToNext": 620,
+      "rewards": {}
+    },
+    {
+      "level": 14,
+      "title": "Saver V",
+      "tier": "Saver",
+      "cumulativeXp": 4460,
+      "xpToNext": 670,
+      "rewards": {}
+    },
+    {
+      "level": 15,
+      "title": "Saver VI",
+      "tier": "Saver",
+      "cumulativeXp": 5130,
+      "xpToNext": 720,
+      "rewards": {
+        "forgeCharges": 1
+      }
+    },
+    {
+      "level": 16,
+      "title": "Saver VII",
+      "tier": "Saver",
+      "cumulativeXp": 5850,
+      "xpToNext": 770,
+      "rewards": {}
+    },
+    {
+      "level": 17,
+      "title": "Saver VIII",
+      "tier": "Saver",
+      "cumulativeXp": 6620,
+      "xpToNext": 820,
+      "rewards": {}
+    },
+    {
+      "level": 18,
+      "title": "Saver IX",
+      "tier": "Saver",
+      "cumulativeXp": 7440,
+      "xpToNext": 880,
+      "rewards": {}
+    },
+    {
+      "level": 19,
+      "title": "Saver X",
+      "tier": "Saver",
+      "cumulativeXp": 8320,
+      "xpToNext": 930,
+      "rewards": {}
+    },
+    {
+      "level": 20,
+      "title": "Steward I",
+      "tier": "Steward",
+      "cumulativeXp": 9250,
+      "xpToNext": 990,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:steward-etched",
+          "title-badge:steward"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_twin_flame_budget",
+          "sig_saltwater_seal",
+          "sig_riverstone_compact",
+          "sig_hollow_cart",
+          "sig_whispering_ledger",
+          "sig_wellspring"
+        ]
+      }
+    },
+    {
+      "level": 21,
+      "title": "Steward II",
+      "tier": "Steward",
+      "cumulativeXp": 10240,
+      "xpToNext": 1040,
+      "rewards": {}
+    },
+    {
+      "level": 22,
+      "title": "Steward III",
+      "tier": "Steward",
+      "cumulativeXp": 11280,
+      "xpToNext": 1100,
+      "rewards": {}
+    },
+    {
+      "level": 23,
+      "title": "Steward IV",
+      "tier": "Steward",
+      "cumulativeXp": 12380,
+      "xpToNext": 1150,
+      "rewards": {}
+    },
+    {
+      "level": 24,
+      "title": "Steward V",
+      "tier": "Steward",
+      "cumulativeXp": 13530,
+      "xpToNext": 1210,
+      "rewards": {}
+    },
+    {
+      "level": 25,
+      "title": "Steward of the Hearth",
+      "tier": "Steward",
+      "cumulativeXp": 14740,
+      "xpToNext": 1260,
+      "rewards": {
+        "forgeCharges": 1,
+        "xpMultiplierBonus": 0.05
+      }
+    },
+    {
+      "level": 26,
+      "title": "Steward VII",
+      "tier": "Steward",
+      "cumulativeXp": 16000,
+      "xpToNext": 1320,
+      "rewards": {}
+    },
+    {
+      "level": 27,
+      "title": "Steward VIII",
+      "tier": "Steward",
+      "cumulativeXp": 17320,
+      "xpToNext": 1380,
+      "rewards": {}
+    },
+    {
+      "level": 28,
+      "title": "Steward IX",
+      "tier": "Steward",
+      "cumulativeXp": 18700,
+      "xpToNext": 1440,
+      "rewards": {}
+    },
+    {
+      "level": 29,
+      "title": "Steward X",
+      "tier": "Steward",
+      "cumulativeXp": 20140,
+      "xpToNext": 1500,
+      "rewards": {}
+    },
+    {
+      "level": 30,
+      "title": "Keeper I",
+      "tier": "Keeper",
+      "cumulativeXp": 21640,
+      "xpToNext": 1560,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:keeper-etched",
+          "title-badge:keeper"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_thornguard",
+          "sig_silver_barter",
+          "sig_lattice_of_accounts",
+          "sig_ninefold_streak",
+          "sig_moon_pantry",
+          "sig_unbound_chain",
+          "sig_verdant_coil",
+          "sig_kindred_spark"
+        ]
+      }
+    },
+    {
+      "level": 31,
+      "title": "Keeper II",
+      "tier": "Keeper",
+      "cumulativeXp": 23200,
+      "xpToNext": 1620,
+      "rewards": {}
+    },
+    {
+      "level": 32,
+      "title": "Keeper III",
+      "tier": "Keeper",
+      "cumulativeXp": 24820,
+      "xpToNext": 1670,
+      "rewards": {}
+    },
+    {
+      "level": 33,
+      "title": "Keeper IV",
+      "tier": "Keeper",
+      "cumulativeXp": 26490,
+      "xpToNext": 1740,
+      "rewards": {}
+    },
+    {
+      "level": 34,
+      "title": "Keeper V",
+      "tier": "Keeper",
+      "cumulativeXp": 28230,
+      "xpToNext": 1800,
+      "rewards": {}
+    },
+    {
+      "level": 35,
+      "title": "Keeper VI",
+      "tier": "Keeper",
+      "cumulativeXp": 30030,
+      "xpToNext": 1860,
+      "rewards": {
+        "forgeCharges": 1
+      }
+    },
+    {
+      "level": 36,
+      "title": "Keeper VII",
+      "tier": "Keeper",
+      "cumulativeXp": 31890,
+      "xpToNext": 1920,
+      "rewards": {}
+    },
+    {
+      "level": 37,
+      "title": "Keeper VIII",
+      "tier": "Keeper",
+      "cumulativeXp": 33810,
+      "xpToNext": 1980,
+      "rewards": {}
+    },
+    {
+      "level": 38,
+      "title": "Keeper IX",
+      "tier": "Keeper",
+      "cumulativeXp": 35790,
+      "xpToNext": 2040,
+      "rewards": {}
+    },
+    {
+      "level": 39,
+      "title": "Keeper X",
+      "tier": "Keeper",
+      "cumulativeXp": 37830,
+      "xpToNext": 2100,
+      "rewards": {}
+    },
+    {
+      "level": 40,
+      "title": "Warden I",
+      "tier": "Warden",
+      "cumulativeXp": 39930,
+      "xpToNext": 2170,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:warden-etched",
+          "title-badge:warden"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_obsidian_vault",
+          "sig_ashen_phoenix",
+          "sig_mirror_of_inversion",
+          "sig_oracle_of_margins"
+        ]
+      }
+    },
+    {
+      "level": 41,
+      "title": "Warden II",
+      "tier": "Warden",
+      "cumulativeXp": 42100,
+      "xpToNext": 2230,
+      "rewards": {}
+    },
+    {
+      "level": 42,
+      "title": "Warden III",
+      "tier": "Warden",
+      "cumulativeXp": 44330,
+      "xpToNext": 2290,
+      "rewards": {}
+    },
+    {
+      "level": 43,
+      "title": "Warden IV",
+      "tier": "Warden",
+      "cumulativeXp": 46620,
+      "xpToNext": 2360,
+      "rewards": {}
+    },
+    {
+      "level": 44,
+      "title": "Warden V",
+      "tier": "Warden",
+      "cumulativeXp": 48980,
+      "xpToNext": 2420,
+      "rewards": {}
+    },
+    {
+      "level": 45,
+      "title": "Warden VI",
+      "tier": "Warden",
+      "cumulativeXp": 51400,
+      "xpToNext": 2480,
+      "rewards": {
+        "forgeCharges": 1
+      }
+    },
+    {
+      "level": 46,
+      "title": "Warden VII",
+      "tier": "Warden",
+      "cumulativeXp": 53880,
+      "xpToNext": 2550,
+      "rewards": {}
+    },
+    {
+      "level": 47,
+      "title": "Warden VIII",
+      "tier": "Warden",
+      "cumulativeXp": 56430,
+      "xpToNext": 2610,
+      "rewards": {}
+    },
+    {
+      "level": 48,
+      "title": "Warden IX",
+      "tier": "Warden",
+      "cumulativeXp": 59040,
+      "xpToNext": 2680,
+      "rewards": {}
+    },
+    {
+      "level": 49,
+      "title": "Warden X",
+      "tier": "Warden",
+      "cumulativeXp": 61720,
+      "xpToNext": 2740,
+      "rewards": {}
+    },
+    {
+      "level": 50,
+      "title": "Grand Architect",
+      "tier": "Architect",
+      "cumulativeXp": 64460,
+      "xpToNext": 2810,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:architect-gilded",
+          "title-badge:architect"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_starforged_covenant",
+          "sig_dreamwrights_quill",
+          "sig_tidecaller",
+          "sig_gilded_harvest",
+          "sig_rootbound_lineage",
+          "sig_fateweavers_loom",
+          "sig_debtbreaker_crown"
+        ],
+        "xpMultiplierBonus": 0.05
+      }
+    },
+    {
+      "level": 51,
+      "title": "Architect II",
+      "tier": "Architect",
+      "cumulativeXp": 67270,
+      "xpToNext": 2870,
+      "rewards": {}
+    },
+    {
+      "level": 52,
+      "title": "Architect III",
+      "tier": "Architect",
+      "cumulativeXp": 70140,
+      "xpToNext": 2940,
+      "rewards": {}
+    },
+    {
+      "level": 53,
+      "title": "Architect IV",
+      "tier": "Architect",
+      "cumulativeXp": 73080,
+      "xpToNext": 3010,
+      "rewards": {}
+    },
+    {
+      "level": 54,
+      "title": "Architect V",
+      "tier": "Architect",
+      "cumulativeXp": 76090,
+      "xpToNext": 3070,
+      "rewards": {}
+    },
+    {
+      "level": 55,
+      "title": "Architect VI",
+      "tier": "Architect",
+      "cumulativeXp": 79160,
+      "xpToNext": 3140,
+      "rewards": {
+        "forgeCharges": 1
+      }
+    },
+    {
+      "level": 56,
+      "title": "Architect VII",
+      "tier": "Architect",
+      "cumulativeXp": 82300,
+      "xpToNext": 3210,
+      "rewards": {}
+    },
+    {
+      "level": 57,
+      "title": "Architect VIII",
+      "tier": "Architect",
+      "cumulativeXp": 85510,
+      "xpToNext": 3270,
+      "rewards": {}
+    },
+    {
+      "level": 58,
+      "title": "Architect IX",
+      "tier": "Architect",
+      "cumulativeXp": 88780,
+      "xpToNext": 3340,
+      "rewards": {}
+    },
+    {
+      "level": 59,
+      "title": "Architect X",
+      "tier": "Architect",
+      "cumulativeXp": 92120,
+      "xpToNext": 3410,
+      "rewards": {}
+    },
+    {
+      "level": 60,
+      "title": "Sovereign I",
+      "tier": "Sovereign",
+      "cumulativeXp": 95530,
+      "xpToNext": 3480,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:sovereign-gilded",
+          "title-badge:sovereign"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_sovereign_flow",
+          "sig_leviathan_reserve"
+        ]
+      }
+    },
+    {
+      "level": 61,
+      "title": "Sovereign II",
+      "tier": "Sovereign",
+      "cumulativeXp": 99010,
+      "xpToNext": 3550,
+      "rewards": {}
+    },
+    {
+      "level": 62,
+      "title": "Sovereign III",
+      "tier": "Sovereign",
+      "cumulativeXp": 102560,
+      "xpToNext": 3610,
+      "rewards": {}
+    },
+    {
+      "level": 63,
+      "title": "Sovereign IV",
+      "tier": "Sovereign",
+      "cumulativeXp": 106170,
+      "xpToNext": 3680,
+      "rewards": {}
+    },
+    {
+      "level": 64,
+      "title": "Sovereign V",
+      "tier": "Sovereign",
+      "cumulativeXp": 109850,
+      "xpToNext": 3750,
+      "rewards": {}
+    },
+    {
+      "level": 65,
+      "title": "Sovereign VI",
+      "tier": "Sovereign",
+      "cumulativeXp": 113600,
+      "xpToNext": 3820,
+      "rewards": {
+        "forgeCharges": 1
+      }
+    },
+    {
+      "level": 66,
+      "title": "Sovereign VII",
+      "tier": "Sovereign",
+      "cumulativeXp": 117420,
+      "xpToNext": 3890,
+      "rewards": {}
+    },
+    {
+      "level": 67,
+      "title": "Sovereign VIII",
+      "tier": "Sovereign",
+      "cumulativeXp": 121310,
+      "xpToNext": 3960,
+      "rewards": {}
+    },
+    {
+      "level": 68,
+      "title": "Sovereign IX",
+      "tier": "Sovereign",
+      "cumulativeXp": 125270,
+      "xpToNext": 4030,
+      "rewards": {}
+    },
+    {
+      "level": 69,
+      "title": "Sovereign X",
+      "tier": "Sovereign",
+      "cumulativeXp": 129300,
+      "xpToNext": 4100,
+      "rewards": {}
+    },
+    {
+      "level": 70,
+      "title": "Oracle I",
+      "tier": "Oracle",
+      "cumulativeXp": 133400,
+      "xpToNext": 4170,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:oracle-gilded",
+          "title-badge:oracle"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_crown_of_unbinding",
+          "sig_aurora_concord"
+        ]
+      }
+    },
+    {
+      "level": 71,
+      "title": "Oracle II",
+      "tier": "Oracle",
+      "cumulativeXp": 137570,
+      "xpToNext": 4240,
+      "rewards": {}
+    },
+    {
+      "level": 72,
+      "title": "Oracle III",
+      "tier": "Oracle",
+      "cumulativeXp": 141810,
+      "xpToNext": 4310,
+      "rewards": {}
+    },
+    {
+      "level": 73,
+      "title": "Oracle IV",
+      "tier": "Oracle",
+      "cumulativeXp": 146120,
+      "xpToNext": 4380,
+      "rewards": {}
+    },
+    {
+      "level": 74,
+      "title": "Oracle V",
+      "tier": "Oracle",
+      "cumulativeXp": 150500,
+      "xpToNext": 4450,
+      "rewards": {}
+    },
+    {
+      "level": 75,
+      "title": "Oracle of the Long Arc",
+      "tier": "Oracle",
+      "cumulativeXp": 154950,
+      "xpToNext": 4520,
+      "rewards": {
+        "forgeCharges": 1,
+        "xpMultiplierBonus": 0.05
+      }
+    },
+    {
+      "level": 76,
+      "title": "Oracle VII",
+      "tier": "Oracle",
+      "cumulativeXp": 159470,
+      "xpToNext": 4590,
+      "rewards": {}
+    },
+    {
+      "level": 77,
+      "title": "Oracle VIII",
+      "tier": "Oracle",
+      "cumulativeXp": 164060,
+      "xpToNext": 4660,
+      "rewards": {}
+    },
+    {
+      "level": 78,
+      "title": "Oracle IX",
+      "tier": "Oracle",
+      "cumulativeXp": 168720,
+      "xpToNext": 4740,
+      "rewards": {}
+    },
+    {
+      "level": 79,
+      "title": "Oracle X",
+      "tier": "Oracle",
+      "cumulativeXp": 173460,
+      "xpToNext": 4810,
+      "rewards": {}
+    },
+    {
+      "level": 80,
+      "title": "Mythwright I",
+      "tier": "Mythwright",
+      "cumulativeXp": 178270,
+      "xpToNext": 4880,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:mythwright-gilded",
+          "title-badge:mythwright"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_nightforge_eclipse",
+          "sig_elder_tree",
+          "sig_celestial_ledger"
+        ]
+      }
+    },
+    {
+      "level": 81,
+      "title": "Mythwright II",
+      "tier": "Mythwright",
+      "cumulativeXp": 183150,
+      "xpToNext": 4950,
+      "rewards": {}
+    },
+    {
+      "level": 82,
+      "title": "Mythwright III",
+      "tier": "Mythwright",
+      "cumulativeXp": 188100,
+      "xpToNext": 5020,
+      "rewards": {}
+    },
+    {
+      "level": 83,
+      "title": "Mythwright IV",
+      "tier": "Mythwright",
+      "cumulativeXp": 193120,
+      "xpToNext": 5100,
+      "rewards": {}
+    },
+    {
+      "level": 84,
+      "title": "Mythwright V",
+      "tier": "Mythwright",
+      "cumulativeXp": 198220,
+      "xpToNext": 5170,
+      "rewards": {}
+    },
+    {
+      "level": 85,
+      "title": "Mythwright VI",
+      "tier": "Mythwright",
+      "cumulativeXp": 203390,
+      "xpToNext": 5240,
+      "rewards": {
+        "forgeCharges": 1
+      }
+    },
+    {
+      "level": 86,
+      "title": "Mythwright VII",
+      "tier": "Mythwright",
+      "cumulativeXp": 208630,
+      "xpToNext": 5320,
+      "rewards": {}
+    },
+    {
+      "level": 87,
+      "title": "Mythwright VIII",
+      "tier": "Mythwright",
+      "cumulativeXp": 213950,
+      "xpToNext": 5390,
+      "rewards": {}
+    },
+    {
+      "level": 88,
+      "title": "Mythwright IX",
+      "tier": "Mythwright",
+      "cumulativeXp": 219340,
+      "xpToNext": 5460,
+      "rewards": {}
+    },
+    {
+      "level": 89,
+      "title": "Mythwright X",
+      "tier": "Mythwright",
+      "cumulativeXp": 224800,
+      "xpToNext": 5540,
+      "rewards": {}
+    },
+    {
+      "level": 90,
+      "title": "Primordial I",
+      "tier": "Primordial",
+      "cumulativeXp": 230340,
+      "xpToNext": 5610,
+      "rewards": {
+        "forgeCharges": 1,
+        "cosmetics": [
+          "frame:primordial-gilded",
+          "title-badge:primordial"
+        ],
+        "sigilSlots": 1,
+        "sigilsUnlockable": [
+          "sig_primordium_heart"
+        ]
+      }
+    },
+    {
+      "level": 91,
+      "title": "Primordial II",
+      "tier": "Primordial",
+      "cumulativeXp": 235950,
+      "xpToNext": 5680,
+      "rewards": {}
+    },
+    {
+      "level": 92,
+      "title": "Primordial III",
+      "tier": "Primordial",
+      "cumulativeXp": 241630,
+      "xpToNext": 5760,
+      "rewards": {}
+    },
+    {
+      "level": 93,
+      "title": "Primordial IV",
+      "tier": "Primordial",
+      "cumulativeXp": 247390,
+      "xpToNext": 5830,
+      "rewards": {}
+    },
+    {
+      "level": 94,
+      "title": "Primordial V",
+      "tier": "Primordial",
+      "cumulativeXp": 253220,
+      "xpToNext": 5910,
+      "rewards": {}
+    },
+    {
+      "level": 95,
+      "title": "Primordial VI",
+      "tier": "Primordial",
+      "cumulativeXp": 259130,
+      "xpToNext": 5980,
+      "rewards": {
+        "forgeCharges": 1
+      }
+    },
+    {
+      "level": 96,
+      "title": "Primordial VII",
+      "tier": "Primordial",
+      "cumulativeXp": 265110,
+      "xpToNext": 6050,
+      "rewards": {}
+    },
+    {
+      "level": 97,
+      "title": "Primordial VIII",
+      "tier": "Primordial",
+      "cumulativeXp": 271160,
+      "xpToNext": 6130,
+      "rewards": {}
+    },
+    {
+      "level": 98,
+      "title": "Primordial IX",
+      "tier": "Primordial",
+      "cumulativeXp": 277290,
+      "xpToNext": 6200,
+      "rewards": {}
+    },
+    {
+      "level": 99,
+      "title": "Threshold of Origin",
+      "tier": "Primordial",
+      "cumulativeXp": 283490,
+      "xpToNext": 6280,
+      "rewards": {}
+    },
+    {
+      "level": 100,
+      "title": "Primordial Sovereign",
+      "tier": "Primordial",
+      "cumulativeXp": 289770,
+      "xpToNext": null,
+      "rewards": {
+        "forgeCharges": 5,
+        "cosmetics": [
+          "frame:primordial-gilded"
+        ],
+        "sigilSlots": 1,
+        "prestigeUnlocked": true,
+        "guaranteedSigil": "sig_primordium_heart"
+      }
+    }
+  ]
+}

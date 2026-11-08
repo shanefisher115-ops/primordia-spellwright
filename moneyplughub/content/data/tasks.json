@@ -1,0 +1,2372 @@
+[
+  {
+    "id": "task_micro_001",
+    "title": "Log one purchase",
+    "description": "Write down the last thing you bought, what it cost, and which category it belongs to.",
+    "category": "micro",
+    "xp": 15,
+    "sigilReward": "sig_ember_ledger",
+    "tags": [
+      "budgeting",
+      "tracking"
+    ]
+  },
+  {
+    "id": "task_micro_002",
+    "title": "Check your checking balance",
+    "description": "Open your bank app and note your current balance. Awareness is the first lever.",
+    "category": "micro",
+    "xp": 15,
+    "tags": [
+      "budgeting",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_micro_003",
+    "title": "Unsubscribe from one promo email",
+    "description": "Find one retailer email that tempts you and unsubscribe for good.",
+    "category": "micro",
+    "xp": 15,
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_micro_004",
+    "title": "Delete a saved card",
+    "description": "Remove your stored card from one shopping site or app to add friction to impulse buys.",
+    "category": "micro",
+    "xp": 10,
+    "sigilReward": "sig_gatekeepers_lock",
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_micro_005",
+    "title": "Move $5 to savings",
+    "description": "Transfer five dollars to savings right now. Small deposits build the habit.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "saving"
+    ]
+  },
+  {
+    "id": "task_micro_006",
+    "title": "Rate yesterday's spending",
+    "description": "Give yesterday's spending a 1 to 5 score for how intentional it felt.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_micro_007",
+    "title": "Name one need vs. want",
+    "description": "Look at a recent purchase and label it honestly: need or want.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_micro_008",
+    "title": "Photograph a receipt",
+    "description": "Snap a photo of today's receipt and file it in a receipts folder.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "tracking",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_micro_009",
+    "title": "Turn off one-click ordering",
+    "description": "Disable one-click or buy-now checkout in one shopping app.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_micro_010",
+    "title": "Mute a shopping app's notifications",
+    "description": "Turn off push notifications from one app that sends deals or sales.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_micro_011",
+    "title": "Check one subscription's renewal date",
+    "description": "Look up when one subscription renews next and add it to your calendar.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "subscriptions"
+    ]
+  },
+  {
+    "id": "task_micro_012",
+    "title": "Drink water instead of buying a drink",
+    "description": "Skip the bottled drink or soda today and use a refillable bottle.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "food",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_micro_013",
+    "title": "Unplug idle chargers",
+    "description": "Unplug chargers and devices that aren't in use to cut phantom energy draw.",
+    "category": "micro",
+    "xp": 15,
+    "tags": [
+      "utilities",
+      "home"
+    ]
+  },
+  {
+    "id": "task_micro_014",
+    "title": "Write one savings goal",
+    "description": "Write down one specific savings goal with an amount and a date.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "saving",
+      "goals"
+    ]
+  },
+  {
+    "id": "task_micro_015",
+    "title": "Add an item to a 48-hour wait list",
+    "description": "Instead of buying something now, add it to a wait list and revisit in 48 hours.",
+    "category": "micro",
+    "xp": 10,
+    "sigilReward": "sig_gatekeepers_lock",
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_micro_016",
+    "title": "Check for a coupon before checkout",
+    "description": "Before your next online purchase, search for a valid coupon or cashback offer.",
+    "category": "micro",
+    "xp": 15,
+    "tags": [
+      "shopping",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_micro_017",
+    "title": "Turn off a light in an empty room",
+    "description": "Make a quick sweep and switch off lights in rooms no one is using.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "utilities",
+      "home"
+    ]
+  },
+  {
+    "id": "task_micro_018",
+    "title": "Round up a purchase to savings",
+    "description": "Round your last purchase up to the next $5 and move the difference to savings.",
+    "category": "micro",
+    "xp": 15,
+    "sigilReward": "sig_small_tide",
+    "tags": [
+      "saving"
+    ]
+  },
+  {
+    "id": "task_micro_019",
+    "title": "Reflect on a money feeling",
+    "description": "Write one sentence about how money made you feel today.",
+    "category": "micro",
+    "xp": 15,
+    "tags": [
+      "behavior",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_micro_020",
+    "title": "Check your credit card due date",
+    "description": "Confirm when your next card payment is due so you never pay late fees.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "debt",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_micro_021",
+    "title": "Read one money tip",
+    "description": "Read one short article or tip on saving or budgeting.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "learning"
+    ]
+  },
+  {
+    "id": "task_micro_022",
+    "title": "Pack a snack",
+    "description": "Bring a snack from home instead of buying one on the go.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "food"
+    ]
+  },
+  {
+    "id": "task_micro_023",
+    "title": "Cancel a free trial before it bills",
+    "description": "Find any active free trial and cancel it or set a reminder before it converts.",
+    "category": "micro",
+    "xp": 15,
+    "sigilReward": "sig_severed_thread",
+    "tags": [
+      "subscriptions"
+    ]
+  },
+  {
+    "id": "task_micro_024",
+    "title": "Compare one price",
+    "description": "Before buying, compare the price at one other store or site.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "shopping",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_micro_025",
+    "title": "Set a spending alert",
+    "description": "Set up a low-balance or large-transaction alert in your banking app.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "budgeting",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_micro_026",
+    "title": "Log today's cash spending",
+    "description": "Record any cash you spent today; it's the hardest money to track.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "tracking",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_micro_027",
+    "title": "Use a gift card balance",
+    "description": "Find a forgotten gift card and use or record its balance.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "saving",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_micro_028",
+    "title": "Check a bill for errors",
+    "description": "Scan one bill for incorrect charges or fees.",
+    "category": "micro",
+    "xp": 10,
+    "sigilReward": "sig_iron_receipt",
+    "tags": [
+      "bills",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_micro_029",
+    "title": "Take a money-free break",
+    "description": "Take your break today without buying anything.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior",
+      "food"
+    ]
+  },
+  {
+    "id": "task_micro_030",
+    "title": "Say no to one upsell",
+    "description": "Decline one add-on, upgrade, or extended warranty today.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_micro_031",
+    "title": "Thank your past self",
+    "description": "Note one past money decision you're glad you made.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "reflection",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_micro_032",
+    "title": "Turn the water heater down a notch",
+    "description": "Lower your water heater to about 120°F (49°C) if it's set higher.",
+    "category": "micro",
+    "xp": 10,
+    "sigilReward": "sig_hearth_knot",
+    "tags": [
+      "utilities",
+      "home"
+    ]
+  },
+  {
+    "id": "task_micro_033",
+    "title": "Look up your savings rate",
+    "description": "Check what interest rate your savings account actually pays.",
+    "category": "micro",
+    "xp": 15,
+    "tags": [
+      "saving",
+      "learning"
+    ]
+  },
+  {
+    "id": "task_micro_034",
+    "title": "Clear your shopping cart",
+    "description": "Empty an online cart you've been tempted by.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_micro_035",
+    "title": "Set your phone to grayscale for an hour",
+    "description": "Reduce the pull of shopping apps by switching your screen to grayscale.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_micro_036",
+    "title": "Write tomorrow's spending plan",
+    "description": "Note what, if anything, you plan to spend tomorrow.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "budgeting",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_micro_037",
+    "title": "Check a library before buying a book",
+    "description": "See if the library has a book or movie before you buy it.",
+    "category": "micro",
+    "xp": 15,
+    "tags": [
+      "lifestyle",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_micro_038",
+    "title": "Skip the ATM fee",
+    "description": "Use an in-network ATM or cash back at checkout instead of paying a fee.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "bills",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_micro_039",
+    "title": "Check your pantry before shopping",
+    "description": "Look at what's already in your pantry before writing a grocery list.",
+    "category": "micro",
+    "xp": 15,
+    "tags": [
+      "food",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_micro_040",
+    "title": "Share a money win",
+    "description": "Tell someone about a saving win, however small.",
+    "category": "micro",
+    "xp": 10,
+    "tags": [
+      "behavior",
+      "social"
+    ]
+  },
+  {
+    "id": "task_daily_001",
+    "title": "Track every expense today",
+    "description": "Record every single purchase from today, including small ones.",
+    "category": "daily",
+    "xp": 20,
+    "sigilReward": "sig_ember_ledger",
+    "tags": [
+      "tracking",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_daily_002",
+    "title": "Have a no-spend day",
+    "description": "Spend nothing beyond essentials (rent, bills, pre-planned groceries) all day.",
+    "category": "daily",
+    "xp": 25,
+    "sigilReward": "sig_quiet_coin",
+    "tags": [
+      "behavior",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_003",
+    "title": "Cook all meals at home",
+    "description": "Make breakfast, lunch, and dinner at home today.",
+    "category": "daily",
+    "xp": 30,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_004",
+    "title": "Bring lunch to work",
+    "description": "Pack and bring your own lunch instead of buying it.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_005",
+    "title": "Do a two-minute money check-in",
+    "description": "Review balances, today's spending, and any upcoming bills in two minutes.",
+    "category": "daily",
+    "xp": 30,
+    "sigilReward": "sig_morning_ledger",
+    "tags": [
+      "budgeting",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_daily_006",
+    "title": "Brew coffee at home",
+    "description": "Make your coffee at home instead of buying it out.",
+    "category": "daily",
+    "xp": 25,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_007",
+    "title": "Walk or bike one trip",
+    "description": "Replace one car or ride-share trip with walking, biking, or transit.",
+    "category": "daily",
+    "xp": 20,
+    "sigilReward": "sig_wayfarers_token",
+    "tags": [
+      "transport",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_008",
+    "title": "Categorize yesterday's transactions",
+    "description": "Sort all of yesterday's transactions into budget categories.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "budgeting",
+      "tracking"
+    ]
+  },
+  {
+    "id": "task_daily_009",
+    "title": "Apply the 24-hour rule",
+    "description": "For any non-essential purchase today, wait 24 hours before deciding.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_daily_010",
+    "title": "Use leftovers for a meal",
+    "description": "Turn leftovers into one of today's meals.",
+    "category": "daily",
+    "xp": 30,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_011",
+    "title": "Stay within today's spending cap",
+    "description": "Set a daily discretionary spending limit and stay under it.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "budgeting",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_daily_012",
+    "title": "Write a gratitude list instead of a wish list",
+    "description": "List three things you already own and value.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "behavior",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_daily_013",
+    "title": "Skip one convenience purchase",
+    "description": "Choose the cheaper, slightly less convenient option once today.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "behavior",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_014",
+    "title": "Review your bank feed for surprises",
+    "description": "Scan today's transactions for anything unexpected or unrecognized.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "awareness",
+      "bills"
+    ]
+  },
+  {
+    "id": "task_daily_015",
+    "title": "Move today's 'saved' amount to savings",
+    "description": "Whatever you avoided spending today, transfer that exact amount to savings.",
+    "category": "daily",
+    "xp": 25,
+    "sigilReward": "sig_small_tide",
+    "tags": [
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_016",
+    "title": "Read for 15 minutes about money",
+    "description": "Spend 15 minutes on a personal finance book, article, or course.",
+    "category": "daily",
+    "xp": 30,
+    "tags": [
+      "learning"
+    ]
+  },
+  {
+    "id": "task_daily_017",
+    "title": "Drink only free beverages",
+    "description": "Water, home coffee, tea — no purchased drinks today.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_018",
+    "title": "Eat what's already in the fridge",
+    "description": "Plan today's meals only from food you already have.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_019",
+    "title": "Note an emotional spending trigger",
+    "description": "Notice and write down a moment you felt the urge to spend and why.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "behavior",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_daily_020",
+    "title": "Practice a free hobby",
+    "description": "Spend your leisure time on something that costs nothing.",
+    "category": "daily",
+    "xp": 25,
+    "tags": [
+      "lifestyle",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_daily_021",
+    "title": "Use a shopping list for every store visit",
+    "description": "Only buy what's on your list at every store you visit today.",
+    "category": "daily",
+    "xp": 20,
+    "sigilReward": "sig_lantern_of_lists",
+    "tags": [
+      "shopping",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_daily_022",
+    "title": "Make one money decision consciously",
+    "description": "Pause before one purchase and ask: does this serve my goals?",
+    "category": "daily",
+    "xp": 30,
+    "tags": [
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_daily_023",
+    "title": "Avoid all food delivery apps",
+    "description": "No delivery orders today; cook, pack, or eat what you have.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_024",
+    "title": "Update your savings goal tracker",
+    "description": "Record today's progress toward a savings goal.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "saving",
+      "goals"
+    ]
+  },
+  {
+    "id": "task_daily_025",
+    "title": "Spend 10 minutes decluttering to sell",
+    "description": "Find one item worth selling and photograph it.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "income",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_daily_026",
+    "title": "Turn off the AC/heat when leaving",
+    "description": "Adjust your thermostat whenever you leave home today.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "utilities",
+      "home"
+    ]
+  },
+  {
+    "id": "task_daily_027",
+    "title": "Check unit prices at the store",
+    "description": "Compare price-per-unit on everything you buy today.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "shopping",
+      "food"
+    ]
+  },
+  {
+    "id": "task_daily_028",
+    "title": "Pay a bill the day it arrives",
+    "description": "Pay any bill that came in today immediately to avoid late fees.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "bills",
+      "debt"
+    ]
+  },
+  {
+    "id": "task_daily_029",
+    "title": "Spend cash only",
+    "description": "Use only cash for discretionary purchases today to feel each dollar.",
+    "category": "daily",
+    "xp": 30,
+    "tags": [
+      "behavior",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_daily_030",
+    "title": "Log your mood and spending",
+    "description": "Record your mood and how much you spent to spot patterns.",
+    "category": "daily",
+    "xp": 25,
+    "tags": [
+      "behavior",
+      "tracking"
+    ]
+  },
+  {
+    "id": "task_daily_031",
+    "title": "Make a meal for under $3 per serving",
+    "description": "Cook one meal that costs less than $3 per person.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_032",
+    "title": "Skip the vending machine",
+    "description": "Bring snacks and avoid vending machines all day.",
+    "category": "daily",
+    "xp": 25,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_daily_033",
+    "title": "Tidy your digital wallet",
+    "description": "Archive or delete old payment methods and loyalty cards you don't use.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_daily_034",
+    "title": "End the day with a spending review",
+    "description": "Before bed, total today's spending and compare it to your plan.",
+    "category": "daily",
+    "xp": 20,
+    "tags": [
+      "budgeting",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_daily_035",
+    "title": "Choose the free option for entertainment",
+    "description": "Pick a free activity tonight: park, library, game night, or a walk.",
+    "category": "daily",
+    "xp": 30,
+    "tags": [
+      "lifestyle",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_001",
+    "title": "Meal plan the week",
+    "description": "Plan every meal for the next seven days and build a grocery list from it.",
+    "category": "weekly",
+    "xp": 50,
+    "sigilReward": "sig_pantry_glyph",
+    "tags": [
+      "food",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_weekly_002",
+    "title": "Do a weekly budget review",
+    "description": "Compare this week's spending to your budget and adjust next week's plan.",
+    "category": "weekly",
+    "xp": 65,
+    "sigilReward": "sig_tally_mark",
+    "tags": [
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_weekly_003",
+    "title": "Meal prep five lunches",
+    "description": "Cook and portion five lunches for the work week.",
+    "category": "weekly",
+    "xp": 70,
+    "sigilReward": "sig_pantry_glyph",
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_004",
+    "title": "Have a no-spend weekend",
+    "description": "Spend nothing beyond essentials from Friday evening to Sunday night.",
+    "category": "weekly",
+    "xp": 65,
+    "sigilReward": "sig_quiet_coin",
+    "tags": [
+      "behavior",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_005",
+    "title": "Sell one unused item",
+    "description": "List and sell one thing you no longer use.",
+    "category": "weekly",
+    "xp": 70,
+    "tags": [
+      "income",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_weekly_006",
+    "title": "Audit your grocery receipt",
+    "description": "Go through your grocery receipt and flag items you didn't need or wasted.",
+    "category": "weekly",
+    "xp": 50,
+    "tags": [
+      "food",
+      "tracking"
+    ]
+  },
+  {
+    "id": "task_weekly_007",
+    "title": "Batch your errands",
+    "description": "Plan all errands into a single trip to save fuel and time.",
+    "category": "weekly",
+    "xp": 75,
+    "sigilReward": "sig_wayfarers_token",
+    "tags": [
+      "transport",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_008",
+    "title": "Try a store brand swap",
+    "description": "Replace three name-brand items with store-brand equivalents.",
+    "category": "weekly",
+    "xp": 65,
+    "tags": [
+      "food",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_weekly_009",
+    "title": "Host a potluck instead of eating out",
+    "description": "Socialize over a shared home meal instead of a restaurant.",
+    "category": "weekly",
+    "xp": 55,
+    "tags": [
+      "food",
+      "social",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_weekly_010",
+    "title": "Review recurring charges",
+    "description": "Check your statement for every recurring charge and note any you've forgotten.",
+    "category": "weekly",
+    "xp": 50,
+    "tags": [
+      "subscriptions",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_weekly_011",
+    "title": "Transfer a fixed amount to savings",
+    "description": "Move a set amount (e.g., $25) to savings every week.",
+    "category": "weekly",
+    "xp": 50,
+    "tags": [
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_012",
+    "title": "Plan a free date or outing",
+    "description": "Plan and enjoy one outing that costs nothing.",
+    "category": "weekly",
+    "xp": 60,
+    "tags": [
+      "lifestyle",
+      "social"
+    ]
+  },
+  {
+    "id": "task_weekly_013",
+    "title": "Cook a big-batch dinner",
+    "description": "Make a large meal that covers at least three dinners.",
+    "category": "weekly",
+    "xp": 65,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_014",
+    "title": "Make an extra debt payment",
+    "description": "Pay a little extra on your highest-interest debt this week.",
+    "category": "weekly",
+    "xp": 60,
+    "tags": [
+      "debt"
+    ]
+  },
+  {
+    "id": "task_weekly_015",
+    "title": "Check your net worth snapshot",
+    "description": "Add up assets and debts for a quick weekly snapshot.",
+    "category": "weekly",
+    "xp": 50,
+    "tags": [
+      "awareness",
+      "goals"
+    ]
+  },
+  {
+    "id": "task_weekly_016",
+    "title": "Use up a pantry item",
+    "description": "Build a meal around something that's been sitting in your pantry.",
+    "category": "weekly",
+    "xp": 65,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_017",
+    "title": "Shop your closet",
+    "description": "Put together new outfits from clothes you already own instead of shopping.",
+    "category": "weekly",
+    "xp": 50,
+    "tags": [
+      "lifestyle",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_weekly_018",
+    "title": "Do a library haul",
+    "description": "Borrow books, movies, or games from the library instead of buying.",
+    "category": "weekly",
+    "xp": 65,
+    "tags": [
+      "lifestyle",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_019",
+    "title": "Run a fridge-clearing challenge",
+    "description": "Don't grocery shop until the fridge is nearly empty.",
+    "category": "weekly",
+    "xp": 55,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_020",
+    "title": "Wash and line-dry a load",
+    "description": "Air-dry one load of laundry to save on dryer energy.",
+    "category": "weekly",
+    "xp": 55,
+    "tags": [
+      "utilities",
+      "home"
+    ]
+  },
+  {
+    "id": "task_weekly_021",
+    "title": "Review and abandon impulse carts",
+    "description": "Look at items saved in online carts; delete what no longer feels necessary.",
+    "category": "weekly",
+    "xp": 70,
+    "sigilReward": "sig_hollow_cart",
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_weekly_022",
+    "title": "Learn one money concept",
+    "description": "Learn one concept (APR, compound interest, index funds) and explain it to someone.",
+    "category": "weekly",
+    "xp": 70,
+    "tags": [
+      "learning"
+    ]
+  },
+  {
+    "id": "task_weekly_023",
+    "title": "Track your hours vs. spending",
+    "description": "Convert one big purchase into hours worked to see its true cost.",
+    "category": "weekly",
+    "xp": 65,
+    "tags": [
+      "behavior",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_weekly_024",
+    "title": "Repair something you own",
+    "description": "Fix a broken item instead of replacing it.",
+    "category": "weekly",
+    "xp": 50,
+    "sigilReward": "sig_mended_cloak",
+    "tags": [
+      "lifestyle",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_025",
+    "title": "Buy one thing secondhand",
+    "description": "Buy something used instead of new.",
+    "category": "weekly",
+    "xp": 70,
+    "sigilReward": "sig_mended_cloak",
+    "tags": [
+      "shopping",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_weekly_026",
+    "title": "Compare gas prices before filling up",
+    "description": "Check a gas price app and fill up at the cheapest nearby station.",
+    "category": "weekly",
+    "xp": 50,
+    "tags": [
+      "transport",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_027",
+    "title": "Write a weekly money journal entry",
+    "description": "Reflect on the week's spending, wins, and regrets.",
+    "category": "weekly",
+    "xp": 50,
+    "sigilReward": "sig_whispering_ledger",
+    "tags": [
+      "behavior",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_weekly_028",
+    "title": "Cancel or pause one subscription",
+    "description": "Cancel or pause a subscription you used less than twice this month.",
+    "category": "weekly",
+    "xp": 55,
+    "sigilReward": "sig_severed_thread",
+    "tags": [
+      "subscriptions"
+    ]
+  },
+  {
+    "id": "task_weekly_029",
+    "title": "Check your bank for unused perks",
+    "description": "Look for cashback, discounts, or perks your bank or card offers that you aren't using.",
+    "category": "weekly",
+    "xp": 70,
+    "tags": [
+      "saving",
+      "learning"
+    ]
+  },
+  {
+    "id": "task_weekly_030",
+    "title": "Plan next week's spending",
+    "description": "Set a spending target for each category next week.",
+    "category": "weekly",
+    "xp": 50,
+    "tags": [
+      "budgeting",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_weekly_031",
+    "title": "Do a cash envelope week",
+    "description": "Fund envelopes for groceries, fun, and dining, and spend only what's inside.",
+    "category": "weekly",
+    "xp": 60,
+    "tags": [
+      "budgeting",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_weekly_032",
+    "title": "Brown-bag every workday",
+    "description": "Pack lunch every workday this week.",
+    "category": "weekly",
+    "xp": 60,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_033",
+    "title": "Spend one evening offline",
+    "description": "Spend an evening away from screens and shopping apps.",
+    "category": "weekly",
+    "xp": 55,
+    "tags": [
+      "behavior",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_weekly_034",
+    "title": "Earn a small side income",
+    "description": "Earn any amount from a side gig, freelance task, or selling items.",
+    "category": "weekly",
+    "xp": 55,
+    "sigilReward": "sig_verdant_coil",
+    "tags": [
+      "income"
+    ]
+  },
+  {
+    "id": "task_weekly_035",
+    "title": "Check one bill for a better rate",
+    "description": "Research whether you could get a better rate on one bill.",
+    "category": "weekly",
+    "xp": 70,
+    "tags": [
+      "bills",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_weekly_036",
+    "title": "Hold a family money meeting",
+    "description": "Spend 15 minutes discussing the week's spending and goals with your household.",
+    "category": "weekly",
+    "xp": 50,
+    "tags": [
+      "social",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_monthly_001",
+    "title": "Build next month's budget",
+    "description": "Create a full budget for next month, assigning every dollar a job.",
+    "category": "monthly",
+    "xp": 135,
+    "sigilReward": "sig_tally_mark",
+    "tags": [
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_monthly_002",
+    "title": "Run a subscription audit",
+    "description": "List every subscription and cancel at least one you don't value.",
+    "category": "monthly",
+    "xp": 175,
+    "sigilReward": "sig_severed_thread",
+    "tags": [
+      "subscriptions"
+    ]
+  },
+  {
+    "id": "task_monthly_003",
+    "title": "Negotiate one bill",
+    "description": "Call or chat with a provider (internet, phone, insurance) and ask for a lower rate.",
+    "category": "monthly",
+    "xp": 145,
+    "sigilReward": "sig_silver_barter",
+    "tags": [
+      "bills",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_monthly_004",
+    "title": "Review your credit report",
+    "description": "Check your credit report from an official free source and dispute any errors.",
+    "category": "monthly",
+    "xp": 175,
+    "tags": [
+      "debt",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_monthly_005",
+    "title": "Reconcile your accounts",
+    "description": "Match your records against every bank and card statement for the month.",
+    "category": "monthly",
+    "xp": 145,
+    "sigilReward": "sig_iron_receipt",
+    "tags": [
+      "budgeting",
+      "tracking"
+    ]
+  },
+  {
+    "id": "task_monthly_006",
+    "title": "Hit your savings target",
+    "description": "Save the full amount your budget planned for this month.",
+    "category": "monthly",
+    "xp": 140,
+    "tags": [
+      "saving",
+      "goals"
+    ]
+  },
+  {
+    "id": "task_monthly_007",
+    "title": "Do a no-spend challenge week",
+    "description": "Choose a 7-day stretch this month with no discretionary spending.",
+    "category": "monthly",
+    "xp": 140,
+    "sigilReward": "sig_quiet_coin",
+    "tags": [
+      "behavior",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_monthly_008",
+    "title": "Calculate your savings rate",
+    "description": "Divide what you saved by what you earned this month.",
+    "category": "monthly",
+    "xp": 125,
+    "tags": [
+      "saving",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_monthly_009",
+    "title": "Compare your grocery spending to last month",
+    "description": "Look for trends and set a target for next month.",
+    "category": "monthly",
+    "xp": 150,
+    "tags": [
+      "food",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_monthly_010",
+    "title": "Pay more than the minimum on every debt",
+    "description": "Pay above the minimum on all your debts this month.",
+    "category": "monthly",
+    "xp": 140,
+    "tags": [
+      "debt"
+    ]
+  },
+  {
+    "id": "task_monthly_011",
+    "title": "Review your utility usage",
+    "description": "Compare this month's energy and water usage to last month and find one improvement.",
+    "category": "monthly",
+    "xp": 165,
+    "sigilReward": "sig_hearth_knot",
+    "tags": [
+      "utilities",
+      "home"
+    ]
+  },
+  {
+    "id": "task_monthly_012",
+    "title": "Plan for irregular expenses",
+    "description": "List upcoming annual or irregular costs and set aside money monthly for them.",
+    "category": "monthly",
+    "xp": 120,
+    "tags": [
+      "budgeting",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_monthly_013",
+    "title": "Stay within budget for the month",
+    "description": "Finish the month at or under budget in every category.",
+    "category": "monthly",
+    "xp": 145,
+    "sigilReward": "sig_twin_flame_budget",
+    "tags": [
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_monthly_014",
+    "title": "Sell items from a declutter session",
+    "description": "Gather five items you don't use and list them for sale.",
+    "category": "monthly",
+    "xp": 130,
+    "sigilReward": "sig_verdant_coil",
+    "tags": [
+      "income",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_monthly_015",
+    "title": "Update your net worth",
+    "description": "Calculate your full net worth and record it.",
+    "category": "monthly",
+    "xp": 180,
+    "tags": [
+      "awareness",
+      "goals"
+    ]
+  },
+  {
+    "id": "task_monthly_016",
+    "title": "Cook a new budget recipe each week",
+    "description": "Add four new low-cost recipes to your rotation this month.",
+    "category": "monthly",
+    "xp": 165,
+    "tags": [
+      "food",
+      "learning"
+    ]
+  },
+  {
+    "id": "task_monthly_017",
+    "title": "Do a pantry inventory",
+    "description": "Take full stock of your pantry and freezer, and plan meals around it.",
+    "category": "monthly",
+    "xp": 150,
+    "tags": [
+      "food",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_monthly_018",
+    "title": "Track every expense for a month",
+    "description": "Log every single expense for 30 days.",
+    "category": "monthly",
+    "xp": 145,
+    "sigilReward": "sig_ember_ledger",
+    "tags": [
+      "tracking",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_monthly_019",
+    "title": "Review your insurance policies",
+    "description": "Check coverage, deductibles, and premiums on one policy.",
+    "category": "monthly",
+    "xp": 150,
+    "sigilReward": "sig_thornguard",
+    "tags": [
+      "insurance",
+      "bills"
+    ]
+  },
+  {
+    "id": "task_monthly_020",
+    "title": "Set aside a gift fund",
+    "description": "Save a monthly amount for birthdays and holidays so they never surprise you.",
+    "category": "monthly",
+    "xp": 140,
+    "tags": [
+      "planning",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_monthly_021",
+    "title": "Cut one category by 10%",
+    "description": "Pick a category and spend 10% less in it than last month.",
+    "category": "monthly",
+    "xp": 160,
+    "tags": [
+      "budgeting",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_monthly_022",
+    "title": "Plan a month of meals",
+    "description": "Create a 30-day meal plan with shopping lists.",
+    "category": "monthly",
+    "xp": 155,
+    "sigilReward": "sig_moon_pantry",
+    "tags": [
+      "food",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_monthly_023",
+    "title": "Check for unclaimed money",
+    "description": "Search official unclaimed property databases for money owed to you.",
+    "category": "monthly",
+    "xp": 165,
+    "tags": [
+      "income",
+      "learning"
+    ]
+  },
+  {
+    "id": "task_monthly_024",
+    "title": "Review your goals",
+    "description": "Review progress on every savings and debt goal and adjust timelines.",
+    "category": "monthly",
+    "xp": 145,
+    "tags": [
+      "goals",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_monthly_025",
+    "title": "Do a closet and garage purge",
+    "description": "Clear out unused items to sell, donate, or recycle.",
+    "category": "monthly",
+    "xp": 170,
+    "tags": [
+      "lifestyle",
+      "income"
+    ]
+  },
+  {
+    "id": "task_monthly_026",
+    "title": "Set up a sinking fund",
+    "description": "Create a savings bucket for a known future expense (car repair, travel, holidays).",
+    "category": "monthly",
+    "xp": 165,
+    "tags": [
+      "saving",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_monthly_027",
+    "title": "Compare phone plans",
+    "description": "Check whether a cheaper phone plan meets your actual usage.",
+    "category": "monthly",
+    "xp": 160,
+    "tags": [
+      "bills",
+      "subscriptions"
+    ]
+  },
+  {
+    "id": "task_monthly_028",
+    "title": "Audit your bank fees",
+    "description": "List every fee you paid this month and find a way to avoid each one.",
+    "category": "monthly",
+    "xp": 135,
+    "sigilReward": "sig_iron_receipt",
+    "tags": [
+      "bills",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_monthly_029",
+    "title": "Write a monthly money reflection",
+    "description": "Reflect on what went well, what didn't, and one change for next month.",
+    "category": "monthly",
+    "xp": 125,
+    "sigilReward": "sig_whispering_ledger",
+    "tags": [
+      "reflection",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_monthly_030",
+    "title": "Raise your savings transfer by 1%",
+    "description": "Increase your automated savings by 1% of income.",
+    "category": "monthly",
+    "xp": 175,
+    "sigilReward": "sig_riverstone_compact",
+    "tags": [
+      "saving"
+    ]
+  },
+  {
+    "id": "task_monthly_031",
+    "title": "Earn $100 outside your main job",
+    "description": "Make $100 from a side income this month.",
+    "category": "monthly",
+    "xp": 135,
+    "sigilReward": "sig_verdant_coil",
+    "tags": [
+      "income"
+    ]
+  },
+  {
+    "id": "task_monthly_032",
+    "title": "Hold a no-delivery month",
+    "description": "Avoid all food delivery for the month.",
+    "category": "monthly",
+    "xp": 150,
+    "sigilReward": "sig_moon_pantry",
+    "tags": [
+      "food",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_monthly_033",
+    "title": "Use up all expiring food",
+    "description": "Waste no groceries this month; use everything before it expires.",
+    "category": "monthly",
+    "xp": 160,
+    "tags": [
+      "food",
+      "saving"
+    ]
+  },
+  {
+    "id": "task_monthly_034",
+    "title": "Review cell and internet usage",
+    "description": "Check whether you're paying for more data or speed than you use.",
+    "category": "monthly",
+    "xp": 180,
+    "tags": [
+      "bills",
+      "utilities"
+    ]
+  },
+  {
+    "id": "task_monthly_035",
+    "title": "Check your progress against your annual plan",
+    "description": "Compare the month to your yearly financial plan.",
+    "category": "monthly",
+    "xp": 170,
+    "tags": [
+      "planning",
+      "goals"
+    ]
+  },
+  {
+    "id": "task_structural_001",
+    "title": "Build a $1,000 starter emergency fund",
+    "description": "Save $1,000 in a separate account reserved for true emergencies.",
+    "category": "structural",
+    "xp": 385,
+    "sigilReward": "sig_saltwater_seal",
+    "tags": [
+      "saving",
+      "emergency-fund"
+    ]
+  },
+  {
+    "id": "task_structural_002",
+    "title": "Open a high-yield savings account",
+    "description": "Move your savings to an account that pays a competitive interest rate.",
+    "category": "structural",
+    "xp": 395,
+    "sigilReward": "sig_first_stone",
+    "tags": [
+      "saving"
+    ]
+  },
+  {
+    "id": "task_structural_003",
+    "title": "Automate your savings",
+    "description": "Set up an automatic transfer to savings on every payday.",
+    "category": "structural",
+    "xp": 345,
+    "sigilReward": "sig_riverstone_compact",
+    "tags": [
+      "saving",
+      "automation"
+    ]
+  },
+  {
+    "id": "task_structural_004",
+    "title": "Automate all your bills",
+    "description": "Put every fixed bill on autopay to eliminate late fees.",
+    "category": "structural",
+    "xp": 255,
+    "tags": [
+      "bills",
+      "automation"
+    ]
+  },
+  {
+    "id": "task_structural_005",
+    "title": "List every debt in one place",
+    "description": "Write down every debt with its balance, rate, and minimum payment.",
+    "category": "structural",
+    "xp": 265,
+    "tags": [
+      "debt",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_structural_006",
+    "title": "Choose a debt payoff method",
+    "description": "Pick avalanche or snowball and write down your payoff order.",
+    "category": "structural",
+    "xp": 355,
+    "tags": [
+      "debt",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_structural_007",
+    "title": "Pay off one debt completely",
+    "description": "Eliminate one debt balance to zero.",
+    "category": "structural",
+    "xp": 325,
+    "sigilReward": "sig_unbound_chain",
+    "tags": [
+      "debt"
+    ]
+  },
+  {
+    "id": "task_structural_008",
+    "title": "Save one month of expenses",
+    "description": "Build an emergency fund equal to one month of essential expenses.",
+    "category": "structural",
+    "xp": 280,
+    "sigilReward": "sig_saltwater_seal",
+    "tags": [
+      "saving",
+      "emergency-fund"
+    ]
+  },
+  {
+    "id": "task_structural_009",
+    "title": "Save three months of expenses",
+    "description": "Build an emergency fund equal to three months of essential expenses.",
+    "category": "structural",
+    "xp": 305,
+    "sigilReward": "sig_obsidian_vault",
+    "tags": [
+      "saving",
+      "emergency-fund"
+    ]
+  },
+  {
+    "id": "task_structural_010",
+    "title": "Save six months of expenses",
+    "description": "Build an emergency fund equal to six months of essential expenses.",
+    "category": "structural",
+    "xp": 255,
+    "sigilReward": "sig_leviathan_reserve",
+    "tags": [
+      "saving",
+      "emergency-fund"
+    ]
+  },
+  {
+    "id": "task_structural_011",
+    "title": "Map all your accounts",
+    "description": "List every bank, card, loan, and investment account in one document.",
+    "category": "structural",
+    "xp": 280,
+    "sigilReward": "sig_lattice_of_accounts",
+    "tags": [
+      "planning",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_structural_012",
+    "title": "Close a dormant account",
+    "description": "Close an account you no longer use (keeping credit history in mind).",
+    "category": "structural",
+    "xp": 330,
+    "sigilReward": "sig_lattice_of_accounts",
+    "tags": [
+      "planning",
+      "bills"
+    ]
+  },
+  {
+    "id": "task_structural_013",
+    "title": "Set up separate savings buckets",
+    "description": "Create named buckets or accounts for each savings goal.",
+    "category": "structural",
+    "xp": 350,
+    "tags": [
+      "saving",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_structural_014",
+    "title": "Write a 12-month financial plan",
+    "description": "Set yearly goals for saving, debt, income, and spending with monthly milestones.",
+    "category": "structural",
+    "xp": 390,
+    "sigilReward": "sig_starforged_covenant",
+    "tags": [
+      "planning",
+      "goals"
+    ]
+  },
+  {
+    "id": "task_structural_015",
+    "title": "Enroll in your employer retirement match",
+    "description": "Contribute at least enough to get any employer match you're offered.",
+    "category": "structural",
+    "xp": 315,
+    "tags": [
+      "retirement",
+      "income"
+    ]
+  },
+  {
+    "id": "task_structural_016",
+    "title": "Refinance a high-interest loan",
+    "description": "Research and, if it makes sense, refinance a loan to a lower rate.",
+    "category": "structural",
+    "xp": 305,
+    "tags": [
+      "debt",
+      "bills"
+    ]
+  },
+  {
+    "id": "task_structural_017",
+    "title": "Build a one-paycheck buffer",
+    "description": "Keep one full paycheck in checking so you're never living paycheck-to-paycheck.",
+    "category": "structural",
+    "xp": 315,
+    "sigilReward": "sig_wellspring",
+    "tags": [
+      "saving",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_structural_018",
+    "title": "Set up a zero-based budget",
+    "description": "Assign every dollar of income to a category, savings, or debt.",
+    "category": "structural",
+    "xp": 375,
+    "sigilReward": "sig_twin_flame_budget",
+    "tags": [
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_structural_019",
+    "title": "Launch a side income",
+    "description": "Start a repeatable side income stream: freelancing, tutoring, reselling, or a skill-based service.",
+    "category": "structural",
+    "xp": 375,
+    "sigilReward": "sig_verdant_coil",
+    "tags": [
+      "income"
+    ]
+  },
+  {
+    "id": "task_structural_020",
+    "title": "Create a will or beneficiary designations",
+    "description": "Name beneficiaries on your accounts and start a basic will.",
+    "category": "structural",
+    "xp": 345,
+    "tags": [
+      "planning",
+      "insurance"
+    ]
+  },
+  {
+    "id": "task_structural_021",
+    "title": "Shop your insurance at renewal",
+    "description": "Get at least three quotes for car or home insurance when your policy renews.",
+    "category": "structural",
+    "xp": 350,
+    "sigilReward": "sig_thornguard",
+    "tags": [
+      "insurance",
+      "bills"
+    ]
+  },
+  {
+    "id": "task_structural_022",
+    "title": "Freeze your credit",
+    "description": "Freeze your credit with each major bureau to prevent fraud.",
+    "category": "structural",
+    "xp": 355,
+    "sigilReward": "sig_gatekeepers_lock",
+    "tags": [
+      "security",
+      "awareness"
+    ]
+  },
+  {
+    "id": "task_structural_023",
+    "title": "Raise your savings rate by 5 points",
+    "description": "Increase the share of income you save by five percentage points.",
+    "category": "structural",
+    "xp": 325,
+    "sigilReward": "sig_tidecaller",
+    "tags": [
+      "saving"
+    ]
+  },
+  {
+    "id": "task_structural_024",
+    "title": "Become free of consumer debt",
+    "description": "Pay off all credit cards and personal loans.",
+    "category": "structural",
+    "xp": 380,
+    "sigilReward": "sig_crown_of_unbinding",
+    "tags": [
+      "debt"
+    ]
+  },
+  {
+    "id": "task_structural_025",
+    "title": "Automate your whole money system",
+    "description": "Automate bills, savings, debt payments, and investing so it runs without you.",
+    "category": "structural",
+    "xp": 310,
+    "sigilReward": "sig_sovereign_flow",
+    "tags": [
+      "automation",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_structural_026",
+    "title": "Ask for a raise",
+    "description": "Prepare evidence of your value and request a raise or promotion.",
+    "category": "structural",
+    "xp": 390,
+    "sigilReward": "sig_silver_barter",
+    "tags": [
+      "income"
+    ]
+  },
+  {
+    "id": "task_structural_027",
+    "title": "Build an annual expense calendar",
+    "description": "Map every annual and irregular expense onto a calendar with savings targets.",
+    "category": "structural",
+    "xp": 295,
+    "tags": [
+      "planning",
+      "budgeting"
+    ]
+  },
+  {
+    "id": "task_structural_028",
+    "title": "Downsize a major recurring cost",
+    "description": "Reduce one major fixed cost: housing, car, or insurance.",
+    "category": "structural",
+    "xp": 345,
+    "tags": [
+      "bills",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_structural_029",
+    "title": "Learn the basics of investing",
+    "description": "Complete a beginner course on index funds, diversification, and risk.",
+    "category": "structural",
+    "xp": 290,
+    "sigilReward": "sig_oracle_of_margins",
+    "tags": [
+      "learning",
+      "investing"
+    ]
+  },
+  {
+    "id": "task_structural_030",
+    "title": "Set up a household money system",
+    "description": "Agree with your household on shared accounts, budgets, and goals.",
+    "category": "structural",
+    "xp": 255,
+    "tags": [
+      "planning",
+      "social"
+    ]
+  },
+  {
+    "id": "task_lifestyle_001",
+    "title": "Adopt a 30-day no-buy rule for one category",
+    "description": "Pick a category (clothes, gadgets, décor) and buy nothing in it for 30 days.",
+    "category": "lifestyle",
+    "xp": 95,
+    "tags": [
+      "behavior",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_002",
+    "title": "Start a capsule wardrobe",
+    "description": "Pare your wardrobe down to versatile pieces and stop buying trend items.",
+    "category": "lifestyle",
+    "xp": 110,
+    "tags": [
+      "lifestyle",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_lifestyle_003",
+    "title": "Plant a small herb garden",
+    "description": "Grow herbs at home instead of buying them fresh each week.",
+    "category": "lifestyle",
+    "xp": 85,
+    "sigilReward": "sig_copper_seed",
+    "tags": [
+      "food",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_004",
+    "title": "Switch to reusable household items",
+    "description": "Replace paper towels, plastic bags, or razors with reusable versions.",
+    "category": "lifestyle",
+    "xp": 85,
+    "tags": [
+      "home",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_005",
+    "title": "Cancel a gym membership you don't use",
+    "description": "Switch to free workouts at home, outdoors, or online.",
+    "category": "lifestyle",
+    "xp": 85,
+    "sigilReward": "sig_severed_thread",
+    "tags": [
+      "subscriptions",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_006",
+    "title": "Make a home coffee ritual",
+    "description": "Invest in a simple home coffee setup and retire the daily café habit.",
+    "category": "lifestyle",
+    "xp": 95,
+    "tags": [
+      "food",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_007",
+    "title": "Join a buy-nothing group",
+    "description": "Join a local sharing group to give and receive items for free.",
+    "category": "lifestyle",
+    "xp": 100,
+    "tags": [
+      "social",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_008",
+    "title": "Learn a basic repair skill",
+    "description": "Learn to sew a button, patch a tire, or fix a leaky faucet.",
+    "category": "lifestyle",
+    "xp": 80,
+    "sigilReward": "sig_mended_cloak",
+    "tags": [
+      "learning",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_009",
+    "title": "Cook from scratch for a week",
+    "description": "Avoid all processed convenience meals for seven days.",
+    "category": "lifestyle",
+    "xp": 120,
+    "tags": [
+      "food",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_010",
+    "title": "Do a social media shopping detox",
+    "description": "Unfollow influencer and brand accounts that drive your spending.",
+    "category": "lifestyle",
+    "xp": 85,
+    "sigilReward": "sig_hollow_cart",
+    "tags": [
+      "behavior",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_011",
+    "title": "Host a clothing swap",
+    "description": "Trade clothes with friends instead of buying new ones.",
+    "category": "lifestyle",
+    "xp": 85,
+    "tags": [
+      "social",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_012",
+    "title": "Switch to a cheaper phone plan",
+    "description": "Move to a lower-cost carrier or plan that fits your actual usage.",
+    "category": "lifestyle",
+    "xp": 115,
+    "tags": [
+      "bills",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_013",
+    "title": "Replace one paid streaming service with free options",
+    "description": "Use library streaming apps or free services instead of one paid subscription.",
+    "category": "lifestyle",
+    "xp": 115,
+    "tags": [
+      "subscriptions",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_014",
+    "title": "Bike or walk for all short trips this week",
+    "description": "Use your own power for every trip under two miles.",
+    "category": "lifestyle",
+    "xp": 80,
+    "sigilReward": "sig_wayfarers_token",
+    "tags": [
+      "transport",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_015",
+    "title": "Build a 'want list' practice",
+    "description": "Keep a running list of wants and only buy items that stay on it for 30 days.",
+    "category": "lifestyle",
+    "xp": 100,
+    "sigilReward": "sig_gatekeepers_lock",
+    "tags": [
+      "behavior",
+      "shopping"
+    ]
+  },
+  {
+    "id": "task_lifestyle_016",
+    "title": "Plan a low-cost vacation",
+    "description": "Plan a trip using off-season pricing, rewards, and free activities.",
+    "category": "lifestyle",
+    "xp": 125,
+    "tags": [
+      "travel",
+      "planning"
+    ]
+  },
+  {
+    "id": "task_lifestyle_017",
+    "title": "Start a money journaling practice",
+    "description": "Journal about money for 10 minutes three times a week for a month.",
+    "category": "lifestyle",
+    "xp": 95,
+    "sigilReward": "sig_whispering_ledger",
+    "tags": [
+      "reflection",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_lifestyle_018",
+    "title": "Batch cook on Sundays",
+    "description": "Make batch cooking a weekly Sunday ritual for a month.",
+    "category": "lifestyle",
+    "xp": 85,
+    "sigilReward": "sig_pantry_glyph",
+    "tags": [
+      "food",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_019",
+    "title": "Make gifts by hand",
+    "description": "Make or bake gifts for the next occasion instead of buying them.",
+    "category": "lifestyle",
+    "xp": 120,
+    "tags": [
+      "social",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_020",
+    "title": "Practice mindful grocery shopping",
+    "description": "Shop after eating, with a list, and with a set budget for a month.",
+    "category": "lifestyle",
+    "xp": 120,
+    "sigilReward": "sig_ration_rune",
+    "tags": [
+      "food",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_lifestyle_021",
+    "title": "Go car-light for a month",
+    "description": "Reduce driving by combining trips, carpooling, or using transit.",
+    "category": "lifestyle",
+    "xp": 120,
+    "tags": [
+      "transport",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_022",
+    "title": "Weatherproof your home",
+    "description": "Seal drafts around doors and windows to cut heating and cooling costs.",
+    "category": "lifestyle",
+    "xp": 120,
+    "sigilReward": "sig_hearth_knot",
+    "tags": [
+      "utilities",
+      "home"
+    ]
+  },
+  {
+    "id": "task_lifestyle_023",
+    "title": "Find a free community hobby",
+    "description": "Join a free club, run group, or library event.",
+    "category": "lifestyle",
+    "xp": 80,
+    "tags": [
+      "social",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_024",
+    "title": "Teach someone a money skill",
+    "description": "Teach a friend or family member one budgeting or saving habit.",
+    "category": "lifestyle",
+    "xp": 85,
+    "sigilReward": "sig_kindred_spark",
+    "tags": [
+      "social",
+      "learning"
+    ]
+  },
+  {
+    "id": "task_lifestyle_025",
+    "title": "Switch to LED bulbs",
+    "description": "Replace your most-used bulbs with LEDs.",
+    "category": "lifestyle",
+    "xp": 120,
+    "tags": [
+      "utilities",
+      "home"
+    ]
+  },
+  {
+    "id": "task_lifestyle_026",
+    "title": "Adopt a one-in, one-out rule",
+    "description": "For every new item you buy, sell or donate one you own.",
+    "category": "lifestyle",
+    "xp": 125,
+    "tags": [
+      "behavior",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_027",
+    "title": "Celebrate wins without spending",
+    "description": "Mark milestones with free rewards: a walk, a call, a favorite home meal.",
+    "category": "lifestyle",
+    "xp": 75,
+    "tags": [
+      "behavior",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_028",
+    "title": "Make your own cleaning supplies",
+    "description": "Use vinegar, baking soda, and soap for most household cleaning.",
+    "category": "lifestyle",
+    "xp": 90,
+    "tags": [
+      "home",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_029",
+    "title": "Borrow before you buy",
+    "description": "Borrow tools, gear, or equipment from friends or a tool library before buying.",
+    "category": "lifestyle",
+    "xp": 115,
+    "tags": [
+      "social",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_030",
+    "title": "Build a 'future self' vision board",
+    "description": "Visualize what your savings will buy you in five years.",
+    "category": "lifestyle",
+    "xp": 120,
+    "sigilReward": "sig_dreamwrights_quill",
+    "tags": [
+      "goals",
+      "reflection"
+    ]
+  },
+  {
+    "id": "task_lifestyle_031",
+    "title": "Commit to a money buddy",
+    "description": "Pair up with a friend to check in on goals every week.",
+    "category": "lifestyle",
+    "xp": 80,
+    "sigilReward": "sig_kindred_spark",
+    "tags": [
+      "social",
+      "behavior"
+    ]
+  },
+  {
+    "id": "task_lifestyle_032",
+    "title": "Reduce food waste to zero for a week",
+    "description": "Plan, store, and use food so nothing gets thrown away for seven days.",
+    "category": "lifestyle",
+    "xp": 80,
+    "sigilReward": "sig_ration_rune",
+    "tags": [
+      "food",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_033",
+    "title": "Turn a hobby into income",
+    "description": "Sell crafts, photos, lessons, or services related to a hobby.",
+    "category": "lifestyle",
+    "xp": 120,
+    "sigilReward": "sig_gilded_harvest",
+    "tags": [
+      "income",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_034",
+    "title": "Practice slow fashion",
+    "description": "Buy no new clothes for a season; repair, swap, and thrift instead.",
+    "category": "lifestyle",
+    "xp": 125,
+    "sigilReward": "sig_mended_cloak",
+    "tags": [
+      "shopping",
+      "lifestyle"
+    ]
+  },
+  {
+    "id": "task_lifestyle_035",
+    "title": "Join a group savings challenge",
+    "description": "Join friends or a clan in a shared savings challenge.",
+    "category": "lifestyle",
+    "xp": 90,
+    "sigilReward": "sig_aurora_concord",
+    "tags": [
+      "social",
+      "saving"
+    ]
+  }
+]

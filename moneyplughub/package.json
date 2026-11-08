@@ -13,7 +13,8 @@
     "test": "node --test test/**/*.test.mjs",
     "realm": "node dist/pipelines/master-orchestrator.js",
     "web": "node web/server.mjs",
-    "web:dev": "node web/server.mjs --dev"
+    "web:dev": "node web/server.mjs --dev",
+    "test": "node web/test/run.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
