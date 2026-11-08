@@ -15,6 +15,7 @@
     "realm": "node dist/pipelines/master-orchestrator.js",
     "web": "node --env-file-if-exists=web/.env web/server.mjs",
     "web:dev": "node --env-file-if-exists=web/.env web/server.mjs --dev",
+    "beta": "powershell -NoProfile -ExecutionPolicy Bypass -File web/scripts/run-beta.ps1",
     "test:web": "node web/test/run.mjs"
   },
   "devDependencies": {

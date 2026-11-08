@@ -24,6 +24,9 @@ export const auth = ({ health, onDone, error = "" }) => {
           ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
           ${supported || health.googleSignIn ? "" : `<p class="err">This browser can't use passkeys here. Passkeys need a current browser and a secure (https) connection. You can still try the <button class="linkish" data-switch-mode="local">offline demo</button>.</p>`}
           ${legacy ? `<div class="panel notice"><b>You have progress from before accounts existed.</b><p class="muted">Sign in below${health.googleSignIn ? " with Google or a new passkey" : " with a new passkey"} and that progress becomes your account.</p></div>` : ""}
+          ${health.invite?.codes ? `
+          <label class="field invite-field">Invite code${health.invite.emails ? " (not needed if your Google email was invited)" : ""}<input type="text" id="invite-code" autocomplete="off" spellcheck="false" placeholder="From the person who invited you"></label>
+          <p class="muted small">Already have an account? Just sign in; you don't need the code again.</p>` : ""}
           ${health.googleSignIn ? `
           <div class="google-row">
             <button class="btn google" id="g-go" type="button">${G_ICON}<span>Continue with Google</span></button>
@@ -60,7 +63,7 @@ export const auth = ({ health, onDone, error = "" }) => {
         const btn = root.querySelector("#su-go"), name = root.querySelector("#su-name").value.trim();
         if (!name) { show("#su-err", "Add your name first."); return; }
         show("#su-err"); const label = btn.textContent; busy(btn, true, "Waiting for your passkey…");
-        try { onDone(await authApi.register({ displayName: name, claimLegacy: legacy })); }
+        try { onDone(await authApi.register({ displayName: name, claimLegacy: legacy, inviteCode: root.querySelector("#invite-code")?.value })); }
         catch (err) { show("#su-err", err.message); busy(btn, false, label); }
       });
       root.querySelector("#si-go").addEventListener("click", async e => {
@@ -79,7 +82,7 @@ export const auth = ({ health, onDone, error = "" }) => {
       });
       root.querySelector("#g-go")?.addEventListener("click", async e => {
         const btn = e.currentTarget; show("#g-err"); btn.disabled = true;
-        try { await authApi.google({ mode: "login", claimLegacy: legacy }); }
+        try { await authApi.google({ mode: "login", claimLegacy: legacy, inviteCode: root.querySelector("#invite-code")?.value }); }
         catch (err) { show("#g-err", err.message); btn.disabled = false; }
       });
       if (!health.googleSignIn) root.querySelector("#su-name").focus();

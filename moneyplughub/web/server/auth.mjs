@@ -22,7 +22,7 @@ export function readCookie(req, name) {
   return null;
 }
 
-export function createAuth({ store, config, HttpError }) {
+export function createAuth({ store, config, HttpError, invites = { required: false } }) {
   const { rpId, rpName, origins, secureCookies } = config;
   const cookie = (value, maxAgeMs) => [
     `${SESSION_COOKIE}=${value}`, "Path=/", "HttpOnly", "SameSite=Strict",
@@ -56,6 +56,9 @@ export function createAuth({ store, config, HttpError }) {
       }
       const displayName = name(body.displayName);
       if (!displayName) throw new HttpError(400, "A name is required.");
+      if (invites.required && !invites.codeOk(body.inviteCode)) {
+        throw new HttpError(403, invites.usesCodes ? "Sign-up is invite-only. Enter a valid invite code." : "Sign-up is invite-only. Use Continue with Google with the email you were invited with.");
+      }
       const pendingUserId = "u_" + randomBytes(10).toString("hex");
       const pendingHandle = randomBytes(16).toString("base64url");
       const ch = await store.createChallenge({ kind: "register", pendingUserId, pendingHandle, displayName });

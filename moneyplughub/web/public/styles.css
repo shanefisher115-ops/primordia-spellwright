@@ -394,3 +394,5 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 /* ---------- weekly ritual */
 .ritual { gap: 10px; }
 .ritual-done { color: var(--ok); font-weight: 600; font-size: 14px; }
+
+.invite-field { max-width: 360px; }

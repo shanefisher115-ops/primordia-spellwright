@@ -4,8 +4,10 @@
 //                          old-format accounts (to test migration), then runs the end-to-end suite
 //   3. google.test.mjs   - "Continue with Google" against a fake Google (fakegoogle.mjs)
 //   4. forge.test.mjs, forge.server.test.mjs - Sigil Forge rules, then forging and seals on the server
+//   5. deploy.test.mjs   - a second server configured like the Tailscale beta: invites, trusted proxy,
+//                          localhost bind, key from MPH_RECEIPT_KEY, backups
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, createPublicKey } from "node:crypto";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -17,16 +19,32 @@ const server = path.resolve(here, "../server.mjs");
 const PORT = 5191 + Math.floor(Math.random() * 500);
 const BASE = `http://localhost:${PORT}`;
 const PROVIDER = "test-provider-token";
+const CLIENT_ID = "test-client.apps.googleusercontent.com";
 
 const run = (file, args = [], env = {}) => new Promise(resolve => {
   const p = spawn(process.execPath, ["--no-warnings", path.join(here, file), ...args], { stdio: "inherit", env: { ...process.env, ...env } });
   p.on("exit", code => resolve(code ?? 1));
 });
 
+// Starts a server and waits for /api/health. Returns a stop function and the captured log.
+async function startServer(port, env) {
+  const p = spawn(process.execPath, ["--no-warnings", server, "--port", String(port)], { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const out = { log: "" };
+  p.stdout.on("data", d => { out.log += d; });
+  p.stderr.on("data", d => { out.log += d; });
+  for (let i = 0; i < 60 && !out.up; i++) {
+    try { out.up = (await fetch(`http://localhost:${port}/api/health`)).ok; } catch { await new Promise(r => setTimeout(r, 100)); }
+  }
+  out.stop = async () => { if (p.exitCode === null) { p.kill(); await new Promise(r => p.on("exit", r)); } };
+  return out;
+}
+const googleEnv = f => ({ MPH_GOOGLE_CLIENT_ID: CLIENT_ID, MPH_GOOGLE_CLIENT_SECRET: "test-secret", MPH_GOOGLE_AUTH_URL: `${f.base}/auth`, MPH_GOOGLE_TOKEN_URL: `${f.base}/token`, MPH_GOOGLE_JWKS_URL: `${f.base}/certs` });
+
 let failed = 0;
 failed += await run("balance.test.mjs") ? 1 : 0;
 failed += await run("forge.test.mjs") ? 1 : 0;
 
+// ---------- main server: open sign-up, two old-format accounts to migrate
 const data = await mkdtemp(path.join(os.tmpdir(), "mph-test-"));
 await mkdir(path.join(data, "users"));
 const legacyState = {
@@ -43,36 +61,41 @@ await writeFile(path.join(data, "index.json"), JSON.stringify({
   refs: Object.fromEntries(legacy.map(([id, ref]) => [ref, id])),
 }));
 
-const CLIENT_ID = "test-client.apps.googleusercontent.com";
 const fake = await startFakeGoogle({ clientId: CLIENT_ID, clientSecret: "test-secret", redirectUri: `${BASE}/api/auth/google/callback` });
-
-const srv = spawn(process.execPath, ["--no-warnings", server, "--port", String(PORT)], {
-  env: {
-    ...process.env, MPH_DATA_DIR: data, MPH_PROVIDER_TOKEN: PROVIDER, MPH_RATE_AUTH: "1000",
-    MPH_GOOGLE_CLIENT_ID: CLIENT_ID, MPH_GOOGLE_CLIENT_SECRET: "test-secret",
-    MPH_GOOGLE_AUTH_URL: `${fake.base}/auth`, MPH_GOOGLE_TOKEN_URL: `${fake.base}/token`, MPH_GOOGLE_JWKS_URL: `${fake.base}/certs`,
-  },
-  stdio: ["ignore", "pipe", "pipe"],
-});
-let log = "";
-srv.stdout.on("data", d => { log += d; });
-srv.stderr.on("data", d => { log += d; });
+const main = await startServer(PORT, { MPH_DATA_DIR: data, MPH_PROVIDER_TOKEN: PROVIDER, MPH_RATE_AUTH: "1000", ...googleEnv(fake) });
 try {
-  let up = false;
-  for (let i = 0; i < 50 && !up; i++) {
-    try { up = (await fetch(`${BASE}/api/health`)).ok; } catch { await new Promise(r => setTimeout(r, 100)); }
-  }
-  if (!up) { console.log("Server didn't start:\n" + log); failed++; }
+  if (!main.up) { console.log("Server didn't start:\n" + main.log); failed++; }
   else {
     failed += await run("server.test.mjs", [BASE, PROVIDER, data]) ? 1 : 0;
     failed += await run("google.test.mjs", [BASE, fake.base, CLIENT_ID]) ? 1 : 0;
     failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
   }
 } finally {
-  srv.kill();
+  await main.stop();
   await fake.close();
-  await new Promise(r => srv.on("exit", r));
   await rm(data, { recursive: true, force: true });
 }
+
+// ---------- second server, configured like the closed beta behind Tailscale Funnel
+const PORT2 = PORT + 1, BASE2 = `http://localhost:${PORT2}`;
+const data2 = await mkdtemp(path.join(os.tmpdir(), "mph-beta-"));
+const backups = path.join(data2, "backups");
+const pem = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" });
+const keyX = createPublicKey(pem).export({ format: "jwk" }).x;
+const fake2 = await startFakeGoogle({ clientId: CLIENT_ID, clientSecret: "test-secret", redirectUri: `${BASE2}/api/auth/google/callback` });
+const beta = await startServer(PORT2, {
+  MPH_DATA_DIR: path.join(data2, "data"), MPH_HOST: "127.0.0.1", MPH_TRUST_PROXY: "1", MPH_RATE_AUTH: "1000",
+  MPH_INVITE_CODES: "Beta-Tide-7, second-code", MPH_ALLOWED_EMAILS: "invited@example.com",
+  MPH_BACKUP_DIR: backups, MPH_RECEIPT_KEY: Buffer.from(pem).toString("base64"), ...googleEnv(fake2),
+});
+try {
+  if (!beta.up) { console.log("Beta server didn't start:\n" + beta.log); failed++; }
+  else failed += await run("deploy.test.mjs", [BASE2, fake2.base, CLIENT_ID, backups, keyX]) ? 1 : 0;
+} finally {
+  await beta.stop();
+  await fake2.close();
+  await rm(data2, { recursive: true, force: true });
+}
+
 console.log(failed ? `\n${failed} suite(s) failed` : "\nAll suites passed");
 process.exit(failed ? 1 : 0);

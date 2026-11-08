@@ -22,7 +22,7 @@ const b64u = b => Buffer.from(b).toString("base64url");
 
 export class TokenError extends Error {}
 
-export function createGoogle({ store, auth, config, HttpError, readCookie }) {
+export function createGoogle({ store, auth, config, HttpError, readCookie, invites = { required: false, codeOk: () => false, emailOk: () => false } }) {
   const { clientId, clientSecret, redirectUri, endpoints, secureCookies } = config;
   const enabled = Boolean(clientId && clientSecret);
 
@@ -96,7 +96,8 @@ export function createGoogle({ store, auth, config, HttpError, readCookie }) {
       const browserToken = randomBytes(24).toString("base64url");
       const codeVerifier = b64u(randomBytes(48));
       const nonce = b64u(randomBytes(24));
-      const state = await store.createOAuthState({ browserHash: b64u(sha256(browserToken)), codeVerifier, nonce, mode, userId, legacyUserId });
+      const inviteOk = mode === "login" && invites.codeOk(body.inviteCode);
+      const state = await store.createOAuthState({ browserHash: b64u(sha256(browserToken)), codeVerifier, nonce, mode, userId, legacyUserId, inviteOk });
       res.setHeader("Set-Cookie", cookie(browserToken, 600));
       const url = new URL(endpoints.auth);
       for (const [k, v] of Object.entries({
@@ -153,6 +154,8 @@ export function createGoogle({ store, auth, config, HttpError, readCookie }) {
       return backWithSession(res, "?claimed=1");
     }
     let userId = owner;
+    // Invite-only beta: a new account needs a valid code from the start step or an invited (verified) email.
+    if (!userId && invites.required && !(row.invite_ok || invites.emailOk(identity.email))) return back("?authError=invite");
     if (!userId) {
       userId = "u_" + randomBytes(10).toString("hex");
       const displayName = String(claims.given_name || claims.name || "Player").trim().replace(/\s+/g, " ").slice(0, 32) || "Player";

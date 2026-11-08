@@ -37,6 +37,7 @@ import { createAuthority, HttpError, sigilSealer } from "./server/authority.mjs"
 import { verifySigil } from "./public/js/seal.js";
 import { createAuth, readCookie } from "./server/auth.mjs";
 import { createGoogle } from "./server/google.mjs";
+import { invitePolicy } from "./server/invites.mjs";
 import { verifyReceipt, auditEvents } from "./server/receipts.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -46,6 +47,10 @@ const DATA = process.env.MPH_DATA_DIR ? path.resolve(process.env.MPH_DATA_DIR) :
 const arg = name => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : undefined; };
 const PORT = Number(arg("--port") || process.env.PORT || 5179);
 const DEV = process.argv.includes("--dev");
+const HOST = process.env.MPH_HOST || undefined; // 127.0.0.1 behind a local tunnel, so only the tunnel can reach the app
+const TRUST_PROXY = process.env.MPH_TRUST_PROXY === "1";
+const BACKUP_DIR = process.env.MPH_BACKUP_DIR ? path.resolve(process.env.MPH_BACKUP_DIR) : null;
+const BACKUP_KEEP = Math.max(1, Number(process.env.MPH_BACKUP_KEEP || 14));
 const ORIGINS = (process.env.MPH_ORIGIN || `http://localhost:${PORT}`).split(",").map(s => s.trim().replace(/\/$/, "")).filter(Boolean);
 const RP_ID = process.env.MPH_RP_ID || new URL(ORIGINS[0]).hostname;
 const SECURE = ORIGINS[0].startsWith("https://");
@@ -82,9 +87,10 @@ const keys = await loadKeys(DATA);
 const store = await openStore(DATA);
 const authority = createAuthority({ store, keys, loadContent, dev: DEV });
 const sealer = sigilSealer(keys);
-const auth = createAuth({ store, HttpError, config: { rpId: RP_ID, rpName: "MoneyPlugHub", origins: ORIGINS, secureCookies: SECURE } });
+const invites = invitePolicy();
+const auth = createAuth({ store, HttpError, invites, config: { rpId: RP_ID, rpName: "MoneyPlugHub", origins: ORIGINS, secureCookies: SECURE } });
 const google = createGoogle({
-  store, auth, HttpError, readCookie,
+  store, auth, HttpError, readCookie, invites,
   config: {
     clientId: process.env.MPH_GOOGLE_CLIENT_ID, clientSecret: process.env.MPH_GOOGLE_CLIENT_SECRET,
     redirectUri: `${ORIGINS[0]}/api/auth/google/callback`, secureCookies: SECURE,
@@ -115,7 +121,17 @@ function rateLimit(key, max, windowMs = 60_000) {
   list.push(now); hits.set(key, list);
 }
 setInterval(() => { const now = Date.now(); for (const [k, l] of hits) if (!l.some(t => now - t < 60_000)) hits.delete(k); }, 60_000).unref();
-const ip = req => req.socket.remoteAddress || "unknown";
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+// Behind a local reverse proxy (Tailscale Funnel) every request arrives from 127.0.0.1, so per-IP
+// limits would lump all users together. With MPH_TRUST_PROXY=1, and only for loopback peers, use the
+// last X-Forwarded-For entry: the one the proxy appended. Earlier entries come from the client and
+// can be forged.
+const ip = req => {
+  const peer = req.socket.remoteAddress || "unknown";
+  if (!TRUST_PROXY || !LOOPBACK.has(peer)) return peer;
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",").map(x => x.trim()).filter(Boolean);
+  return fwd.length ? fwd[fwd.length - 1] : peer;
+};
 const safeEqual = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
 function resolveSafe(root, urlPath) {
   const target = path.resolve(root, "." + urlPath);
@@ -136,7 +152,7 @@ async function api(req, res, pathname) {
   const route = `${method} ${pathname}`;
 
   if (route === "GET /api/health") {
-    return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: DEV, rpId: RP_ID, googleSignIn: google.enabled });
+    return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: DEV, rpId: RP_ID, googleSignIn: google.enabled, invite: { codes: invites.usesCodes, emails: invites.usesEmails } });
   }
   if (route === "GET /.well-known/mph-receipt-keys.json") {
     return send(res, 200, { keys: [{ keyId: keys.keyId, alg: "Ed25519", use: "achievement-receipts", createdAt: keys.createdAt, jwk: keys.publicJwk }] });
@@ -215,6 +231,29 @@ async function staticFile(res, pathname) {
   res.end(body);
 }
 
+// ---------- backups (MPH_BACKUP_DIR): a consistent snapshot every 24 hours, newest MPH_BACKUP_KEEP kept
+async function backupIfDue() {
+  if (!BACKUP_DIR) return;
+  try {
+    await fs.mkdir(BACKUP_DIR, { recursive: true });
+    const snaps = (await fs.readdir(BACKUP_DIR)).filter(f => /^moneyplughub-\d{8}-\d{6}\.db$/.test(f)).sort();
+    const newest = snaps.length ? (await fs.stat(path.join(BACKUP_DIR, snaps.at(-1)))).mtimeMs : 0;
+    if (Date.now() - newest < 24 * 3600e3) return;
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+    const name = `moneyplughub-${stamp}.db`;
+    await store.backup(path.join(BACKUP_DIR, name));
+    // The signing key is needed to verify old receipts; back it up too unless it lives in a secret.
+    if (keys.file) await fs.copyFile(keys.file, path.join(BACKUP_DIR, "keys.json"));
+    snaps.push(name);
+    for (const old of snaps.slice(0, Math.max(0, snaps.length - BACKUP_KEEP))) await fs.rm(path.join(BACKUP_DIR, old), { force: true });
+    console.log(`Backup written: ${path.join(BACKUP_DIR, name)}`);
+  } catch (err) {
+    console.error("Backup failed:", err.message);
+  }
+}
+await backupIfDue();
+setInterval(backupIfDue, 3600e3).unref();
+
 createServer(async (req, res) => {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   try {
@@ -226,9 +265,11 @@ createServer(async (req, res) => {
     else if (err instanceof ConflictError) send(res, 409, { error: err.message });
     else { console.error(err); send(res, 500, { error: "Something went wrong on the server." }); }
   }
-}).listen(PORT, () => {
+}).listen(PORT, HOST, () => {
   console.log(`MoneyPlugHub web app: ${ORIGINS[0]} (${authority.environment}, passkey rp id "${RP_ID}")`);
-  console.log(`Receipt signing key: ${keys.keyId}`);
+  console.log(`Receipt signing key: ${keys.keyId} (${keys.source === "env" ? "from MPH_RECEIPT_KEY" : keys.file})`);
+  console.log(invites.required ? `Invite-only sign-up (${[invites.usesCodes && "invite codes", invites.usesEmails && "allowed emails"].filter(Boolean).join(" + ")})` : "Open sign-up. Set MPH_INVITE_CODES or MPH_ALLOWED_EMAILS for a closed beta.");
+  if (HOST) console.log(`Listening on ${HOST}:${PORT} only${TRUST_PROXY ? ", trusting the local proxy's X-Forwarded-For" : ""}`);
   if (DEV && !process.env.MPH_PROVIDER_TOKEN) console.log(`Dev provider token (x-provider-token): ${PROVIDER_TOKEN}`);
   if (!PROVIDER_TOKEN) console.log("Provider evidence endpoint is off. Set MPH_PROVIDER_TOKEN to enable it.");
   console.log(google.enabled ? `Google sign-in on (redirect URI ${ORIGINS[0]}/api/auth/google/callback)` : "Google sign-in off. Set MPH_GOOGLE_CLIENT_ID and MPH_GOOGLE_CLIENT_SECRET to enable it.");

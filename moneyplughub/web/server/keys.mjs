@@ -4,10 +4,17 @@ import { generateKeyPairSync, createPrivateKey, createPublicKey, createHash, sig
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-export async function loadKeys(dataDir) {
+// MPH_RECEIPT_KEY (a PKCS#8 PEM, or that PEM base64-encoded so it fits on one line) takes the key
+// from a secret instead of the data folder, so it isn't lost or copied along with the database.
+// Make one with: node -e "const{generateKeyPairSync:g}=require('crypto');console.log(Buffer.from(g('ed25519').privateKey.export({type:'pkcs8',format:'pem'})).toString('base64'))"
+export async function loadKeys(dataDir, { envKey = process.env.MPH_RECEIPT_KEY } = {}) {
   const file = path.join(dataDir, "keys.json");
   let stored;
-  try {
+  if (envKey) {
+    // A PEM pasted into an env file often has literal "\n" sequences instead of line breaks.
+    const pem = envKey.includes("BEGIN") ? envKey.replace(/\\n/g, "\n") : Buffer.from(envKey, "base64").toString("utf8");
+    stored = { privateKeyPem: pem, createdAt: "from MPH_RECEIPT_KEY", source: "env" };
+  } else try {
     stored = JSON.parse(await fs.readFile(file, "utf8"));
   } catch {
     const { privateKey } = generateKeyPairSync("ed25519");
@@ -21,6 +28,8 @@ export async function loadKeys(dataDir) {
   const keyId = "mph-receipts-" + createHash("sha256").update(spki).digest("hex").slice(0, 12);
   return {
     keyId,
+    source: stored.source || "file",
+    file: stored.source === "env" ? null : file,
     createdAt: stored.createdAt,
     publicJwk: publicKey.export({ format: "jwk" }),
     sign: message => sign(null, Buffer.from(message, "utf8"), privateKey).toString("base64url"),

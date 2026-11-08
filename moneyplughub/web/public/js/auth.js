@@ -72,9 +72,9 @@ export const legacyToken = () => { try { return localStorage.getItem(LEGACY_TOKE
 
 export const authApi = {
   me: () => call("GET", "/api/auth/me"),
-  async register({ displayName, claimLegacy }) {
+  async register({ displayName, claimLegacy, inviteCode }) {
     const legacy = claimLegacy ? legacyToken() : null;
-    const { challengeId, publicKey } = await call("POST", "/api/auth/register/options", { displayName, legacyToken: legacy || undefined });
+    const { challengeId, publicKey } = await call("POST", "/api/auth/register/options", { displayName, legacyToken: legacy || undefined, inviteCode: inviteCode || undefined });
     const credential = await createCredential(publicKey);
     const out = await call("POST", "/api/auth/register/verify", { challengeId, credential, nickname: deviceName() });
     if (out.claimed) { try { localStorage.removeItem(LEGACY_TOKEN_KEY); } catch { /* ignore */ } }
@@ -92,9 +92,9 @@ export const authApi = {
   removePasskey: id => call("POST", "/api/auth/passkeys/remove", { id }),
   newRecoveryCodes: () => call("POST", "/api/auth/recovery-codes"),
   // "Continue with Google": the server returns Google's sign-in URL and the browser goes there.
-  async google({ mode = "login", claimLegacy = false } = {}) {
+  async google({ mode = "login", claimLegacy = false, inviteCode } = {}) {
     const legacy = claimLegacy ? legacyToken() : null;
-    const { url } = await call("POST", "/api/auth/google/start", { mode, legacyToken: legacy || undefined });
+    const { url } = await call("POST", "/api/auth/google/start", { mode, legacyToken: legacy || undefined, inviteCode: inviteCode || undefined });
     location.assign(url);
   },
   unlinkGoogle: () => call("POST", "/api/auth/google/unlink"),
@@ -112,4 +112,5 @@ export const AUTH_ERRORS = {
   "already-linked": "This account already has a Google sign-in linked.",
   "signed-out": "You were signed out before Google finished. Sign in and try again.",
   disabled: "Google sign-in isn't set up on this server.",
+  invite: "This beta is invite-only. Enter your invite code before continuing, or use the Google account you were invited with.",
 };

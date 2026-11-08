@@ -6,3 +6,7 @@ __pycache__/
 web/.data/
 web/.env
 !web/.env.example
+web/.env.beta
+!web/.env.beta.example
+web/.data-beta/
+web/logs/

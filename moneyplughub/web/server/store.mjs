@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS oauth_states (   -- pending "Continue with Google" ro
   mode TEXT NOT NULL,                        -- login | link
   user_id TEXT,                              -- link: the signed-in user who started it
   legacy_user_id TEXT,                       -- login: an old device account to claim
+  invite_ok INTEGER NOT NULL DEFAULT 0,      -- a valid invite code came with this sign-in
   expires_at INTEGER NOT NULL
 );
 `;
@@ -97,6 +98,9 @@ export async function openStore(dataDir, { sessionTtlMs = 30 * 86400e3 } = {}) {
   await fs.mkdir(dataDir, { recursive: true });
   const db = new DatabaseSync(path.join(dataDir, "moneyplughub.db"));
   db.exec(SCHEMA);
+  // Columns added after the first release of a table.
+  const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
+  if (!hasColumn("oauth_states", "invite_ok")) db.exec("ALTER TABLE oauth_states ADD COLUMN invite_ok INTEGER NOT NULL DEFAULT 0");
   const q = sql => db.prepare(sql);
   const tx = fn => { db.exec("BEGIN IMMEDIATE"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } };
 
@@ -234,13 +238,15 @@ export async function openStore(dataDir, { sessionTtlMs = 30 * 86400e3 } = {}) {
     // ---------- legacy device tokens from the anonymous-account era (claimable once)
     async legacyUser(token) { return q("SELECT user_id FROM legacy_tokens WHERE token_hash = ?").get(sha256(token || ""))?.user_id || null; },
     async dropLegacyTokens(userId) { q("DELETE FROM legacy_tokens WHERE user_id = ?").run(userId); },
+    // Consistent snapshot of the whole database into one file (safe while the server runs).
+    async backup(destFile) { db.exec(`VACUUM INTO '${String(destFile).replace(/'/g, "''")}'`); },
     async renameUser(userId, displayName) { q("UPDATE users SET display_name = ? WHERE id = ?").run(displayName, userId); },
 
     // ---------- external identities (Google)
-    async createOAuthState({ browserHash, codeVerifier, nonce, mode, userId = null, legacyUserId = null }) {
+    async createOAuthState({ browserHash, codeVerifier, nonce, mode, userId = null, legacyUserId = null, inviteOk = false }) {
       const state = randomBytes(24).toString("base64url");
-      q("INSERT INTO oauth_states (state, browser_hash, code_verifier, nonce, mode, user_id, legacy_user_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(state, browserHash, codeVerifier, nonce, mode, userId, legacyUserId, now() + 10 * 60e3);
+      q("INSERT INTO oauth_states (state, browser_hash, code_verifier, nonce, mode, user_id, legacy_user_id, invite_ok, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(state, browserHash, codeVerifier, nonce, mode, userId, legacyUserId, inviteOk ? 1 : 0, now() + 10 * 60e3);
       return state;
     },
     async takeOAuthState(state) {
