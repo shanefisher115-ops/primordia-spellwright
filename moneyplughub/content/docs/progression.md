@@ -5,20 +5,20 @@ Data: [`data/xp-curve.json`](../data/xp-curve.json), [`data/progression.json`](.
 ## XP curve (levels 1 → 100)
 
 ```
-xpToNext(L) = round_to_nearest_10( 25 · L^1.2 + 75 )
+xpToNext(L) = round_to_nearest_10( 120 + 24 · L )
 ```
 
 | Level | XP to next | Cumulative XP at level |
 |---|---|---|
-| 1 | 100 | 0 |
-| 10 | 470 | 2,280 |
-| 25 | 1,260 | 14,740 |
-| 50 | 2,810 | 64,460 |
-| 75 | 4,520 | 154,950 |
-| 99 | 6,280 | 283,490 |
-| 100 | — (max) | 289,770 |
+| 1 | 140 | 0 |
+| 10 | 360 | 2,160 |
+| 25 | 720 | 10,080 |
+| 50 | 1,320 | 35,280 |
+| 75 | 1,920 | 75,480 |
+| 99 | 2,500 | 128,180 |
+| 100 | — (max) | 130,680 |
 
-Steady play (about 4 tasks a day) reaches level 50 in roughly a year and level 100 in about 3–4 years, including achievement XP. See [Bonus XP and the reserve](#bonus-xp-and-the-reserve). The table in `xp-curve.json` lists `xpToNext`, `cumulativeXp`, `title`, `tier` and `rewards` for all 100 levels.
+The curve is linear on purpose. A steep curve made late levels take 3–5 weeks each while daily XP stayed flat, so progress felt stalled. See [Pacing targets](#pacing-targets) for what the curve is tuned to. The table in `xp-curve.json` lists `xpToNext`, `cumulativeXp`, `title`, `tier` and `rewards` for all 100 levels.
 
 ## Tiers, titles and unlocks
 
@@ -78,16 +78,40 @@ The rules are in `progression.json#bonusXp` and enforced by `web/test/balance.te
 
 | Scenario | Result |
 |---|---|
-| A new player's first verified deposit of $6,500 | +1 level at most. About 1,800 XP is banked and paid out over the next ~45 tasks. |
-| 30 days at 4 tasks a day, with a $400 deposit each month | about level 17 |
-| 90 days | about level 29 |
-| 365 days | about level 53, with tasks providing ~74% of all XP |
+| A new player's first verified deposit of $6,500 | +1 level at most. The rest is banked and paid out over the following tasks. |
+
+## Weekly ritual
+
+Every week (Monday to Sunday, rolling over at 04:00 like streak days) there's one ritual: **complete 5 tasks across 3 categories**. It shows on the Today screen.
+
+- **Reward:** bonus XP equal to 10% of what your current level needs (at least 50), so it stays meaningful at every level, plus 150 sigil XP for each equipped sigil.
+- **Forge charges:** every 4th completed ritual earns a forge charge, on top of the one every 5 levels.
+- **Pays once per week.** The reward is bonus XP, so the per-action cap and reserve apply.
+
+Rules: `progression.json#weeklyRitual`.
+
+## Pacing targets
+
+Measured by simulating two players for three years with the real rules, and enforced by `web/test/balance.test.mjs` over two years:
+
+| | Dedicated (4 tasks/day, 95% of days) | Casual (2 tasks/day, 60% of days) |
+|---|---|---|
+| Level after 30 days / 1 year / 2 years | 20 / 75 / 100 | 11 / 43 / 63 |
+| Days per level | 2–8 up to level 81, about 12 near the top | 8–20 |
+| New moments per week, months 4–24 (level-ups, achievements, sigils, rituals, forge charges) | 1.6 | 1.25 |
+| Longest stretch with nothing new | 11 days | 16 days (26 in year 3) |
+| Share of XP from tasks | 64% | 58% |
+| Weekly rituals completed in year 1 | 51 | 40 |
+
+Before this tuning, the same players waited up to 24 and 35 days per level, and went up to 36 and 70 days with nothing new.
+
+**Known gap:** dedicated players reach level 100 in about two years. Prestige (reset to level 1 with a permanent XP multiplier) is designed in `progression.json#prestigeSystem` but not built yet. Until it is, play after level 100 has only achievements and rituals to look forward to.
 
 ## Streak system
 
 - A day counts if at least one task is completed. Days roll over at 04:00 local time.
-- Milestone bonuses at 3, 7, 14, 30, 60, 90, 180 and 365 days.
-- **Shields:** a streak shield at 7, 30, 90 and 180 days (hold 2) auto-covers a missed day. A golden shield at 365 covers up to 3 consecutive days.
+- Milestone bonuses at 3, 7, 14, 30, 60, 90, 180, 365, 500, 730 and 1,000 days.
+- **Shields:** a streak shield at 7, 30, 90, 180 and 500 days (hold 2) auto-covers a missed day. A golden shield at 365, 730 and 1,000 days covers up to 3 consecutive days (hold 1).
 - **Rest days:** up to 4 pre-scheduled per month. They're neutral.
 - **On break:** the current streak resets and the longest is kept. A **comeback** within 2 days of breaking a 14+ day streak grants a +10% bonus for 3 days and Ashen Phoenix progress.
 

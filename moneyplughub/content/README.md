@@ -15,7 +15,7 @@ This directory holds the **content layer only**: data, schemas, API and MCP cont
 | Path | What it is | Size |
 |---|---|---|
 | [`data/tasks.json`](data/tasks.json) | Task library | 211 tasks across 6 categories |
-| [`data/achievements.json`](data/achievements.json) | Achievement library | 121 achievements, 7 types, 5 rarities |
+| [`data/achievements.json`](data/achievements.json) | Achievement library | 144 achievements, 7 types, 5 rarities |
 | [`data/sigils.json`](data/sigils.json) | Sigil library, sealed | 52 sigils across 9 families |
 | [`data/xp-curve.json`](data/xp-curve.json) | XP curve, levels 1-100, titles, rewards, tier unlocks | 100 levels, 10 tiers |
 | [`data/progression.json`](data/progression.json) | Streaks, mastery, prestige, identity classes, paths, lineage, referral tiers | |

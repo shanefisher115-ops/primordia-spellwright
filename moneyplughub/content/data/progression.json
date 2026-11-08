@@ -36,6 +36,16 @@
     "ladders": "Achievements written as '<path> >= <number>' with the same path form a ladder (e.g. $50 ... $50,000 saved). When several rungs unlock in the same action, all unlock and get receipts, but only the highest rung pays XP.",
     "targets": "A year of steady play (4 tasks a day) reaches about level 50; tasks are at least 65% of lifetime XP; one large verified deposit raises at most one level. Checked by web/test/balance.test.mjs."
   },
+  "weeklyRitual": {
+    "description": "A guaranteed weekly goal. Weeks run Monday to Sunday and roll over at 04:00 local time, like streak days.",
+    "tasks": 5,
+    "categories": 3,
+    "rewardShareOfLevel": 0.1,
+    "minRewardXp": 50,
+    "sigilXpToEquipped": 150,
+    "forgeChargeEvery": 4,
+    "notes": "The XP reward is 10% of the XP the current level needs, so it stays meaningful at every level. It is bonus XP, so the per-action cap and reserve apply. Every 4th completed ritual earns a forge charge."
+  },
   "streakSystem": {
     "definition": "A streak day is any local calendar day with at least one completed task. The day boundary is 04:00 in the user's timezone, so late-night completions count for the previous day.",
     "rewards": [
@@ -74,6 +84,21 @@
       {
         "days": 365,
         "bonusXp": 5000,
+        "grant": "goldenShield"
+      },
+      {
+        "days": 500,
+        "bonusXp": 2500,
+        "grant": "streakShield"
+      },
+      {
+        "days": 730,
+        "bonusXp": 4000,
+        "grant": "goldenShield"
+      },
+      {
+        "days": 1000,
+        "bonusXp": 6000,
         "grant": "goldenShield"
       }
     ],

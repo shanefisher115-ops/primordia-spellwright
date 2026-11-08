@@ -131,6 +131,7 @@ export const today = game => {
         <div class="today-grid">
           <div class="panel"><div class="panel-head"><h2>Today's board</h2><span class="count" id="board-note"></span></div><div class="task-grid" id="board"></div><div id="done-today"></div></div>
           <div class="side">
+            <div class="panel ritual" id="ritual"></div>
             <div class="panel"><div class="panel-head"><h2>Equipped sigils</h2><a href="#/sigils" class="back">Collection</a></div><div class="equipped" id="equipped"></div></div>
             <div class="panel"><h2>Recent</h2><ul class="feed" id="feed"></ul></div>
           </div>
@@ -173,6 +174,17 @@ export const today = game => {
         </article>`).join("") || `<p class="empty">You've cleared the board. Browse the <a href="#/tasks">task library</a> for more.</p>`;
       const extra = doneToday.filter(t => !tasks.includes(t));
       root.querySelector("#done-today").innerHTML = extra.length ? `<p class="muted" style="font-size:13.5px">Also done today: ${extra.map(t => esc(t.title)).join(", ")}</p>` : "";
+
+      const rt = game.ritualStatus();
+      const share = (a, b) => Math.min(100, Math.round(100 * a / b));
+      root.querySelector("#ritual").innerHTML = `
+        <div class="panel-head"><h2>Weekly ritual</h2><span class="count">${rt.done ? "done" : rt.daysLeft <= 1 ? "ends tonight" : `${rt.daysLeft} days left`}</span></div>
+        ${rt.done
+          ? `<p class="ritual-done">Complete for this week. A new ritual starts Monday.</p>`
+          : `<p class="muted" style="font-size:13.5px">Complete ${rt.tasksNeeded} tasks across ${rt.categoriesNeeded} categories this week.</p>
+             <div class="req"><div class="lbl"><span>Tasks</span><b>${Math.min(rt.tasks, rt.tasksNeeded)} / ${rt.tasksNeeded}</b></div><div class="bar"><i style="width:${share(rt.tasks, rt.tasksNeeded)}%"></i></div></div>
+             <div class="req"><div class="lbl"><span>Categories</span><b>${Math.min(rt.categories, rt.categoriesNeeded)} / ${rt.categoriesNeeded}</b></div><div class="bar"><i style="width:${share(rt.categories, rt.categoriesNeeded)}%"></i></div></div>`}
+        <p class="muted" style="font-size:12.5px">Reward: ${fmt(rt.reward)} XP and sigil XP for your equipped sigils.${rt.chargeIn === 1 && !rt.done ? " This one also earns a forge charge." : ` A forge charge every 4 rituals (${rt.completed % 4}/4).`}</p>`;
 
       const eq = Object.values(st.equipped);
       root.querySelector("#equipped").innerHTML = eq.length ? eq.map(id => {

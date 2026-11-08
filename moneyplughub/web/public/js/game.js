@@ -71,7 +71,8 @@ function freshState() {
     evidence: [],    // { at, kind, amount?, account?, what?, source, ref } - written only by the server from a linked-account provider
     receipts: {},    // achievement id -> signed receipt (server mode only)
     forged: {},      // usig id -> sigil forged by this player (sealed by the server in verified play)
-    forge: { spent: 0 },
+    forge: { spent: 0, bonusCharges: 0 },
+    ritual: { week: null, done: false, completed: 0 }, // weekly ritual (progression.json#weeklyRitual)
     sigils: {},      // id -> { acquiredAt, sigilXp, stage, version, invocations, lastInvokedAt, source }
     equipped: {},    // family -> sigil id
     achievements: {},// id -> unlockedAt
@@ -103,6 +104,8 @@ export function createGame(content, opts = {}) {
   state.receipts ||= {};
   state.forged ||= {};
   state.forge ||= { spent: 0 };
+  state.forge.bonusCharges ||= 0;
+  state.ritual ||= { week: null, done: false, completed: 0 };
 
   const save = () => storage.save(state);
   const emit = () => { save(); listeners.forEach(fn => fn(state)); };
@@ -325,6 +328,8 @@ export function createGame(content, opts = {}) {
           invocations: Object.values(state.sigils).reduce((a, o) => a + o.invocations, 0),
           familyComplete,
         },
+        rituals: { completed: state.ritual.completed },
+        activeDays: new Set(state.completions.map(c => c.day)).size,
         lineage: { activeReferrals: 0, depth: 0, descendantsAtLevel: () => 0, descendantsWithRarity: () => 0, clanGoalsCompleted: 0 },
       },
       profile: {
@@ -411,6 +416,37 @@ export function createGame(content, opts = {}) {
     return { ...result, notices };
   }
 
+  // ---------- weekly ritual (progression.json#weeklyRitual)
+  // Weeks run Monday to Sunday on streak days (which roll over at 04:00).
+  const RITUAL = C.progression.weeklyRitual;
+  const weekOf = key => Math.floor((dayNum(key) + 3) / 7); // day 0 (1970-01-01) was a Thursday
+  function ritualStatus() {
+    const week = weekOf(today());
+    const done = state.completions.filter(c => weekOf(c.day) === week);
+    const categories = new Set(done.map(c => C.taskById[c.taskId]?.category).filter(Boolean));
+    const nextMonday = (week + 1) * 7 - 3;
+    return {
+      week, tasks: done.length, tasksNeeded: RITUAL.tasks, categories: categories.size, categoriesNeeded: RITUAL.categories,
+      done: state.ritual.week === week && state.ritual.done, completed: state.ritual.completed,
+      daysLeft: nextMonday - dayNum(today()), reward: ritualReward(), chargeIn: RITUAL.forgeChargeEvery - (state.ritual.completed % RITUAL.forgeChargeEvery),
+    };
+  }
+  function ritualReward() {
+    const need = levelInfo().xpToNext || C.xp.levels[C.xp.levels.length - 2].xpToNext;
+    return Math.max(RITUAL.minRewardXp, Math.round((need * RITUAL.rewardShareOfLevel) / 10) * 10);
+  }
+  function checkRitual(notices) {
+    const r = ritualStatus();
+    if (r.done || r.tasks < r.tasksNeeded || r.categories < r.categoriesNeeded) return;
+    state.ritual = { week: r.week, done: true, completed: state.ritual.completed + 1 };
+    const xp = payBonus(r.reward);
+    for (const id of Object.values(state.equipped)) addSigilXp(id, RITUAL.sigilXpToEquipped);
+    const charge = state.ritual.completed % RITUAL.forgeChargeEvery === 0;
+    if (charge) state.forge.bonusCharges += 1;
+    logEvent("ritual.completed", { week: r.week, count: state.ritual.completed });
+    notices.push({ kind: "streak", text: `Weekly ritual complete!${bonusText(xp)} Equipped sigils gained ${RITUAL.sigilXpToEquipped} sigil XP.${charge ? " You earned a forge charge." : ""}` });
+  }
+
   // ---------- recommendations
   function board() {
     const d = today();
@@ -435,7 +471,7 @@ export function createGame(content, opts = {}) {
     content: C,
     get state() { return state; },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
+    ritualStatus, now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
     owned, slots, evolution, displayName, sigil, allSigils: () => [...C.sigils, ...Object.values(state.forged)], unlockLevel, tierOf, board, countsByCategory, FAMILY_TAGS,
     identityPath() {
       const totals = {};
@@ -481,6 +517,7 @@ export function createGame(content, opts = {}) {
         if (fromReserve) { state.xp.reserve -= fromReserve; state.xp.lifetime += fromReserve; }
         logEvent("task.completed", { id: taskId, category: task.category });
         routeSigilXp(task, awarded);
+        checkRitual(notices);
         if (task.sigilReward) {
           if (firstTime) grantSigil(task.sigilReward, taskId, notices);
           else addSigilXp(task.sigilReward, 50);
@@ -579,7 +616,7 @@ export function createGame(content, opts = {}) {
 
     // ---------- Sigil Forge (forge.js, docs/sigil-forge.md)
     forgeStatus() {
-      const earned = Forge.chargesEarned(level(), C.xp);
+      const earned = Forge.chargesEarned(level(), C.xp) + state.forge.bonusCharges;
       const count = Object.keys(state.forged).length;
       return { unlocked: level() >= Forge.FORGE_MIN_LEVEL, minLevel: Forge.FORGE_MIN_LEVEL, earned, spent: state.forge.spent, available: Math.max(0, earned - state.forge.spent), count, max: Forge.MAX_FORGED };
     },

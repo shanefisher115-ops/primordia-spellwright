@@ -390,3 +390,7 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .forged-intent { gap: 6px; }
 .forged-intent .intent { font-family: var(--display); font-size: 18px; }
 @media (max-width: 980px) { .forge-layout { grid-template-columns: minmax(0, 1fr); } .forge-preview { position: static; order: -1; } .forge-glyph svg { width: 150px; height: 150px; } }
+
+/* ---------- weekly ritual */
+.ritual { gap: 10px; }
+.ritual-done { color: var(--ok); font-weight: 600; font-size: 14px; }

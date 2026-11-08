@@ -2,10 +2,10 @@
   "$schema": "../schemas/xp-curve.schema.json",
   "version": "2.0.0",
   "formula": {
-    "xpToNext": "round_to_nearest_10(25 * level^1.2 + 75)",
+    "xpToNext": "round_to_nearest_10(120 + 24 * level)",
     "maxLevel": 100,
-    "totalXpToMax": 289770,
-    "pacingNote": "Steady play (about 4 tasks a day, ~150-200 task XP/day plus bonus XP) reaches level 50 (64,460 XP) in about a year and level 100 (289,770 XP) in about 3-4 years. Bonus XP pacing: progression.json#bonusXp."
+    "totalXpToMax": 130680,
+    "pacingNote": "Linear curve so late levels stay within reach: a dedicated player (about 180 XP a day) levels every 2-3 days early, about weekly by level 50 and every ~12 days near level 90, reaching level 100 in about two years. A casual player (2 tasks on 60% of days) moves at roughly a third of that pace. Weekly rituals and bonus XP pacing: progression.json."
   },
   "tiers": [
     {
@@ -164,7 +164,7 @@
       "title": "Newly Kindled",
       "tier": "Kindling",
       "cumulativeXp": 0,
-      "xpToNext": 100,
+      "xpToNext": 140,
       "rewards": {
         "cosmetics": [
           "title-badge:kindling"
@@ -182,32 +182,32 @@
       "level": 2,
       "title": "Kindling II",
       "tier": "Kindling",
-      "cumulativeXp": 100,
-      "xpToNext": 130,
+      "cumulativeXp": 140,
+      "xpToNext": 170,
       "rewards": {}
     },
     {
       "level": 3,
       "title": "Kindling III",
       "tier": "Kindling",
-      "cumulativeXp": 230,
-      "xpToNext": 170,
+      "cumulativeXp": 310,
+      "xpToNext": 190,
       "rewards": {}
     },
     {
       "level": 4,
       "title": "Kindling IV",
       "tier": "Kindling",
-      "cumulativeXp": 400,
-      "xpToNext": 210,
+      "cumulativeXp": 500,
+      "xpToNext": 220,
       "rewards": {}
     },
     {
       "level": 5,
       "title": "Kindling V",
       "tier": "Kindling",
-      "cumulativeXp": 610,
-      "xpToNext": 250,
+      "cumulativeXp": 720,
+      "xpToNext": 240,
       "rewards": {
         "forgeCharges": 1
       }
@@ -216,40 +216,40 @@
       "level": 6,
       "title": "Kindling VI",
       "tier": "Kindling",
-      "cumulativeXp": 860,
-      "xpToNext": 290,
+      "cumulativeXp": 960,
+      "xpToNext": 260,
       "rewards": {}
     },
     {
       "level": 7,
       "title": "Kindling VII",
       "tier": "Kindling",
-      "cumulativeXp": 1150,
-      "xpToNext": 330,
+      "cumulativeXp": 1220,
+      "xpToNext": 290,
       "rewards": {}
     },
     {
       "level": 8,
       "title": "Kindling VIII",
       "tier": "Kindling",
-      "cumulativeXp": 1480,
-      "xpToNext": 380,
+      "cumulativeXp": 1510,
+      "xpToNext": 310,
       "rewards": {}
     },
     {
       "level": 9,
       "title": "Kindling IX",
       "tier": "Kindling",
-      "cumulativeXp": 1860,
-      "xpToNext": 420,
+      "cumulativeXp": 1820,
+      "xpToNext": 340,
       "rewards": {}
     },
     {
       "level": 10,
       "title": "Sworn Saver",
       "tier": "Saver",
-      "cumulativeXp": 2280,
-      "xpToNext": 470,
+      "cumulativeXp": 2160,
+      "xpToNext": 360,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -276,40 +276,40 @@
       "level": 11,
       "title": "Saver II",
       "tier": "Saver",
-      "cumulativeXp": 2750,
-      "xpToNext": 520,
+      "cumulativeXp": 2520,
+      "xpToNext": 380,
       "rewards": {}
     },
     {
       "level": 12,
       "title": "Saver III",
       "tier": "Saver",
-      "cumulativeXp": 3270,
-      "xpToNext": 570,
+      "cumulativeXp": 2900,
+      "xpToNext": 410,
       "rewards": {}
     },
     {
       "level": 13,
       "title": "Saver IV",
       "tier": "Saver",
-      "cumulativeXp": 3840,
-      "xpToNext": 620,
+      "cumulativeXp": 3310,
+      "xpToNext": 430,
       "rewards": {}
     },
     {
       "level": 14,
       "title": "Saver V",
       "tier": "Saver",
-      "cumulativeXp": 4460,
-      "xpToNext": 670,
+      "cumulativeXp": 3740,
+      "xpToNext": 460,
       "rewards": {}
     },
     {
       "level": 15,
       "title": "Saver VI",
       "tier": "Saver",
-      "cumulativeXp": 5130,
-      "xpToNext": 720,
+      "cumulativeXp": 4200,
+      "xpToNext": 480,
       "rewards": {
         "forgeCharges": 1
       }
@@ -318,40 +318,40 @@
       "level": 16,
       "title": "Saver VII",
       "tier": "Saver",
-      "cumulativeXp": 5850,
-      "xpToNext": 770,
+      "cumulativeXp": 4680,
+      "xpToNext": 500,
       "rewards": {}
     },
     {
       "level": 17,
       "title": "Saver VIII",
       "tier": "Saver",
-      "cumulativeXp": 6620,
-      "xpToNext": 820,
+      "cumulativeXp": 5180,
+      "xpToNext": 530,
       "rewards": {}
     },
     {
       "level": 18,
       "title": "Saver IX",
       "tier": "Saver",
-      "cumulativeXp": 7440,
-      "xpToNext": 880,
+      "cumulativeXp": 5710,
+      "xpToNext": 550,
       "rewards": {}
     },
     {
       "level": 19,
       "title": "Saver X",
       "tier": "Saver",
-      "cumulativeXp": 8320,
-      "xpToNext": 930,
+      "cumulativeXp": 6260,
+      "xpToNext": 580,
       "rewards": {}
     },
     {
       "level": 20,
       "title": "Steward I",
       "tier": "Steward",
-      "cumulativeXp": 9250,
-      "xpToNext": 990,
+      "cumulativeXp": 6840,
+      "xpToNext": 600,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -373,40 +373,40 @@
       "level": 21,
       "title": "Steward II",
       "tier": "Steward",
-      "cumulativeXp": 10240,
-      "xpToNext": 1040,
+      "cumulativeXp": 7440,
+      "xpToNext": 620,
       "rewards": {}
     },
     {
       "level": 22,
       "title": "Steward III",
       "tier": "Steward",
-      "cumulativeXp": 11280,
-      "xpToNext": 1100,
+      "cumulativeXp": 8060,
+      "xpToNext": 650,
       "rewards": {}
     },
     {
       "level": 23,
       "title": "Steward IV",
       "tier": "Steward",
-      "cumulativeXp": 12380,
-      "xpToNext": 1150,
+      "cumulativeXp": 8710,
+      "xpToNext": 670,
       "rewards": {}
     },
     {
       "level": 24,
       "title": "Steward V",
       "tier": "Steward",
-      "cumulativeXp": 13530,
-      "xpToNext": 1210,
+      "cumulativeXp": 9380,
+      "xpToNext": 700,
       "rewards": {}
     },
     {
       "level": 25,
       "title": "Steward of the Hearth",
       "tier": "Steward",
-      "cumulativeXp": 14740,
-      "xpToNext": 1260,
+      "cumulativeXp": 10080,
+      "xpToNext": 720,
       "rewards": {
         "forgeCharges": 1,
         "xpMultiplierBonus": 0.05
@@ -416,40 +416,40 @@
       "level": 26,
       "title": "Steward VII",
       "tier": "Steward",
-      "cumulativeXp": 16000,
-      "xpToNext": 1320,
+      "cumulativeXp": 10800,
+      "xpToNext": 740,
       "rewards": {}
     },
     {
       "level": 27,
       "title": "Steward VIII",
       "tier": "Steward",
-      "cumulativeXp": 17320,
-      "xpToNext": 1380,
+      "cumulativeXp": 11540,
+      "xpToNext": 770,
       "rewards": {}
     },
     {
       "level": 28,
       "title": "Steward IX",
       "tier": "Steward",
-      "cumulativeXp": 18700,
-      "xpToNext": 1440,
+      "cumulativeXp": 12310,
+      "xpToNext": 790,
       "rewards": {}
     },
     {
       "level": 29,
       "title": "Steward X",
       "tier": "Steward",
-      "cumulativeXp": 20140,
-      "xpToNext": 1500,
+      "cumulativeXp": 13100,
+      "xpToNext": 820,
       "rewards": {}
     },
     {
       "level": 30,
       "title": "Keeper I",
       "tier": "Keeper",
-      "cumulativeXp": 21640,
-      "xpToNext": 1560,
+      "cumulativeXp": 13920,
+      "xpToNext": 840,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -473,40 +473,40 @@
       "level": 31,
       "title": "Keeper II",
       "tier": "Keeper",
-      "cumulativeXp": 23200,
-      "xpToNext": 1620,
+      "cumulativeXp": 14760,
+      "xpToNext": 860,
       "rewards": {}
     },
     {
       "level": 32,
       "title": "Keeper III",
       "tier": "Keeper",
-      "cumulativeXp": 24820,
-      "xpToNext": 1670,
+      "cumulativeXp": 15620,
+      "xpToNext": 890,
       "rewards": {}
     },
     {
       "level": 33,
       "title": "Keeper IV",
       "tier": "Keeper",
-      "cumulativeXp": 26490,
-      "xpToNext": 1740,
+      "cumulativeXp": 16510,
+      "xpToNext": 910,
       "rewards": {}
     },
     {
       "level": 34,
       "title": "Keeper V",
       "tier": "Keeper",
-      "cumulativeXp": 28230,
-      "xpToNext": 1800,
+      "cumulativeXp": 17420,
+      "xpToNext": 940,
       "rewards": {}
     },
     {
       "level": 35,
       "title": "Keeper VI",
       "tier": "Keeper",
-      "cumulativeXp": 30030,
-      "xpToNext": 1860,
+      "cumulativeXp": 18360,
+      "xpToNext": 960,
       "rewards": {
         "forgeCharges": 1
       }
@@ -515,40 +515,40 @@
       "level": 36,
       "title": "Keeper VII",
       "tier": "Keeper",
-      "cumulativeXp": 31890,
-      "xpToNext": 1920,
+      "cumulativeXp": 19320,
+      "xpToNext": 980,
       "rewards": {}
     },
     {
       "level": 37,
       "title": "Keeper VIII",
       "tier": "Keeper",
-      "cumulativeXp": 33810,
-      "xpToNext": 1980,
+      "cumulativeXp": 20300,
+      "xpToNext": 1010,
       "rewards": {}
     },
     {
       "level": 38,
       "title": "Keeper IX",
       "tier": "Keeper",
-      "cumulativeXp": 35790,
-      "xpToNext": 2040,
+      "cumulativeXp": 21310,
+      "xpToNext": 1030,
       "rewards": {}
     },
     {
       "level": 39,
       "title": "Keeper X",
       "tier": "Keeper",
-      "cumulativeXp": 37830,
-      "xpToNext": 2100,
+      "cumulativeXp": 22340,
+      "xpToNext": 1060,
       "rewards": {}
     },
     {
       "level": 40,
       "title": "Warden I",
       "tier": "Warden",
-      "cumulativeXp": 39930,
-      "xpToNext": 2170,
+      "cumulativeXp": 23400,
+      "xpToNext": 1080,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -568,40 +568,40 @@
       "level": 41,
       "title": "Warden II",
       "tier": "Warden",
-      "cumulativeXp": 42100,
-      "xpToNext": 2230,
+      "cumulativeXp": 24480,
+      "xpToNext": 1100,
       "rewards": {}
     },
     {
       "level": 42,
       "title": "Warden III",
       "tier": "Warden",
-      "cumulativeXp": 44330,
-      "xpToNext": 2290,
+      "cumulativeXp": 25580,
+      "xpToNext": 1130,
       "rewards": {}
     },
     {
       "level": 43,
       "title": "Warden IV",
       "tier": "Warden",
-      "cumulativeXp": 46620,
-      "xpToNext": 2360,
+      "cumulativeXp": 26710,
+      "xpToNext": 1150,
       "rewards": {}
     },
     {
       "level": 44,
       "title": "Warden V",
       "tier": "Warden",
-      "cumulativeXp": 48980,
-      "xpToNext": 2420,
+      "cumulativeXp": 27860,
+      "xpToNext": 1180,
       "rewards": {}
     },
     {
       "level": 45,
       "title": "Warden VI",
       "tier": "Warden",
-      "cumulativeXp": 51400,
-      "xpToNext": 2480,
+      "cumulativeXp": 29040,
+      "xpToNext": 1200,
       "rewards": {
         "forgeCharges": 1
       }
@@ -610,40 +610,40 @@
       "level": 46,
       "title": "Warden VII",
       "tier": "Warden",
-      "cumulativeXp": 53880,
-      "xpToNext": 2550,
+      "cumulativeXp": 30240,
+      "xpToNext": 1220,
       "rewards": {}
     },
     {
       "level": 47,
       "title": "Warden VIII",
       "tier": "Warden",
-      "cumulativeXp": 56430,
-      "xpToNext": 2610,
+      "cumulativeXp": 31460,
+      "xpToNext": 1250,
       "rewards": {}
     },
     {
       "level": 48,
       "title": "Warden IX",
       "tier": "Warden",
-      "cumulativeXp": 59040,
-      "xpToNext": 2680,
+      "cumulativeXp": 32710,
+      "xpToNext": 1270,
       "rewards": {}
     },
     {
       "level": 49,
       "title": "Warden X",
       "tier": "Warden",
-      "cumulativeXp": 61720,
-      "xpToNext": 2740,
+      "cumulativeXp": 33980,
+      "xpToNext": 1300,
       "rewards": {}
     },
     {
       "level": 50,
       "title": "Grand Architect",
       "tier": "Architect",
-      "cumulativeXp": 64460,
-      "xpToNext": 2810,
+      "cumulativeXp": 35280,
+      "xpToNext": 1320,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -667,40 +667,40 @@
       "level": 51,
       "title": "Architect II",
       "tier": "Architect",
-      "cumulativeXp": 67270,
-      "xpToNext": 2870,
+      "cumulativeXp": 36600,
+      "xpToNext": 1340,
       "rewards": {}
     },
     {
       "level": 52,
       "title": "Architect III",
       "tier": "Architect",
-      "cumulativeXp": 70140,
-      "xpToNext": 2940,
+      "cumulativeXp": 37940,
+      "xpToNext": 1370,
       "rewards": {}
     },
     {
       "level": 53,
       "title": "Architect IV",
       "tier": "Architect",
-      "cumulativeXp": 73080,
-      "xpToNext": 3010,
+      "cumulativeXp": 39310,
+      "xpToNext": 1390,
       "rewards": {}
     },
     {
       "level": 54,
       "title": "Architect V",
       "tier": "Architect",
-      "cumulativeXp": 76090,
-      "xpToNext": 3070,
+      "cumulativeXp": 40700,
+      "xpToNext": 1420,
       "rewards": {}
     },
     {
       "level": 55,
       "title": "Architect VI",
       "tier": "Architect",
-      "cumulativeXp": 79160,
-      "xpToNext": 3140,
+      "cumulativeXp": 42120,
+      "xpToNext": 1440,
       "rewards": {
         "forgeCharges": 1
       }
@@ -709,40 +709,40 @@
       "level": 56,
       "title": "Architect VII",
       "tier": "Architect",
-      "cumulativeXp": 82300,
-      "xpToNext": 3210,
+      "cumulativeXp": 43560,
+      "xpToNext": 1460,
       "rewards": {}
     },
     {
       "level": 57,
       "title": "Architect VIII",
       "tier": "Architect",
-      "cumulativeXp": 85510,
-      "xpToNext": 3270,
+      "cumulativeXp": 45020,
+      "xpToNext": 1490,
       "rewards": {}
     },
     {
       "level": 58,
       "title": "Architect IX",
       "tier": "Architect",
-      "cumulativeXp": 88780,
-      "xpToNext": 3340,
+      "cumulativeXp": 46510,
+      "xpToNext": 1510,
       "rewards": {}
     },
     {
       "level": 59,
       "title": "Architect X",
       "tier": "Architect",
-      "cumulativeXp": 92120,
-      "xpToNext": 3410,
+      "cumulativeXp": 48020,
+      "xpToNext": 1540,
       "rewards": {}
     },
     {
       "level": 60,
       "title": "Sovereign I",
       "tier": "Sovereign",
-      "cumulativeXp": 95530,
-      "xpToNext": 3480,
+      "cumulativeXp": 49560,
+      "xpToNext": 1560,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -760,40 +760,40 @@
       "level": 61,
       "title": "Sovereign II",
       "tier": "Sovereign",
-      "cumulativeXp": 99010,
-      "xpToNext": 3550,
+      "cumulativeXp": 51120,
+      "xpToNext": 1580,
       "rewards": {}
     },
     {
       "level": 62,
       "title": "Sovereign III",
       "tier": "Sovereign",
-      "cumulativeXp": 102560,
-      "xpToNext": 3610,
+      "cumulativeXp": 52700,
+      "xpToNext": 1610,
       "rewards": {}
     },
     {
       "level": 63,
       "title": "Sovereign IV",
       "tier": "Sovereign",
-      "cumulativeXp": 106170,
-      "xpToNext": 3680,
+      "cumulativeXp": 54310,
+      "xpToNext": 1630,
       "rewards": {}
     },
     {
       "level": 64,
       "title": "Sovereign V",
       "tier": "Sovereign",
-      "cumulativeXp": 109850,
-      "xpToNext": 3750,
+      "cumulativeXp": 55940,
+      "xpToNext": 1660,
       "rewards": {}
     },
     {
       "level": 65,
       "title": "Sovereign VI",
       "tier": "Sovereign",
-      "cumulativeXp": 113600,
-      "xpToNext": 3820,
+      "cumulativeXp": 57600,
+      "xpToNext": 1680,
       "rewards": {
         "forgeCharges": 1
       }
@@ -802,40 +802,40 @@
       "level": 66,
       "title": "Sovereign VII",
       "tier": "Sovereign",
-      "cumulativeXp": 117420,
-      "xpToNext": 3890,
+      "cumulativeXp": 59280,
+      "xpToNext": 1700,
       "rewards": {}
     },
     {
       "level": 67,
       "title": "Sovereign VIII",
       "tier": "Sovereign",
-      "cumulativeXp": 121310,
-      "xpToNext": 3960,
+      "cumulativeXp": 60980,
+      "xpToNext": 1730,
       "rewards": {}
     },
     {
       "level": 68,
       "title": "Sovereign IX",
       "tier": "Sovereign",
-      "cumulativeXp": 125270,
-      "xpToNext": 4030,
+      "cumulativeXp": 62710,
+      "xpToNext": 1750,
       "rewards": {}
     },
     {
       "level": 69,
       "title": "Sovereign X",
       "tier": "Sovereign",
-      "cumulativeXp": 129300,
-      "xpToNext": 4100,
+      "cumulativeXp": 64460,
+      "xpToNext": 1780,
       "rewards": {}
     },
     {
       "level": 70,
       "title": "Oracle I",
       "tier": "Oracle",
-      "cumulativeXp": 133400,
-      "xpToNext": 4170,
+      "cumulativeXp": 66240,
+      "xpToNext": 1800,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -853,40 +853,40 @@
       "level": 71,
       "title": "Oracle II",
       "tier": "Oracle",
-      "cumulativeXp": 137570,
-      "xpToNext": 4240,
+      "cumulativeXp": 68040,
+      "xpToNext": 1820,
       "rewards": {}
     },
     {
       "level": 72,
       "title": "Oracle III",
       "tier": "Oracle",
-      "cumulativeXp": 141810,
-      "xpToNext": 4310,
+      "cumulativeXp": 69860,
+      "xpToNext": 1850,
       "rewards": {}
     },
     {
       "level": 73,
       "title": "Oracle IV",
       "tier": "Oracle",
-      "cumulativeXp": 146120,
-      "xpToNext": 4380,
+      "cumulativeXp": 71710,
+      "xpToNext": 1870,
       "rewards": {}
     },
     {
       "level": 74,
       "title": "Oracle V",
       "tier": "Oracle",
-      "cumulativeXp": 150500,
-      "xpToNext": 4450,
+      "cumulativeXp": 73580,
+      "xpToNext": 1900,
       "rewards": {}
     },
     {
       "level": 75,
       "title": "Oracle of the Long Arc",
       "tier": "Oracle",
-      "cumulativeXp": 154950,
-      "xpToNext": 4520,
+      "cumulativeXp": 75480,
+      "xpToNext": 1920,
       "rewards": {
         "forgeCharges": 1,
         "xpMultiplierBonus": 0.05
@@ -896,40 +896,40 @@
       "level": 76,
       "title": "Oracle VII",
       "tier": "Oracle",
-      "cumulativeXp": 159470,
-      "xpToNext": 4590,
+      "cumulativeXp": 77400,
+      "xpToNext": 1940,
       "rewards": {}
     },
     {
       "level": 77,
       "title": "Oracle VIII",
       "tier": "Oracle",
-      "cumulativeXp": 164060,
-      "xpToNext": 4660,
+      "cumulativeXp": 79340,
+      "xpToNext": 1970,
       "rewards": {}
     },
     {
       "level": 78,
       "title": "Oracle IX",
       "tier": "Oracle",
-      "cumulativeXp": 168720,
-      "xpToNext": 4740,
+      "cumulativeXp": 81310,
+      "xpToNext": 1990,
       "rewards": {}
     },
     {
       "level": 79,
       "title": "Oracle X",
       "tier": "Oracle",
-      "cumulativeXp": 173460,
-      "xpToNext": 4810,
+      "cumulativeXp": 83300,
+      "xpToNext": 2020,
       "rewards": {}
     },
     {
       "level": 80,
       "title": "Mythwright I",
       "tier": "Mythwright",
-      "cumulativeXp": 178270,
-      "xpToNext": 4880,
+      "cumulativeXp": 85320,
+      "xpToNext": 2040,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -948,40 +948,40 @@
       "level": 81,
       "title": "Mythwright II",
       "tier": "Mythwright",
-      "cumulativeXp": 183150,
-      "xpToNext": 4950,
+      "cumulativeXp": 87360,
+      "xpToNext": 2060,
       "rewards": {}
     },
     {
       "level": 82,
       "title": "Mythwright III",
       "tier": "Mythwright",
-      "cumulativeXp": 188100,
-      "xpToNext": 5020,
+      "cumulativeXp": 89420,
+      "xpToNext": 2090,
       "rewards": {}
     },
     {
       "level": 83,
       "title": "Mythwright IV",
       "tier": "Mythwright",
-      "cumulativeXp": 193120,
-      "xpToNext": 5100,
+      "cumulativeXp": 91510,
+      "xpToNext": 2110,
       "rewards": {}
     },
     {
       "level": 84,
       "title": "Mythwright V",
       "tier": "Mythwright",
-      "cumulativeXp": 198220,
-      "xpToNext": 5170,
+      "cumulativeXp": 93620,
+      "xpToNext": 2140,
       "rewards": {}
     },
     {
       "level": 85,
       "title": "Mythwright VI",
       "tier": "Mythwright",
-      "cumulativeXp": 203390,
-      "xpToNext": 5240,
+      "cumulativeXp": 95760,
+      "xpToNext": 2160,
       "rewards": {
         "forgeCharges": 1
       }
@@ -990,40 +990,40 @@
       "level": 86,
       "title": "Mythwright VII",
       "tier": "Mythwright",
-      "cumulativeXp": 208630,
-      "xpToNext": 5320,
+      "cumulativeXp": 97920,
+      "xpToNext": 2180,
       "rewards": {}
     },
     {
       "level": 87,
       "title": "Mythwright VIII",
       "tier": "Mythwright",
-      "cumulativeXp": 213950,
-      "xpToNext": 5390,
+      "cumulativeXp": 100100,
+      "xpToNext": 2210,
       "rewards": {}
     },
     {
       "level": 88,
       "title": "Mythwright IX",
       "tier": "Mythwright",
-      "cumulativeXp": 219340,
-      "xpToNext": 5460,
+      "cumulativeXp": 102310,
+      "xpToNext": 2230,
       "rewards": {}
     },
     {
       "level": 89,
       "title": "Mythwright X",
       "tier": "Mythwright",
-      "cumulativeXp": 224800,
-      "xpToNext": 5540,
+      "cumulativeXp": 104540,
+      "xpToNext": 2260,
       "rewards": {}
     },
     {
       "level": 90,
       "title": "Primordial I",
       "tier": "Primordial",
-      "cumulativeXp": 230340,
-      "xpToNext": 5610,
+      "cumulativeXp": 106800,
+      "xpToNext": 2280,
       "rewards": {
         "forgeCharges": 1,
         "cosmetics": [
@@ -1040,40 +1040,40 @@
       "level": 91,
       "title": "Primordial II",
       "tier": "Primordial",
-      "cumulativeXp": 235950,
-      "xpToNext": 5680,
+      "cumulativeXp": 109080,
+      "xpToNext": 2300,
       "rewards": {}
     },
     {
       "level": 92,
       "title": "Primordial III",
       "tier": "Primordial",
-      "cumulativeXp": 241630,
-      "xpToNext": 5760,
+      "cumulativeXp": 111380,
+      "xpToNext": 2330,
       "rewards": {}
     },
     {
       "level": 93,
       "title": "Primordial IV",
       "tier": "Primordial",
-      "cumulativeXp": 247390,
-      "xpToNext": 5830,
+      "cumulativeXp": 113710,
+      "xpToNext": 2350,
       "rewards": {}
     },
     {
       "level": 94,
       "title": "Primordial V",
       "tier": "Primordial",
-      "cumulativeXp": 253220,
-      "xpToNext": 5910,
+      "cumulativeXp": 116060,
+      "xpToNext": 2380,
       "rewards": {}
     },
     {
       "level": 95,
       "title": "Primordial VI",
       "tier": "Primordial",
-      "cumulativeXp": 259130,
-      "xpToNext": 5980,
+      "cumulativeXp": 118440,
+      "xpToNext": 2400,
       "rewards": {
         "forgeCharges": 1
       }
@@ -1082,39 +1082,39 @@
       "level": 96,
       "title": "Primordial VII",
       "tier": "Primordial",
-      "cumulativeXp": 265110,
-      "xpToNext": 6050,
+      "cumulativeXp": 120840,
+      "xpToNext": 2420,
       "rewards": {}
     },
     {
       "level": 97,
       "title": "Primordial VIII",
       "tier": "Primordial",
-      "cumulativeXp": 271160,
-      "xpToNext": 6130,
+      "cumulativeXp": 123260,
+      "xpToNext": 2450,
       "rewards": {}
     },
     {
       "level": 98,
       "title": "Primordial IX",
       "tier": "Primordial",
-      "cumulativeXp": 277290,
-      "xpToNext": 6200,
+      "cumulativeXp": 125710,
+      "xpToNext": 2470,
       "rewards": {}
     },
     {
       "level": 99,
       "title": "Threshold of Origin",
       "tier": "Primordial",
-      "cumulativeXp": 283490,
-      "xpToNext": 6280,
+      "cumulativeXp": 128180,
+      "xpToNext": 2500,
       "rewards": {}
     },
     {
       "level": 100,
       "title": "Primordial Sovereign",
       "tier": "Primordial",
-      "cumulativeXp": 289770,
+      "cumulativeXp": 130680,
       "xpToNext": null,
       "rewards": {
         "forgeCharges": 5,

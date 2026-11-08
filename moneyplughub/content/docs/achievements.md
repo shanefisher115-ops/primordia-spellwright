@@ -1,18 +1,18 @@
 # How achievements work
 
-`data/achievements.json` holds **121 achievements**. Each one has an `unlockCondition` written in the **MPH Condition DSL**. The engine re-evaluates it after every progression event.
+`data/achievements.json` holds **144 achievements**. Each one has an `unlockCondition` written in the **MPH Condition DSL**. The engine re-evaluates it after every progression event.
 
 | Type | Count | Examples |
 |---|---|---|
-| `streak` | 10 | 3 → 730 day streaks |
-| `milestone` | 16 | first task, debt-free, task counts, first prestige |
+| `streak` | 12 | 3 → 1,000 day streaks |
+| `milestone` | 21 | first task, debt-free, task counts, active days (consistency without streak pressure), first prestige |
 | `xp` | 19 | lifetime XP thresholds, level thresholds |
 | `savings` | 15 | cumulative savings, emergency-fund months, savings rate |
-| `sigil` | 25 | collection size, rarity owned, craft/evolve/forge/verify, family completion |
-| `behavioral` | 24 | category mastery, no-spend days, impulse cool-offs, negotiation |
+| `sigil` | 30 | collection size, rarity owned, craft/evolve/forge/verify/invoke, family completion |
+| `behavioral` | 35 | category mastery up to grandmaster, weekly rituals, no-spend days, impulse cool-offs, negotiation |
 | `lineage` | 12 | referrals, lineage depth, descendant success, clan goals |
 
-Rarity spread: 20 common, 34 uncommon, 33 rare, 22 mythic, 12 primordial.
+Rarity spread: 22 common, 37 uncommon, 39 rare, 31 mythic, 15 primordial.
 
 ## Evidence
 
@@ -24,7 +24,7 @@ On a server, only the condition evaluator grants achievements, and each unlock c
 
 ## Rewards
 
-- **`xpReward`** is paid once and set by rarity: common 40, uncommon 120, rare 350, mythic 1,000, primordial 2,500. XP and level achievements pay 0 XP so they don't feed back into themselves. In total, achievements are worth about 54,000 XP, under a fifth of the 290,000 XP level curve. Tasks are meant to be the main way to level.
+- **`xpReward`** is paid once and set by rarity: common 40, uncommon 120, rare 350, mythic 1,000, primordial 2,500. XP and level achievements pay 0 XP so they don't feed back into themselves. In total, achievements are worth about 73,000 XP, spread over years of play. Tasks are meant to stay the main way to level (see [pacing targets](progression.md#pacing-targets)).
 - **Pacing:** XP from achievements and streak bonuses in a single action can take you up to the next level, not past it. Anything above that goes into your **XP reserve**, and each task you complete pays out up to its own XP again from the reserve. See [progression § Bonus XP](progression.md#bonus-xp-and-the-reserve).
 - **Ladders:** achievements like "$50 / $100 / … / $50,000 saved" share a path. If several rungs unlock in one action, they all unlock (each with its own receipt), but only the highest one pays XP.
 - **`sigilReward`** is granted if the user doesn't own the sigil yet. If they do, it converts to **sigil XP** on the owned copy (250 per rarity step: common 250 up to primordial 1,250), so duplicates still count.
@@ -59,6 +59,8 @@ object   := '{' ident ':' atom ( ',' ident ':' atom )* '}'
 | `stats.xp` | `lifetime` |
 | `stats.level`, `stats.prestige` | integers |
 | `stats.tasks` | `completed`, `byCategory.<category>` |
+| `stats.rituals` | `completed` (weekly rituals) |
+| `stats.activeDays` | days with at least one completed task (no streak needed) |
 | `stats.savings` | `total`, `emergencyFund`, `emergencyMonths`, `rateMonthsAtOrAbove(rate)` |
 | `stats.debt` | `consumerBalance`, `accountsCleared` |
 | `stats.income` | `sideTotal` |
