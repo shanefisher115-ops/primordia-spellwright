@@ -78,6 +78,17 @@ Google sign-in is in [`server/google.mjs`](server/google.mjs). It uses OpenID Co
 
 Before real users can sign in, publish the consent screen. Google asks for a privacy policy URL, a home page, and an authorized domain, and may review the app. The redirect URI must match `MPH_ORIGIN` exactly.
 
+## Sigil Forge
+
+From level 5, players can forge their own sigils on the **Forge** screen. A forge charge is earned every 5 levels, and a player can keep up to 10 forged sigils.
+
+1. **Design:** pick a name and family, write the intention the sigil stands for (a goal with an optional amount and date), and shape the glyph: base shape, motifs, strokes, symmetry and colors. Then tune the realm: heart, arc of tension, and the five sliders.
+2. **Live preview:** every change re-runs the same rules the server uses ([`public/js/forge.js`](public/js/forge.js)). You see the glyph, the realm's soul, the validation score, warnings and the rarity you'd get.
+3. **Forge:** in verified play only the draft goes to the server. It re-validates, assigns rarity from the score and your level, derives the realm, and seals the sigil with its Ed25519 key, with you as the sealed owner. Any rarity, id or seal the browser sends is ignored.
+4. **Use it:** the forged sigil joins your collection like any other. You can equip it, invoke it to recall your intention, evolve it, and check its seal. Anyone can verify an exported forged sigil with `POST /api/sigils/verify`.
+
+In the offline demo, forged sigils are saved in the browser and aren't signed.
+
 ## Database
 
 Accounts live in SQLite at `web/.data/moneyplughub.db`, using Node's built-in `node:sqlite`. Node prints an "experimental" warning for it at start.
@@ -107,6 +118,7 @@ Accounts live in SQLite at `web/.data/moneyplughub.db`, using Node's built-in `n
 | `GET /api/receipts` | session | Your receipts |
 | `GET /api/audit` | session | Recomputes your event hash chain |
 | `POST /api/receipts/verify` | none | Verifies any receipt: digest, signature, key, revocation |
+| `POST /api/sigils/verify` | none | `{ sigil }`: verifies a forged sigil's digests, lineage and Ed25519 signature |
 | `POST /api/provider/evidence` | `x-provider-token` | Linked-account data from a provider: `{ userRef, records }` |
 | `POST /api/dev/evidence` | session, `--dev` only | Simulated bank sync |
 | `GET /.well-known/mph-receipt-keys.json` | none | Receipt public key (JWK) |
@@ -134,6 +146,7 @@ From the `moneyplughub` folder, `npm test` runs everything. `npm run test:web` r
 |---|---|
 | `web/test/balance.test.mjs` | XP pacing: rewards, per-action cap, reserve, ladders, a simulated year of play |
 | `web/test/server.test.mjs` | passkeys (with a software authenticator), sessions, CSRF, recovery codes, legacy migration, achievement tamper checks |
+| `web/test/forge.test.mjs`, `forge.server.test.mjs` | Sigil Forge rules (validation, rarity, realm, soul, digests), then forging over a session, real seals, the public verify endpoint and tampering |
 | `web/test/google.test.mjs` | Google sign-in against a fake Google (`fakegoogle.mjs`): forged and expired tokens, wrong audience and nonce, replays, linking |
 
 The runner starts a production-mode server on a temporary data folder and removes it afterwards.
@@ -159,6 +172,8 @@ web/
     js/auth.js          browser side of passkeys
     js/authviews.js     sign-in, recovery codes, account panel
     js/seal.js          sigil seal verification
+    js/forge.js         Sigil Forge rules shared by preview and server (validation, rarity, realm, soul, SHA-256)
+    js/forgeview.js     the Forge screen
     js/views.js, main.js, ui.js, glyph.js, data.js
 ```
 
@@ -169,4 +184,5 @@ web/
 - **No linked-account provider is integrated.** `POST /api/provider/evidence` is the hook for one.
 - **The receipt signing key is a local file.** Move it to a KMS for production.
 - **No account deletion or data export endpoint yet.**
-- **Social features aren't built:** referrals, lineage, crafting, custom sigil forging and trading.
+- **Social features aren't built:** referrals, lineage, crafting and trading.
+- **Forge moderation is a placeholder word list.** Use a real moderation service before letting the public name sigils.

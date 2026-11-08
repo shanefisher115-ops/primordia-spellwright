@@ -12,6 +12,7 @@
  *   GET  /api/receipts                    (signed in)
  *   GET  /api/audit                       (signed in) recompute the event hash chain
  *   POST /api/receipts/verify             { receipt }             anyone can verify
+ *   POST /api/sigils/verify               { sigil }               check a forged sigil's seal and signature
  *   POST /api/provider/evidence           (x-provider-token) { userRef, records }
  *   POST /api/dev/evidence                (signed in, --dev only) simulated bank sync
  *   GET  /.well-known/mph-receipt-keys.json
@@ -32,7 +33,8 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { contentLoader } from "./server/content.mjs";
 import { loadKeys } from "./server/keys.mjs";
 import { openStore, ConflictError } from "./server/store.mjs";
-import { createAuthority, HttpError } from "./server/authority.mjs";
+import { createAuthority, HttpError, sigilSealer } from "./server/authority.mjs";
+import { verifySigil } from "./public/js/seal.js";
 import { createAuth, readCookie } from "./server/auth.mjs";
 import { createGoogle } from "./server/google.mjs";
 import { verifyReceipt, auditEvents } from "./server/receipts.mjs";
@@ -79,6 +81,7 @@ const loadContent = contentLoader(path.join(CONTENT, "data"));
 const keys = await loadKeys(DATA);
 const store = await openStore(DATA);
 const authority = createAuthority({ store, keys, loadContent, dev: DEV });
+const sealer = sigilSealer(keys);
 const auth = createAuth({ store, HttpError, config: { rpId: RP_ID, rpName: "MoneyPlugHub", origins: ORIGINS, secureCookies: SECURE } });
 const google = createGoogle({
   store, auth, HttpError, readCookie,
@@ -142,6 +145,13 @@ async function api(req, res, pathname) {
     rateLimit("verify:" + ip(req), LIMITS.verify);
     const body = await readBody(req);
     return send(res, 200, verifyReceipt(body.receipt, { keys, revoked: store.revoked, content: await loadContent() }));
+  }
+  // Anyone can check a sigil this server forged and sealed: digests, lineage and the Ed25519 signature.
+  if (route === "POST /api/sigils/verify") {
+    rateLimit("verify:" + ip(req), LIMITS.verify);
+    const body = await readBody(req);
+    if (!body.sigil?.cryptographicSeal || !Array.isArray(body.sigil.lineage)) throw new HttpError(400, "Send { sigil } with its cryptographicSeal.");
+    return send(res, 200, await verifySigil(body.sigil, { checkSignature: sealer.check }));
   }
   if (route === "POST /api/provider/evidence") {
     if (!PROVIDER_TOKEN || !safeEqual(req.headers["x-provider-token"] || "", PROVIDER_TOKEN)) throw new HttpError(401, "Provider token required.");

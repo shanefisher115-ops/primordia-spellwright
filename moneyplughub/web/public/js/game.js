@@ -7,6 +7,7 @@
 // Lineage, crafting and trading are not simulated.
 import { evaluate } from "./dsl.js";
 import { verifySigil } from "./seal.js";
+import * as Forge from "./forge.js";
 
 const SAVE_KEY = "mph.save.v1";
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -69,6 +70,8 @@ function freshState() {
     savings: [],     // { at, amount, kind, note } - self-reported; never counts toward verified achievements on a server
     evidence: [],    // { at, kind, amount?, account?, what?, source, ref } - written only by the server from a linked-account provider
     receipts: {},    // achievement id -> signed receipt (server mode only)
+    forged: {},      // usig id -> sigil forged by this player (sealed by the server in verified play)
+    forge: { spent: 0 },
     sigils: {},      // id -> { acquiredAt, sigilXp, stage, version, invocations, lastInvokedAt, source }
     equipped: {},    // family -> sigil id
     achievements: {},// id -> unlockedAt
@@ -98,6 +101,8 @@ export function createGame(content, opts = {}) {
   if (state.version !== 1) state = freshState();
   state.evidence ||= [];
   state.receipts ||= {};
+  state.forged ||= {};
+  state.forge ||= { spent: 0 };
 
   const save = () => storage.save(state);
   const emit = () => { save(); listeners.forEach(fn => fn(state)); };
@@ -195,10 +200,12 @@ export function createGame(content, opts = {}) {
   }
 
   // ---------- sigils
+  // Library sigils are shared content; forged sigils belong to this player only.
+  function sigil(id) { return C.sigilById[id] || state.forged[id] || null; }
   const owned = id => Boolean(state.sigils[id]);
   const slots = () => 3 + Math.floor(level() / 10);
   function grantSigil(id, source, notices) {
-    const s = C.sigilById[id];
+    const s = sigil(id);
     if (!s || owned(id)) return false;
     state.sigils[id] = { acquiredAt: now(), sigilXp: 0, stage: 0, version: 1, invocations: 0, lastInvokedAt: null, source };
     if (!state.equipped[s.category] && Object.keys(state.equipped).length < slots()) state.equipped[s.category] = id;
@@ -208,7 +215,7 @@ export function createGame(content, opts = {}) {
   }
   function addSigilXp(id, amount) {
     if (!owned(id) || amount <= 0) return;
-    state.sigils[id].sigilXp += Math.round(amount * (rarityMult[C.sigilById[id].rarity] || 1));
+    state.sigils[id].sigilXp += Math.round(amount * (rarityMult[sigil(id).rarity] || 1));
   }
   function routeSigilXp(task, awarded) {
     for (const [family, tags] of Object.entries(FAMILY_TAGS)) {
@@ -220,14 +227,14 @@ export function createGame(content, opts = {}) {
   function feedFamily(family, awarded, equippedShare) {
     const eq = state.equipped[family];
     for (const id of Object.keys(state.sigils)) {
-      if (C.sigilById[id]?.category !== family) continue;
+      if (sigil(id)?.category !== family) continue;
       addSigilXp(id, awarded * (id === eq ? equippedShare : 0.1));
     }
   }
   const unlockLevel = s => tierOf[s.id]?.levels[0] ?? (s.rarity === "primordial" ? 90 : 1);
 
   function evolution(id) {
-    const s = C.sigilById[id], o = state.sigils[id];
+    const s = sigil(id), o = state.sigils[id];
     const maxStage = s.realmMetadata.continuum.transitions.length;
     if (!o) return null;
     if (o.stage >= maxStage) return { current: o.stage, next: null, maxStage, eligible: false, requirements: [], reason: o.stage >= 5 ? "Fully transcendent." : `This sigil's realm has ${maxStage} phase transitions, so it caps at stage ${maxStage}. Crafting adds transitions (coming with lineage features).` };
@@ -240,7 +247,7 @@ export function createGame(content, opts = {}) {
     if (next === 4) requirements.push({ label: "A craft or a descendant (needs lineage features)", current: 0, required: 1, met: false });
     return { current: o.stage, next, maxStage, def, eligible: requirements.every(r => r.met), requirements, phase: def.phase, prefix: def.prefix };
   }
-  const displayName = id => { const o = state.sigils[id], s = C.sigilById[id]; const p = o ? stageDefs[o.stage].prefix : ""; return p ? `${p} ${s.name}` : s.name; };
+  const displayName = id => { const o = state.sigils[id], s = sigil(id); const p = o ? stageDefs[o.stage].prefix : ""; return p ? `${p} ${s.name}` : s.name; };
 
   // ---------- achievements
   function familyComplete(f) { const all = C.sigils.filter(s => s.category === f); return all.length > 0 && all.every(s => owned(s.id)); }
@@ -287,7 +294,7 @@ export function createGame(content, opts = {}) {
 
   function buildContext() {
     const n = id => completionsOf(id).length;
-    const ownedList = Object.keys(state.sigils).map(id => C.sigilById[id]).filter(Boolean);
+    const ownedList = Object.keys(state.sigils).map(id => sigil(id)).filter(Boolean);
     const byRarity = Object.fromEntries(RARITIES.map(r => [r, ownedList.filter(s => s.rarity === r).length]));
     const matches = (e, filter) => !filter || Object.entries(filter).every(([k, v]) => e[k] === v);
     const verified = verifiedStats();
@@ -312,7 +319,7 @@ export function createGame(content, opts = {}) {
           journalEntries: n("task_weekly_027") + n("task_monthly_029") + n("task_lifestyle_017") + n("task_micro_019"),
         },
         sigils: {
-          distinctOwned: ownedList.length, byRarity, crafted: 0, forged: 0,
+          distinctOwned: ownedList.length, byRarity, crafted: 0, forged: Object.keys(state.forged).length,
           maxStage: Math.max(0, ...Object.values(state.sigils).map(o => o.stage)),
           verifications: state.verifications,
           invocations: Object.values(state.sigils).reduce((a, o) => a + o.invocations, 0),
@@ -345,7 +352,8 @@ export function createGame(content, opts = {}) {
     state.xp.reserve = (state.xp.reserve || 0) + (amount - paid);
     return { paid, banked: amount - paid };
   }
-  const bonusText = ({ paid, banked }) => banked ? ` (+${paid.toLocaleString()} XP now, +${banked.toLocaleString()} to your reserve)` : paid ? ` (+${paid.toLocaleString()} XP)` : "";
+  const bonusText = ({ paid, banked }) => banked && paid ? ` (+${paid.toLocaleString()} XP now, +${banked.toLocaleString()} to your reserve)`
+    : banked ? ` (+${banked.toLocaleString()} XP to your reserve)` : paid ? ` (+${paid.toLocaleString()} XP)` : "";
 
   // Achievements written as "<path> >= <number>" with the same path form a ladder ($50, $100, …).
   // When several rungs unlock together, only the highest pays XP; all of them still unlock.
@@ -428,10 +436,10 @@ export function createGame(content, opts = {}) {
     get state() { return state; },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
-    owned, slots, evolution, displayName, unlockLevel, tierOf, board, countsByCategory, FAMILY_TAGS,
+    owned, slots, evolution, displayName, sigil, allSigils: () => [...C.sigils, ...Object.values(state.forged)], unlockLevel, tierOf, board, countsByCategory, FAMILY_TAGS,
     identityPath() {
       const totals = {};
-      for (const [id, o] of Object.entries(state.sigils)) { const f = C.sigilById[id]?.category; if (f) totals[f] = (totals[f] || 0) + o.sigilXp; }
+      for (const [id, o] of Object.entries(state.sigils)) { const f = sigil(id)?.category; if (f) totals[f] = (totals[f] || 0) + o.sigilXp; }
       const [family, xp] = Object.entries(totals).sort((a, b) => b[1] - a[1])[0] || [classInfo()?.path, 0];
       const path = C.progression.sigilIdentityPaths.paths.find(p => p.family === family);
       if (!path) return null;
@@ -495,13 +503,13 @@ export function createGame(content, opts = {}) {
     },
 
     equip(id) {
-      const s = C.sigilById[id];
+      const s = sigil(id);
       if (!owned(id)) return { ok: false, reason: "You don't own this sigil yet." };
       if (!state.equipped[s.category] && Object.keys(state.equipped).length >= slots()) return { ok: false, reason: `All ${slots()} sigil slots are in use. Unequip one, or reach level ${(Math.floor(level() / 10) + 1) * 10} for another slot.` };
       state.equipped[s.category] = id; emit(); return { ok: true };
     },
     unequip(id) {
-      const s = C.sigilById[id];
+      const s = sigil(id);
       if (state.equipped[s.category] === id) { delete state.equipped[s.category]; emit(); }
       return { ok: true };
     },
@@ -513,13 +521,13 @@ export function createGame(content, opts = {}) {
         const o = state.sigils[id];
         o.stage = ev.next; o.version += 1;
         logEvent("sigil.evolved", { id, stage: o.stage });
-        notices.push({ kind: "sigil", sigilId: id, text: `${C.sigilById[id].name} evolved to ${ev.phase}.` });
+        notices.push({ kind: "sigil", sigilId: id, text: `${sigil(id).name} evolved to ${ev.phase}.` });
         return { ok: true };
       });
     },
 
     invoke(id) {
-      const o = state.sigils[id], s = C.sigilById[id];
+      const o = state.sigils[id], s = sigil(id);
       if (!o) return { ok: false, reason: "You don't own this sigil yet." };
       const readyAt = (o.lastInvokedAt || 0) + INVOKE_COOLDOWN;
       if (now() < readyAt) return { ok: false, reason: `This sigil is resting. Invoke it again in ${Math.ceil((readyAt - now()) / 60000)} minutes.` };
@@ -539,7 +547,7 @@ export function createGame(content, opts = {}) {
     },
 
     async verify(id) {
-      const result = await verifySigil(C.sigilById[id]);
+      const result = await verifySigil(sigil(id), { checkSignature: opts.checkSealSignature });
       return withLevelCheck(() => {
         state.verified[id] = result;
         state.verifications += 1;
@@ -568,6 +576,45 @@ export function createGame(content, opts = {}) {
     },
     hydrate(next) { state = next; listeners.forEach(fn => fn(state)); },
     get mode() { return mode; },
+
+    // ---------- Sigil Forge (forge.js, docs/sigil-forge.md)
+    forgeStatus() {
+      const earned = Forge.chargesEarned(level(), C.xp);
+      const count = Object.keys(state.forged).length;
+      return { unlocked: level() >= Forge.FORGE_MIN_LEVEL, minLevel: Forge.FORGE_MIN_LEVEL, earned, spent: state.forge.spent, available: Math.max(0, earned - state.forge.spent), count, max: Forge.MAX_FORGED };
+    },
+    previewForge(draft) {
+      const v = Forge.validateDraft(draft, { forge: C.forge, librarySigils: C.sigils, ownNames: Object.values(state.forged).map(s => s.name) });
+      if (v.errors.length) return { ...v, rarity: null, sigil: null };
+      const rarity = Forge.assignRarity(v.score, level(), v.draft);
+      const preview = Forge.buildForgedSigil({ id: "usig_preview_000000", draft: v.draft, rarity, forge: C.forge, ownerRef: "uh_0000000000000000", level: level(), at: now() });
+      return { ...v, rarity, sigil: preview };
+    },
+    forgeSigil(draft) {
+      const st = api.forgeStatus();
+      if (!st.unlocked) return { ok: false, reason: `The Forge opens at level ${st.minLevel}.` };
+      if (!st.available) return { ok: false, reason: "You have no forge charges. You earn one every 5 levels." };
+      if (st.count >= st.max) return { ok: false, reason: `You can keep up to ${st.max} forged sigils.` };
+      const v = Forge.validateDraft(draft, { forge: C.forge, librarySigils: C.sigils, ownNames: Object.values(state.forged).map(s => s.name) });
+      if (v.errors.length) return { ok: false, reason: v.errors.join(" "), validation: { errors: v.errors, warnings: v.warnings, score: v.score } };
+      return withLevelCheck(notices => {
+        const rarity = Forge.assignRarity(v.score, level(), v.draft);
+        const id = Forge.newForgedId(v.draft.name);
+        const s = Forge.buildForgedSigil({ id, draft: v.draft, rarity, forge: C.forge, ownerRef: opts.ownerRef || "uh_0000000000000000", level: level(), at: now() });
+        const { payloadDigest, lineageRoot } = Forge.sealMessage(s);
+        // On a server the authority signs it with its Ed25519 key; the offline demo can't sign.
+        s.cryptographicSeal = opts.sealSigil ? opts.sealSigil(s) : {
+          alg: "Ed25519", canonicalization: "JCS-RFC8785", keyId: "offline-demo", sealedFields: Forge.SEALED_FIELDS,
+          payloadDigest, signature: "PLACEHOLDER_UNSIGNED_OFFLINE_DEMO", sealedAt: new Date(now()).toISOString(), lineageRoot, prevSealDigest: null,
+        };
+        state.forged[id] = s;
+        state.forge.spent += 1;
+        logEvent("sigil.forged", { id, rarity, validation: { warnings: v.warnings.length, score: v.score } });
+        grantSigil(id, "forge", []);
+        notices.unshift({ kind: "sigil", sigilId: id, text: `Forged ${s.name}, a ${rarity} ${s.category} sigil.` });
+        return { ok: true, id, rarity, validation: { warnings: v.warnings, score: v.score } };
+      });
+    },
 
     advanceDay() {
       if (!timeTravel) return { ok: false, reason: "Time travel is only available in the offline demo and on development servers." };

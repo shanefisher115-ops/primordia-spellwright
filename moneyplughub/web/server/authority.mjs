@@ -3,6 +3,26 @@
 // achievements and sign receipts.
 import { createGame } from "../public/js/game.js";
 import { chainEvents, issueReceipt } from "./receipts.mjs";
+import { sealMessage, SEALED_FIELDS } from "../public/js/forge.js";
+
+// Seals a forged sigil with the server's Ed25519 key (same key as receipts; the "mph-seal-v2"
+// message prefix keeps the two kinds of signature from ever being confused).
+export function sigilSealer(keys) {
+  return {
+    seal(sigil) {
+      const { payloadDigest, lineageRoot, message } = sealMessage(sigil);
+      return { alg: "Ed25519", canonicalization: "JCS-RFC8785", keyId: keys.keyId, sealedFields: SEALED_FIELDS, payloadDigest,
+        signature: keys.sign(message), sealedAt: new Date().toISOString(), lineageRoot, prevSealDigest: null };
+    },
+    // True only for sigils this server sealed whose signature checks out over the recomputed digests.
+    check(sigil) {
+      const seal = sigil?.cryptographicSeal;
+      if (!seal || seal.keyId !== keys.keyId || JSON.stringify(seal.sealedFields) !== JSON.stringify(SEALED_FIELDS)) return false;
+      const { payloadDigest, lineageRoot, message } = sealMessage(sigil);
+      return payloadDigest === seal.payloadDigest && lineageRoot === seal.lineageRoot && keys.verify(message, seal.signature);
+    },
+  };
+}
 
 const SAVINGS_KINDS = ["general", "emergency", "side-income", "subscription"];
 const str = (v, max) => String(v ?? "").trim().slice(0, max);
@@ -42,10 +62,16 @@ const HANDLERS = {
   "sigil.unequip": (g, b) => { requireProfile(g); return g.unequip(str(b.sigilId, 40)); },
   "sigil.evolve": (g, b) => { requireProfile(g); return g.evolve(str(b.sigilId, 40)); },
   "sigil.invoke": (g, b) => { requireProfile(g); return g.invoke(str(b.sigilId, 40)); },
+  "sigil.forge": (g, b) => {
+    requireProfile(g);
+    if (!b.draft || typeof b.draft !== "object" || Array.isArray(b.draft)) throw new HttpError(400, "A sigil draft is required.");
+    // Only the draft is read. Rarity, realm, id, seal and owner are always computed here.
+    return g.forgeSigil(b.draft);
+  },
   "sigil.verify": async (g, b) => {
     requireProfile(g);
     const id = str(b.sigilId, 40);
-    if (!g.content.sigilById[id]) throw new HttpError(404, "Unknown sigil.");
+    if (!g.sigil(id)) throw new HttpError(404, "Unknown sigil.");
     return g.verify(id);
   },
 };
@@ -53,6 +79,7 @@ function requireProfile(g) { if (!g.state.profile) throw new HttpError(409, "Cre
 
 export function createAuthority({ store, keys, loadContent, dev }) {
   const environment = dev ? "development" : "production";
+  const sealer = sigilSealer(keys);
 
   async function open(user) {
     const content = await loadContent();
@@ -61,6 +88,9 @@ export function createAuthority({ store, keys, loadContent, dev }) {
       allowTimeTravel: dev,
       storage: { load: () => user.state, save: s => { user.state = s; } },
       onUnlock: (achievement, bindings, state) => issueReceipt({ keys, userRef: user.userRef, achievement, bindings, state, environment }),
+      ownerRef: user.userRef,
+      sealSigil: sealer.seal,
+      checkSealSignature: sealer.check,
     });
     return game;
   }

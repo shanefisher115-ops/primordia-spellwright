@@ -3,6 +3,7 @@
 //   2. server.test.mjs   - starts a production-mode server on a temporary data folder that holds
 //                          old-format accounts (to test migration), then runs the end-to-end suite
 //   3. google.test.mjs   - "Continue with Google" against a fake Google (fakegoogle.mjs)
+//   4. forge.test.mjs, forge.server.test.mjs - Sigil Forge rules, then forging and seals on the server
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
@@ -24,6 +25,7 @@ const run = (file, args = [], env = {}) => new Promise(resolve => {
 
 let failed = 0;
 failed += await run("balance.test.mjs") ? 1 : 0;
+failed += await run("forge.test.mjs") ? 1 : 0;
 
 const data = await mkdtemp(path.join(os.tmpdir(), "mph-test-"));
 await mkdir(path.join(data, "users"));
@@ -64,6 +66,7 @@ try {
   else {
     failed += await run("server.test.mjs", [BASE, PROVIDER, data]) ? 1 : 0;
     failed += await run("google.test.mjs", [BASE, fake.base, CLIENT_ID]) ? 1 : 0;
+    failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
   }
 } finally {
   srv.kill();

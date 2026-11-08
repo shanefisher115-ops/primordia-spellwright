@@ -22,7 +22,8 @@ export async function lineageRoot(entries) {
   return "sha256:" + link;
 }
 
-export async function verifySigil(sigil) {
+// checkSignature (server only) verifies the Ed25519 signature of sigils this server sealed.
+export async function verifySigil(sigil, { checkSignature } = {}) {
   const seal = sigil.cryptographicSeal;
   const payload = Object.fromEntries(seal.sealedFields.map(f => [f, sigil[f]]));
   const digest = "sha256:" + (await sha256Hex(canonicalize(payload)));
@@ -32,14 +33,14 @@ export async function verifySigil(sigil) {
     digest: digest === seal.payloadDigest,
     lineageIntact: root === seal.lineageRoot && sigil.lineage[0]?.startsWith("genesis:"),
     sealChain: sigil.version === 1 ? seal.prevSealDigest === null : Boolean(seal.prevSealDigest),
-    signature: unsigned ? "unsigned" : "not checked in browser",
+    signature: unsigned ? "unsigned" : checkSignature ? Boolean(checkSignature(sigil)) : "not checked in browser",
   };
   return {
     sigilId: sigil.id,
     computedDigest: digest,
     computedLineageRoot: root,
     checks,
-    intact: checks.digest && checks.lineageIntact && checks.sealChain,
+    intact: checks.digest && checks.lineageIntact && checks.sealChain && checks.signature !== false,
     verifiedAt: new Date().toISOString(),
   };
 }

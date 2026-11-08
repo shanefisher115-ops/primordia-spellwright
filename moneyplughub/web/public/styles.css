@@ -365,3 +365,28 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .google-row .err { flex-basis: 100%; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* ---------- Sigil Forge */
+.forge-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.forge-form { display: grid; gap: 16px; min-width: 0; }
+.forge-form textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; resize: vertical; font: inherit; color: var(--ink); }
+.forge-form .chip .mini-curve { width: 28px; height: 14px; }
+.forge-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.forge-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 16px; }
+.forge-form input[type="range"] { width: 100%; accent-color: var(--accent); }
+.forge-colors { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.forge-colors .color { display: inline-flex; gap: 4px; align-items: center; }
+.forge-colors input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.forge-preview { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); justify-items: center; text-align: center; gap: 10px; }
+.forge-glyph svg { width: 200px; height: 200px; }
+.forge-preview .meta-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.forge-preview .soul { font-size: 11px; overflow-wrap: anywhere; }
+.forge-preview .issues { text-align: left; margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; justify-self: stretch; }
+.forge-preview .issues.warn { color: var(--warn); }
+.forge-preview .charges { font-size: 13.5px; color: var(--muted); }
+.forge-preview .charges b { font-family: var(--display); font-weight: 400; font-size: 22px; color: var(--ink); }
+.forge-go { justify-self: stretch; justify-content: center; padding: 11px 16px; }
+.small { font-size: 12.5px; }
+.forged-intent { gap: 6px; }
+.forged-intent .intent { font-family: var(--display); font-size: 18px; }
+@media (max-width: 980px) { .forge-layout { grid-template-columns: minmax(0, 1fr); } .forge-preview { position: static; order: -1; } .forge-glyph svg { width: 150px; height: 150px; } }

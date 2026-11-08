@@ -30,7 +30,7 @@ export function toast(notices, game) {
     setTimeout(() => {
       const el = document.createElement("div");
       el.className = `toast k-${n.kind}`;
-      const s = n.sigilId ? game.content.sigilById[n.sigilId] : null;
+      const s = n.sigilId ? game.sigil(n.sigilId) : null;
       el.innerHTML = `${s ? glyph(s) : '<span class="k"></span>'}<span>${esc(n.text)}</span>`;
       host.appendChild(el);
       setTimeout(() => { el.classList.add("leaving"); setTimeout(() => el.remove(), 320); }, TOAST_MS + i * 120);

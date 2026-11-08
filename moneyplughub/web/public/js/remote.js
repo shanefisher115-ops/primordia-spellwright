@@ -48,6 +48,7 @@ export async function createRemoteGame(content, health, me) {
     evolve: sigilId => send("sigil.evolve", { sigilId }),
     invoke: sigilId => send("sigil.invoke", { sigilId }),
     verify: sigilId => send("sigil.verify", { sigilId }),
+    forgeSigil: draft => send("sigil.forge", { draft }),
     advanceDay: () => send("clock.advance"),
     reset: () => send("account.reset"),
     importSave() { throw new Error("Saves can only be loaded in the offline demo. Verified progress lives on the server."); },

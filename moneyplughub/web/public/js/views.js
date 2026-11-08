@@ -36,7 +36,7 @@ function availText(game, t) {
 }
 function rewardHint(game, t) {
   if (!t.sigilReward) return "";
-  const s = game.content.sigilById[t.sigilReward];
+  const s = game.sigil(t.sigilReward);
   const have = game.owned(s.id);
   return `<span class="reward-hint" title="${have ? "Adds sigil XP" : "Earns this sigil the first time"}">${glyph(s, { locked: !have })}${have ? "+sigil XP" : esc(s.name)}</span>`;
 }
@@ -81,7 +81,7 @@ export const onboarding = game => {
             : "Used only to measure your emergency fund in months. It stays in this browser."}</p>
           <div class="classes" id="ob-classes">
             ${game.classes.map(c => {
-              const s = C.sigilById[c.starterSigil];
+              const s = game.sigil(c.starterSigil);
               return `<button class="class-card" data-class="${c.id}" aria-pressed="false" style="${famStyle(s)}">
                 ${glyph(s)}
                 <b>${esc(c.name)}</b>
@@ -102,7 +102,7 @@ export const onboarding = game => {
       const refresh = () => {
         go.disabled = !(pick && name.value.trim());
         const c = game.classes.find(x => x.id === pick);
-        hint.textContent = !pick ? "Pick an identity to start. Its starter sigil is yours right away." : !name.value.trim() ? "Add your name to begin." : `You'll start with ${C.sigilById[c.starterSigil].name}.`;
+        hint.textContent = !pick ? "Pick an identity to start. Its starter sigil is yours right away." : !name.value.trim() ? "Add your name to begin." : `You'll start with ${game.sigil(c.starterSigil).name}.`;
       };
       root.querySelector("#ob-classes").addEventListener("click", e => {
         const b = e.target.closest("[data-class]"); if (!b) return;
@@ -176,7 +176,7 @@ export const today = game => {
 
       const eq = Object.values(st.equipped);
       root.querySelector("#equipped").innerHTML = eq.length ? eq.map(id => {
-        const s = C.sigilById[id], o = st.sigils[id], ev = game.evolution(id);
+        const s = game.sigil(id), o = st.sigils[id], ev = game.evolution(id);
         const next = ev?.def ? `${fmt(o.sigilXp)} / ${fmt(ev.def.sigilXp)} sigil XP` : `stage ${o.stage}`;
         return `<a href="#/sigils/${id}" style="${famStyle(s)}">${glyph(s, { stage: o.stage })}<span><b>${esc(game.displayName(id))}</b><span class="fam">${s.category} · ${next}</span></span>${ev?.eligible ? '<span class="ready">Evolve</span>' : ""}</a>`;
       }).join("") + `<p class="count">${eq.length} of ${game.slots()} slots used</p>` : `<p class="empty">Equip a sigil from your collection to route XP into it.</p>`;
@@ -186,8 +186,8 @@ export const today = game => {
         let ico = "•", cls = "", text = "";
         if (e.type === "task.completed") { ico = "✓"; text = esc(C.taskById[e.id]?.title); }
         if (e.type === "achievement.unlocked") { ico = "★"; cls = "ach"; text = `Achievement: ${esc(C.achById[e.id]?.title)}`; }
-        if (e.type === "sigil.acquired") { ico = "◎"; cls = "sig"; text = `Sigil earned: <a href="#/sigils/${e.id}">${esc(C.sigilById[e.id]?.name)}</a>`; }
-        if (e.type === "sigil.evolved") { ico = "◎"; cls = "sig"; text = `${esc(C.sigilById[e.id]?.name)} evolved`; }
+        if (e.type === "sigil.acquired") { ico = "◎"; cls = "sig"; text = `Sigil earned: <a href="#/sigils/${e.id}">${esc(game.sigil(e.id)?.name)}</a>`; }
+        if (e.type === "sigil.evolved") { ico = "◎"; cls = "sig"; text = `${esc(game.sigil(e.id)?.name)} evolved`; }
         if (e.type === "level.up") { ico = "↑"; cls = "sig"; text = `Reached level ${e.level}`; }
         if (e.type === "savings.updated") { ico = "$"; text = `Logged ${money(e.amount)} (${esc(SAVINGS_KINDS[e.kind] || e.kind)})`; }
         return `<li><span class="ico ${cls}">${ico}</span><span>${text}<br><span class="when">${timeAgo(e.at, game.now())}</span></span></li>`;
@@ -245,7 +245,7 @@ export const sigils = game => {
     mount(r) {
       root = r;
       root.innerHTML = `<div class="page">
-        <div class="page-head"><div><h1>Sigil collection</h1><p>Each sigil is a sealed realm earned through a real habit. Owned sigils gain XP from matching tasks and can evolve.</p></div></div>
+        <div class="page-head"><div><h1>Sigil collection</h1><p>Each sigil is a sealed realm earned through a real habit. Owned sigils gain XP from matching tasks and can evolve.</p></div><a class="btn primary" href="#/forge">Open the Forge</a></div>
         <div class="panel collection-bar" id="cbar"></div>
         <div class="toolbar"><div class="chips" id="sshow"></div>
           <select id="sfam" aria-label="Family"><option value="all">All families</option>${FAMILIES.map(x => `<option value="${x}">${cap(x)}</option>`).join("")}</select></div>
@@ -257,19 +257,21 @@ export const sigils = game => {
     update() {
       const C = game.content, ownedCount = Object.keys(game.state.sigils).length;
       root.querySelector("#cbar").innerHTML = `<div style="display:grid;gap:8px"><b class="num">${ownedCount} of ${C.sigils.length} sigils</b><div class="bar"><i style="width:${(100 * ownedCount / C.sigils.length).toFixed(1)}%"></i></div></div><span class="count">${RARITIES.map(r => `${C.sigils.filter(s => s.rarity === r && game.owned(s.id)).length}/${C.sigils.filter(s => s.rarity === r).length} ${r}`).join(" · ")}</span>`;
-      root.querySelector("#sshow").innerHTML = ["all", "owned", "locked"].map(v => `<button class="chip" aria-pressed="${v === f.show}" data-chip="${v}">${cap(v)}</button>`).join("");
-      const list = C.sigils.filter(s => (f.fam === "all" || s.category === f.fam) && (f.show === "all" || (f.show === "owned") === game.owned(s.id)));
+      root.querySelector("#sshow").innerHTML = ["all", "owned", "locked", "forged"].map(v => `<button class="chip" aria-pressed="${v === f.show}" data-chip="${v}">${cap(v)}</button>`).join("");
+      const forged = Object.values(game.state.forged || {});
+      const pool = f.show === "forged" ? forged : [...forged, ...C.sigils];
+      const list = pool.filter(s => (f.fam === "all" || s.category === f.fam) && (f.show === "all" || f.show === "forged" || (f.show === "owned") === game.owned(s.id)));
       root.querySelector("#sgrid").innerHTML = list.map(s => {
         const o = game.state.sigils[s.id];
         const eq = game.state.equipped[s.category] === s.id;
         const ev = o && game.evolution(s.id);
         return `<a class="sig-card ${o ? "" : "locked"}" href="#/sigils/${s.id}" style="${o ? famStyle(s) : ""}">
-          ${eq ? '<span class="badge">EQUIPPED</span>' : ev?.eligible ? '<span class="badge">EVOLVE</span>' : ""}
+          ${eq ? '<span class="badge">EQUIPPED</span>' : ev?.eligible ? '<span class="badge">EVOLVE</span>' : s.forged ? '<span class="badge">FORGED</span>' : ""}
           ${glyph(s, { stage: o?.stage || 0, locked: !o })}
           <span class="nm">${esc(o ? game.displayName(s.id) : s.name)}</span>
           <span class="pill r-${s.rarity}">${s.rarity}</span>
         </a>`;
-      }).join("") || `<p class="empty">No sigils here yet.</p>`;
+      }).join("") || (f.show === "forged" ? `<p class="empty">You haven't forged a sigil yet. <a href="#/forge">Open the Forge</a> to make one around your own goal.</p>` : `<p class="empty">No sigils here yet.</p>`);
     },
   };
 };
@@ -288,7 +290,7 @@ export const sigilDetail = game => {
   return {
     mount(r, params) {
       root = r; id = params[0];
-      if (!game.content.sigilById[id]) { root.innerHTML = `<div class="page"><p class="empty">That sigil doesn't exist. <a href="#/sigils">Back to the collection</a></p></div>`; this.update = () => {}; return; }
+      if (!game.sigil(id)) { root.innerHTML = `<div class="page"><p class="empty">That sigil doesn't exist. <a href="#/sigils">Back to the collection</a></p></div>`; this.update = () => {}; return; }
       root.innerHTML = `<div class="page" id="sd"></div>`;
       bindComplete(root, game);
       root.addEventListener("click", async e => {
@@ -304,7 +306,7 @@ export const sigilDetail = game => {
       this.update();
     },
     update() {
-      const C = game.content, s = C.sigilById[id], o = game.state.sigils[id], rm = s.realmMetadata, seal = s.cryptographicSeal;
+      const C = game.content, s = game.sigil(id), o = game.state.sigils[id], rm = s.realmMetadata, seal = s.cryptographicSeal;
       const ev = o ? game.evolution(id) : null;
       const stage = o?.stage || 0;
       const eq = game.state.equipped[s.category] === id;
@@ -331,6 +333,7 @@ export const sigilDetail = game => {
           <div style="display:grid;gap:24px;min-width:0">
             <p style="font-size:16px">${esc(s.description)}</p>
             <p class="lore">${esc(s.lore)}</p>
+            ${s.forged ? `<div class="panel forged-intent"><span class="eyebrow">Forged ${new Date(s.forgedAt).toLocaleDateString()} around your intention</span><p class="intent">“${esc(s.intent.statement)}”</p>${s.intent.linkedGoal.targetAmount || s.intent.linkedGoal.targetDate ? `<p class="muted">Goal: ${esc(s.intent.linkedGoal.kind)}${s.intent.linkedGoal.targetAmount ? ` · ${money(s.intent.linkedGoal.targetAmount)}` : ""}${s.intent.linkedGoal.targetDate ? ` · by ${esc(s.intent.linkedGoal.targetDate)}` : ""}</p>` : ""}</div>` : ""}
             ${o ? `
             <div class="panel">
               <div class="panel-head"><h2>Use this sigil</h2></div>
@@ -343,7 +346,7 @@ export const sigilDetail = game => {
               ${lastInvoke ? `<div class="result"><p class="omen">“${esc(lastInvoke.omen)}”</p><p>${esc(lastInvoke.effect)}</p>
                 <div><span class="eyebrow">Suggested</span><ul class="plain" style="margin-top:6px">${lastInvoke.suggestions.map(tid => { const t = C.taskById[tid]; return `<li><span>${esc(t.title)}</span><button class="btn sm" data-complete="${t.id}" style="margin-left:auto">Complete</button></li>`; }).join("")}</ul></div></div>` : ""}
               ${verified ? `<div class="result"><b>${verified.intact ? "Seal intact" : "Seal broken"}</b>
-                <div class="checks">${mark(verified.checks.digest)}<span>Payload digest recomputed and matches</span>${mark(verified.checks.lineageIntact)}<span>Lineage hash chain matches</span>${mark(verified.checks.sealChain)}<span>Evolution seal chain consistent</span>${mark(null)}<span>Signature: ${esc(verified.checks.signature)} (library content is signed at deploy time)</span></div>
+                <div class="checks">${mark(verified.checks.digest)}<span>Payload digest recomputed and matches</span>${mark(verified.checks.lineageIntact)}<span>Lineage hash chain matches</span>${mark(verified.checks.sealChain)}<span>Evolution seal chain consistent</span>${typeof verified.checks.signature === "boolean" ? `${mark(verified.checks.signature)}<span>Ed25519 signature from this server's forge key</span>` : `${mark(null)}<span>Signature: ${esc(verified.checks.signature)} (${s.forged ? "forged in the offline demo, so nothing signed it" : "library content is signed at deploy time"})</span>`}</div>
                 <span class="mono muted" style="overflow-wrap:anywhere">${esc(verified.computedDigest)}</span></div>` : ""}
             </div>
             <div class="panel">
@@ -427,7 +430,7 @@ export const achievements = game => {
         .sort((a, b) => (un[b.id] || 0) - (un[a.id] || 0));
       root.querySelector("#acount").textContent = `${list.length} shown`;
       root.querySelector("#arows").innerHTML = (list.slice(0, f.limit).map(a => {
-        const done = un[a.id], s = a.sigilReward && C.sigilById[a.sigilReward];
+        const done = un[a.id], s = a.sigilReward && game.sigil(a.sigilReward);
         return `<div class="row r-${a.rarity} ${done ? "" : "locked"}">
           <span class="t">${done ? "★ " : ""}${esc(a.title)}</span>
           <div class="act"><span class="xp">${a.xpReward ? `+${fmt(a.xpReward)} XP` : ""}</span>${done ? `<span class="avail">${new Date(done).toLocaleDateString()}</span>` : ""}</div>
@@ -497,7 +500,7 @@ export const profile = game => {
         ? (expenses ? evSum("savings-deposit", e => e.account === "emergency") / expenses : null)
         : (st.profile.monthlyExpenses ? sum("emergency") / st.profile.monthlyExpenses : null);
       const savedTotal = remote ? evSum("savings-deposit") : sum();
-      const pathSigil = path && C.sigilById[path.capstone];
+      const pathSigil = path && game.sigil(path.capstone);
       root.querySelector("#pf").innerHTML = `
         <div class="page-head"><div><h1>${esc(st.profile.name)}</h1><p>${esc(info.title)} · ${esc(game.classInfo()?.name)} · journey started ${new Date(st.createdAt).toLocaleDateString()}</p></div></div>
         <div class="panel"><div class="stats">

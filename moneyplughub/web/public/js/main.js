@@ -5,6 +5,7 @@ import { createGame } from "./game.js";
 import { createRemoteGame, serverHealth, SignedOutError } from "./remote.js";
 import { authApi, AUTH_ERRORS, LEGACY_TOKEN_KEY } from "./auth.js";
 import * as V from "./views.js";
+import { forge as forgeView } from "./forgeview.js";
 import { esc, fmt, toast } from "./ui.js";
 
 // Results of the Google redirect arrive as ?authError=…, ?welcome=google, ?linked=google or ?claimed=1.
@@ -29,6 +30,7 @@ const ROUTES = {
   sigils: V.sigils,
   achievements: V.achievements,
   profile: V.profile,
+  forge: forgeView,
 };
 
 let game, current = null, currentKey = "";
@@ -55,7 +57,7 @@ function route() {
   current.mount(host, params);
   nav.hidden = name === "onboarding";
   nav.querySelectorAll("[data-route]").forEach(a => a.setAttribute("aria-current", a.dataset.route === name ? "page" : "false"));
-  document.title = name === "onboarding" ? "MoneyPlugHub" : `${name === "sigils" && params[0] ? game.content.sigilById[params[0]]?.name || "Sigil" : name[0].toUpperCase() + name.slice(1)} · MoneyPlugHub`;
+  document.title = name === "onboarding" ? "MoneyPlugHub" : `${name === "sigils" && params[0] ? game.sigil(params[0])?.name || "Sigil" : name[0].toUpperCase() + name.slice(1)} · MoneyPlugHub`;
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
   renderNavFoot();

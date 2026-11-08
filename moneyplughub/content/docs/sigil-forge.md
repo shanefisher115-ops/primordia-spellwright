@@ -8,11 +8,13 @@ The Forge lets users create their **own** sigils, tied to their own financial in
 
 ## Creation rules
 
-1. **Unlock.** The Forge opens at level 15 (the first forge charge is granted at level 5 and banked until then). Dreamwright's Quill grants one free draft.
-2. **Cost.** 1 forge charge per sealed creation or craft. Charges come from every 5th level, referral tiers and seasonal rewards. Dry runs (`commit:false`) are free.
+1. **Unlock.** The Forge opens at level 5, when the first forge charge is earned.
+2. **Cost.** 1 forge charge per sealed creation or craft. Charges come from every 5th level (later: referral tiers and seasonal rewards). The live preview is free.
 3. **Every sigil needs an intent.** `intent.statement` (10-140 characters) and a `linkedGoal` (savings, debt, habit, income, spending-cap or learning). A sigil without a real-world anchor is rejected.
 4. **Family.** Choose one of the 8 user families. Primordial is never user-creatable.
-5. **Limits.** 10 sealed forged sigils per user (+1 per prestige rank), and 3 drafts at a time.
+5. **Limits.** 10 forged sigils per user.
+
+**In the web app:** the Forge screen ([`web/public/js/forgeview.js`](../../web/public/js/forgeview.js)) previews with the same rules the server enforces ([`web/public/js/forge.js`](../../web/public/js/forge.js)). In verified play, only the draft is sent (`sigil.forge` event). The server re-validates it, assigns rarity, derives the realm and soul, and seals the sigil with its Ed25519 key, including the owner in the sealed payload. Anyone can check a forged sigil with `POST /api/sigils/verify`. Not built yet: custom SVG paths, rarity upgrades when the linked goal is completed, crafting, and visibility actually being enforced in sharing. The moderation word list is a small placeholder; production needs a real moderation service.
 
 ## Customization options
 
