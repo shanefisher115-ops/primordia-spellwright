@@ -105,6 +105,8 @@ Players can link a bank on **Profile → Bank connection**, using [Plaid](https:
 | A card or loan paid down to zero | `debt-cleared`, `debt-balance` | "Pay off one debt completely" |
 | Regular monthly costs | `monthly-expenses` | (used for emergency-fund months) |
 
+Debt means cards and consumer loans (student, auto, personal). Mortgages and home equity lines are left out, so a home loan never blocks the debt-free achievements.
+
 The same evidence unlocks the 21 **verified** achievements. A money task completed within 7 days of matching bank evidence, in either order, is marked **bank-verified** and pays a bonus of +50% of its XP. The task mapping is in `content/data/progression.json#bankVerification`.
 
 **What's stored:**

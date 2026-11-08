@@ -50,7 +50,7 @@ export const bankPanel = game => {
             <div class="panel-head"><b>${esc(i.institution)}</b><span class="count">last synced ${esc(when(i.lastSyncAt))}</span></div>
             ${i.lastError ? `<p class="err">${esc(i.lastError)}</p>` : ""}
             <ul class="ledger">${i.accounts.map(a => `<li><span>${esc(a.name)}${a.mask ? ` ··${esc(a.mask)}` : ""}<br><span class="muted" style="font-size:12px">${esc(a.subtype || a.type)}</span></span>
-              ${a.type === "depository" ? `<select data-role="${esc(i.itemId)}|${esc(a.id)}" aria-label="How ${esc(a.name)} counts">${Object.entries(ROLE_LABELS).map(([v, l]) => `<option value="${v}" ${v === a.role ? "selected" : ""}>${l}</option>`).join("")}</select>` : `<span class="muted" style="font-size:12px">${a.type === "credit" || a.type === "loan" ? "Tracked as debt" : ""}</span>`}</li>`).join("")}</ul>
+              ${a.type === "depository" ? `<select data-role="${esc(i.itemId)}|${esc(a.id)}" aria-label="How ${esc(a.name)} counts">${Object.entries(ROLE_LABELS).map(([v, l]) => `<option value="${v}" ${v === a.role ? "selected" : ""}>${l}</option>`).join("")}</select>` : `<span class="muted" style="font-size:12px">${a.type === "credit" || a.type === "loan" ? (["mortgage", "home equity"].includes(a.subtype) ? "Home loan, not counted" : "Tracked as debt") : ""}</span>`}</li>`).join("")}</ul>
             <div class="actions">
               <button class="btn sm" data-sync="${esc(i.itemId)}" ${busy ? "disabled" : ""}>${busy === "sync:" + i.itemId ? "Syncing…" : "Sync now"}</button>
               ${confirmRemove === i.itemId

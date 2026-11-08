@@ -15,6 +15,10 @@ import { BankError } from "./plaid.mjs";
 const SAVINGS_SUBTYPES = ["savings", "money market", "cd", "cash management"];
 const PERIODS_PER_YEAR = { WEEKLY: 52, BIWEEKLY: 26, SEMI_MONTHLY: 24, MONTHLY: 12, ANNUALLY: 1 };
 const SUBSCRIPTION_CATEGORIES = ["ENTERTAINMENT", "GENERAL_SERVICES", "PERSONAL_CARE"];
+// Debt that "debt-free" means: cards and consumer loans. Home loans are left out, so owning a home
+// doesn't block the debt achievements.
+const HOME_LOANS = ["mortgage", "home equity"];
+export const isConsumerDebt = a => (a.type === "credit" || a.type === "loan") && !HOME_LOANS.includes(a.subtype);
 const dayMs = date => { const t = Date.parse(`${date}T12:00:00Z`); return Number.isFinite(t) ? t : undefined; };
 const money = n => Math.round(Math.abs(Number(n) || 0) * 100) / 100;
 
@@ -46,7 +50,7 @@ export function matchEvidence({ state: prev = {}, accounts = [], transactions = 
   }
 
   // Debt: total consumer debt, and any card or loan that went from owing to paid off.
-  const debts = accounts.filter(a => a.type === "credit" || a.type === "loan");
+  const debts = accounts.filter(isConsumerDebt);
   if (debts.length) {
     const total = Math.round(debts.reduce((s, a) => s + Math.max(0, Number(a.balances?.current) || 0), 0));
     if (total !== state.debtTotal) add(`debt-balance:${total}:${Math.floor(now / 86400e3)}`, { kind: "debt-balance", amount: total });

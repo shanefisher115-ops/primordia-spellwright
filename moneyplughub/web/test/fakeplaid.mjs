@@ -12,6 +12,7 @@ function newBank(n) {
       { account_id: `chk-${n}`, name: "Plaid Checking", mask: "0000", type: "depository", subtype: "checking", balances: { current: 1100 } },
       { account_id: `sav-${n}`, name: "Plaid Saving", mask: "1111", type: "depository", subtype: "savings", balances: { current: 4200 } },
       { account_id: `cc-${n}`, name: "Plaid Credit Card", mask: "3333", type: "credit", subtype: "credit card", balances: { current: 500 } },
+      { account_id: `mtg-${n}`, name: "Plaid Mortgage", mask: "8888", type: "loan", subtype: "mortgage", balances: { current: 180000 } },
     ],
     transactions: [
       { transaction_id: `t-dep-${n}`, account_id: `sav-${n}`, amount: -250, date: today(), name: "Transfer from checking", personal_finance_category: { primary: "TRANSFER_IN", detailed: "TRANSFER_IN_ACCOUNT_TRANSFER" } },

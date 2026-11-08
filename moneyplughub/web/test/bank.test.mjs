@@ -57,7 +57,7 @@ check("interest, wages and pending transfers aren't counted as deposits", !st.ev
 check("side income is recognized", ev("income").length === 1 && ev("income")[0].amount === 120);
 check("a recurring transfer to savings counts as automated savings", ev("automation").some(e => e.what === "savings"));
 check("recurring utilities count as bills on a schedule", ev("automation").some(e => e.what === "bills"));
-check("card debt and recurring costs are recorded", ev("debt-balance")[0]?.amount === 500 && ev("monthly-expenses")[0]?.amount === 96);
+check("card debt (not the mortgage) and recurring costs are recorded", ev("debt-balance")[0]?.amount === 500 && ev("monthly-expenses")[0]?.amount === 96);
 
 const verified = id => st.completions.find(c => c.taskId === id)?.bankVerified;
 check("'Move $5 to savings' is bank-verified", Boolean(verified("task_micro_005")));
