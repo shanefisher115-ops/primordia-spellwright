@@ -164,6 +164,9 @@ export interface SdfLayer {
  *   subtract(a, b, k)  → smax(a,-b, k)   carve b from a
  *   intersect(a, b, k) → smax(a, b, k)   keep overlap
  *   replace(a, b)      → b               hard override
+ *
+ * Positions are centimetres. A node with anchorX/anchorZ is ground-anchored: its y values
+ * (baseY, cy) are relative to the terrain height at that point, so a castle stands on its hill.
  */
 export interface SdfGraph {
   seed: number;
@@ -952,7 +955,7 @@ function compileSdfGraph(
       bias: 0.28,
       depthBelowSurface: round(300 / caveIntensity),
       materialId: 3,
-    }, "union", 300)); // cave subtract is handled specially in the evaluator
+    }, "subtract", 300));
   }
 
   // ── Layer 3: Water plane ──────────────────────────────────────────────────
@@ -984,13 +987,13 @@ function compileSdfGraph(
     ];
     corners.forEach(([tx, tz], i) => {
       layers.push(makeLayer(`castle_tower_${i}`, "architecture", {
-        op: "tower", cx: tx, cz: tz, radiusCm: towerR, heightCm: towerH, baseY: 0, materialId: 2,
+        op: "tower", cx: tx, cz: tz, radiusCm: towerR, heightCm: towerH, baseY: 0, anchorX: cx, anchorZ: cz, materialId: 2,
       }, "union", 200));
     });
 
     // Keep (central, tallest)
     layers.push(makeLayer("castle_keep", "architecture", {
-      op: "tower", cx, cz, radiusCm: round(towerR * 1.6), heightCm: round(towerH * 1.5), baseY: 0, materialId: 2,
+      op: "tower", cx, cz, radiusCm: round(towerR * 1.6), heightCm: round(towerH * 1.5), baseY: 0, anchorX: cx, anchorZ: cz, materialId: 2,
     }, "union", 250));
 
     // Curtain walls (4 segments)
@@ -1003,14 +1006,14 @@ function compileSdfGraph(
       const len = Math.sqrt((bx - ax) ** 2 + (bz - az) ** 2);
       layers.push(makeLayer(`castle_wall_${i}`, "architecture", {
         op: "wall", cx: mx, cz: mz, lengthCm: round(len), thicknessCm: 80, heightCm: wallH,
-        angleDeg: round(ang), baseY: 0, materialId: 2,
+        angleDeg: round(ang), baseY: 0, anchorX: cx, anchorZ: cz, materialId: 2,
       }, "union", 150));
     });
 
     // Gatehouse arch (subtracted opening)
     layers.push(makeLayer("castle_gate", "architecture", {
       op: "gate", cx, cz: cz - courtR * 0.7, widthCm: round(320 * scaleBias),
-      heightCm: round(wallH * 0.9), depthCm: 180, angleDeg: 0, baseY: 0, materialId: 2,
+      heightCm: round(wallH * 0.9), depthCm: 180, angleDeg: 0, baseY: 0, anchorX: cx, anchorZ: cz, materialId: 2,
     }, "subtract", 100));
 
     // Ruin decay: void sphere craters carve chunks away
@@ -1021,7 +1024,7 @@ function compileSdfGraph(
         layers.push(makeLayer(`ruin_void_${i}`, "ruin", {
           op: "void_sphere",
           cx: cx + Math.cos(rAngle) * rDist, cy: wallH * 0.5, cz: cz + Math.sin(rAngle) * rDist,
-          radiusCm: 200 + (seed * (i + 1) % 300), materialId: 0,
+          radiusCm: 200 + (seed * (i + 1) % 300), anchorX: cx, anchorZ: cz, materialId: 0,
         }, "subtract", 150));
       }
     }
@@ -1077,61 +1080,129 @@ function compileSdfGraph(
 }
 
 /**
- * Emit a GLSL evaluateWorld(vec3 p) → vec2(dist, matId) function
- * from the compiled graph layers.
+ * Emit a GLSL evaluateWorld(vec3 p) → vec2(dist, matId) function from the compiled graph
+ * layers. The shader works in metres; graph parameters are centimetres.
+ *
+ * Every layer compiles to its own distance `nd`, then the layer's `operation` folds it into
+ * the running distance `d` (k = blendK in metres):
+ *   union     → d = smin(d,  nd, k)   new material where nd is nearest
+ *   subtract  → d = smax(d, -nd, k)   new material on the carved surface
+ *   intersect → d = smax(d,  nd, k)
+ *   replace   → d = nd
+ * materialId 0 means "keep the existing material" (a void that only carves).
  */
 function emitGraphGlsl(layers: SdfLayer[], seed: number): string {
-  const hasGyroid = layers.some((l) => l.node.op === "cave");
-  const hasTerrain = layers.some((l) => l.node.op === "terrain");
-  const tl = layers.find((l) => l.node.op === "terrain")?.node as Record<string, unknown> | undefined;
+  const num = (v: unknown, fallback: number) => {
+    const n = Number(v ?? fallback);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const m = (cm: unknown, fallbackCm: number) => num(cm, fallbackCm) / 100;   // cm → m
+  const f = (v: number, digits = 3) => v.toFixed(digits);                     // always a GLSL float literal
+  const v2 = (x: number, y: number) => `vec2(${f(x)},${f(y)})`;
+  const v3 = (x: number, y: number, z: number) => `vec3(${f(x)},${f(y)},${f(z)})`;
+  // Rotation about Y as (cos, sin), so the shader doesn't recompute it per pixel.
+  const cs = (deg: number) => v2(Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180));
 
-  const compositorLines: string[] = ["  float d = 99999.0;", "  float matId = 0.0;"];
-  if (hasTerrain && tl) {
-    compositorLines.push(
-      `  float groundY = terrainHeight(p.xz, ${Number(tl["relief"]).toFixed(4)}, ${Number(tl["heightScaleCm"]).toFixed(1)});`
-    );
-  }
+  // Ground anchoring: a node with anchorX/anchorZ has its y values relative to the terrain height
+  // at that point. Each anchor's height is computed once per evaluation, and a castle shares one
+  // anchor so it stays rigid. Built solids also reach FOUNDATION_M below their base, so sloped
+  // ground never leaves a gap under them.
+  const FOUNDATION_M = 3;
+  const terrainNode = layers.find((l) => l.node.op === "terrain")?.node as Record<string, unknown> | undefined;
+  const terrainArgs = terrainNode ? `${f(num(terrainNode["relief"], 1), 4)}, ${f(num(terrainNode["heightScaleCm"], 0), 1)}` : "";
+  const anchors = new Map<string, { name: string; x: number; z: number }>();
+  const anchorOf = (n: Record<string, unknown>): string | null => {
+    if (!terrainNode || n["anchorX"] === undefined) return null;
+    const x = m(n["anchorX"], 0), z = m(n["anchorZ"], 0), key = `${f(x)},${f(z)}`;
+    if (!anchors.has(key)) anchors.set(key, { name: `ground${anchors.size}`, x, z });
+    return anchors.get(key)!.name;
+  };
+  // A point whose y (metres) is ground-relative when the node is anchored.
+  const at = (n: Record<string, unknown>, x: number, y: number, z: number) => {
+    const a = anchorOf(n);
+    return `vec3(${f(x)},${a ? `${a}+${f(y)}` : f(y)},${f(z)})`;
+  };
 
-  for (const lyr of layers) {
-    const n = lyr.node as Record<string, unknown>;
-    const k = (lyr.blendK / 100).toFixed(2);
-    const mat = `${Number(n["materialId"] ?? 0)}.0`;
-    // lyr.operation is embedded into each case below (all are union/subtract);
-    // the _op alias prevents unused-var warnings while keeping the reference alive.
-    const _op = lyr.operation; void _op;
-
-    switch (n["op"] as string) {
+  // Distance expression for one layer's node, or null for an op this emitter doesn't know.
+  function layerDistance(n: Record<string, unknown>): string | null {
+    switch (n["op"]) {
       case "terrain":
-        compositorLines.push(`  { float nd = p.y - groundY; if (smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
-        break;
-      case "cave":
-        compositorLines.push(
-          `  if (p.y < groundY - ${(Number(n["depthBelowSurface"] ?? 400) / 100).toFixed(2)}) { float cv=sdGyroid(p,${Number(n["scale"]).toFixed(6)},${Number(n["thickness"]).toFixed(4)},${Number(n["bias"]).toFixed(4)}); d=smax(d,-cv,${k}); if(d<0.0) matId=${mat}; }`
-        );
-        break;
+        return "p.y - groundY";
       case "water":
-        compositorLines.push(`  { float nd = p.y - ${(Number(n["levelCm"] ?? 0) / 100).toFixed(2)}; if(smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
-        break;
+        return `p.y - ${f(m(n["levelCm"], 0))}`;
+      case "mountain": {
+        // Gaussian uplift on top of the ground, with seeded ridge noise. A heightfield is not
+        // an exact distance, so it is scaled by 1/sqrt(1 + maxSlope²) to stay a safe bound.
+        const r = Math.max(m(n["radiusCm"], 5000), 1), h = m(n["heightCm"], 4000);
+        const s = Math.max(num(n["sharpness"], 3), 0.1);
+        const maxSlope = 1.2 * h * Math.sqrt(2 * s) / r * Math.exp(-0.5);   // 1.2 for the ridge noise
+        // Noise offset from the seed, kept small: float32 can't add a 9-digit seed to a coordinate.
+        const noiseOffset = (Math.abs(num(n["seed"], 0)) % 997) * 1.37;
+        return `sdUplift(p, groundY, ${v2(m(n["cx"], 0), m(n["cz"], 0))}, ${f(s / (r * r), 8)}, ${f(h)}, ${f(noiseOffset, 2)}, ${f(1 / Math.sqrt(1 + maxSlope * maxSlope), 4)})`;
+      }
+      case "cave": {
+        // Gyroid tunnel sheets, kept below groundY - depth. Scale/thickness are per-cm in the graph.
+        const scalePerM = num(n["scale"], 0.00045) * 100;
+        return `max(sdGyroid(p, ${f(scalePerM, 6)}, ${f(num(n["thickness"], 0.1) / 100, 5)}, ${f(num(n["bias"], 0.28), 4)}), p.y - (groundY - ${f(m(n["depthBelowSurface"], 400))}))`;
+      }
       case "tower": {
-        const cy = ((Number(n["baseY"] ?? 0) + Number(n["heightCm"] ?? 0) * 0.5) / 100).toFixed(2);
-        compositorLines.push(`  { float nd=sdCylinder(p-vec3(${(Number(n["cx"] ?? 0) / 100).toFixed(2)},${cy},${(Number(n["cz"] ?? 0) / 100).toFixed(2)}),${(Number(n["radiusCm"] ?? 100) / 100).toFixed(2)},${(Number(n["heightCm"] ?? 100) * 0.5 / 100).toFixed(2)}); if(smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
-        break;
+        // Height h above base plus the foundation below it: centre at base + (h - F)/2.
+        const h = m(n["heightCm"], 100);
+        return `sdCylinder(p - ${at(n, m(n["cx"], 0), m(n["baseY"], 0) + (h - FOUNDATION_M) * 0.5, m(n["cz"], 0))}, ${f(m(n["radiusCm"], 100))}, ${f((h + FOUNDATION_M) * 0.5)})`;
+      }
+      case "wall": {
+        const h = m(n["heightCm"], 500);
+        return `sdOrientedBox(p, ${at(n, m(n["cx"], 0), m(n["baseY"], 0) + (h - FOUNDATION_M) * 0.5, m(n["cz"], 0))}, ${cs(num(n["angleDeg"], 0))}, ${v3(m(n["lengthCm"], 1000) * 0.5, (h + FOUNDATION_M) * 0.5, m(n["thicknessCm"], 80) * 0.5)})`;
+      }
+      case "gate": {
+        const hw = m(n["widthCm"], 300) * 0.5;
+        return `sdArch(p, ${at(n, m(n["cx"], 0), m(n["baseY"], 0), m(n["cz"], 0))}, ${cs(num(n["angleDeg"], 0))}, ${f(hw)}, ${f(Math.max(m(n["heightCm"], 450) - hw, 0))}, ${f(m(n["depthCm"], 180) * 0.5)})`;
       }
       case "void_sphere":
-        compositorLines.push(`  d=smax(d,-(sdSphere(p-vec3(${(Number(n["cx"] ?? 0) / 100).toFixed(2)},${(Number(n["cy"] ?? 0) / 100).toFixed(2)},${(Number(n["cz"] ?? 0) / 100).toFixed(2)}),${(Number(n["radiusCm"] ?? 100) / 100).toFixed(2)})),${k});`);
-        break;
+        return `sdSphere(p - ${at(n, m(n["cx"], 0), m(n["cy"], 0), m(n["cz"], 0))}, ${f(m(n["radiusCm"], 100))})`;
       case "monolith_field":
-        compositorLines.push(`  { float nd=monolithField(p,${(Number(n["cellSizeCm"] ?? 6000) / 100).toFixed(1)},${(Number(n["minHeightCm"] ?? 1200) / 100).toFixed(1)},${(Number(n["maxHeightCm"] ?? 3600) / 100).toFixed(1)},${(Number(n["minRadiusCm"] ?? 150) / 100).toFixed(2)},${(Number(n["maxRadiusCm"] ?? 350) / 100).toFixed(2)},${Number(n["density"] ?? 0.35).toFixed(4)},${Number(n["seed"] ?? 0)}.0,${(Number(n["centralClearingCm"] ?? 1800) / 100).toFixed(1)}); if(smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
-        break;
+        return `monolithField(p, groundY, ${f(m(n["cellSizeCm"], 6000), 1)}, ${f(m(n["minHeightCm"], 1200), 1)}, ${f(m(n["maxHeightCm"], 3600), 1)}, ${f(m(n["minRadiusCm"], 150), 2)}, ${f(m(n["maxRadiusCm"], 350), 2)}, ${f(num(n["density"], 0.35), 4)}, ${f(num(n["seed"], 0), 1)}, ${f(m(n["centralClearingCm"], 1800), 1)})`;
       case "crystal_field":
-        compositorLines.push(`  { float nd=crystalField(p,${(Number(n["cellSizeCm"] ?? 2500) / 100).toFixed(1)},${(Number(n["spireHeightCm"] ?? 600) / 100).toFixed(2)},${(Number(n["spireRadiusCm"] ?? 50) / 100).toFixed(2)},${Number(n["density"] ?? 0.4).toFixed(4)},${Number(n["seed"] ?? 0)}.0); if(smin(d,nd,${k})<d) matId=${mat}; d=smin(d,nd,${k}); }`);
-        break;
+        return `crystalField(p, groundY, ${f(m(n["cellSizeCm"], 2500), 1)}, ${f(m(n["spireHeightCm"], 600), 2)}, ${f(m(n["spireRadiusCm"], 50), 2)}, ${f(num(n["density"], 0.4), 4)}, ${f(num(n["seed"], 0), 1)})`;
+      default:
+        return null;
     }
   }
-  compositorLines.push("  return vec2(d, matId);");
+
+  function fold(operation: SdfLayerOperation, k: string, mat: number): string {
+    const setMat = (cond: string) => (mat === 0 ? "" : `if (${cond}) matId = ${f(mat, 1)}; `);
+    switch (operation) {
+      case "subtract": return `${setMat("-nd > d")}d = smax(d, -nd, ${k});`;
+      case "intersect": return `${setMat("nd > d")}d = smax(d, nd, ${k});`;
+      case "replace": return `d = nd;${mat === 0 ? "" : ` matId = ${f(mat, 1)};`}`;
+      default: return `${setMat("nd < d")}d = smin(d, nd, ${k});`;
+    }
+  }
+
+  const ops = new Set(layers.map((l) => l.node.op));
+  const layerLines: string[] = [];
+  for (const lyr of layers) {
+    const n = lyr.node as Record<string, unknown>;
+    const nd = layerDistance(n);
+    if (nd === null) {
+      layerLines.push(`  // ${lyr.name}: op "${String(n["op"])}" has no GLSL emitter; skipped`);
+      continue;
+    }
+    const k = f(Math.max(lyr.blendK / 100, 0.01), 2);
+    layerLines.push(`  { float nd = ${nd}; ${fold(lyr.operation, k, num(n["materialId"], 0))} } // ${lyr.name}`);
+  }
+  const body: string[] = [
+    "  float d = 99999.0;",
+    "  float matId = 0.0;",
+    terrainNode ? `  float groundY = terrainHeight(p.xz, ${terrainArgs});` : "  float groundY = 0.0;",
+    // Anchors were collected while emitting the layers; declare them before they are used.
+    ...[...anchors.values()].map((a) => `  float ${a.name} = terrainHeight(${v2(a.x, a.z)}, ${terrainArgs});`),
+    ...layerLines,
+    "  return vec2(d, matId);",
+  ];
 
   return `// PrimordiaOS Sovereign SDF World Graph — seed ${seed}
-// Compiled from ${layers.length} SDF layers by RealmParser.compileSdfGraph()
+// Compiled from ${layers.length} SDF layers by RealmParser.compileSdfGraph(). Units: metres.
 
 float smin(float a,float b,float k){float h=clamp(0.5+0.5*(b-a)/k,0.0,1.0);return mix(b,a,h)-k*h*(1.0-h);}
 float smax(float a,float b,float k){return -smin(-a,-b,k);}
@@ -1147,23 +1218,50 @@ float terrainHeight(vec2 xz, float relief, float scale) {
   float radial=clamp(length(xz)/7000.0,0.0,1.0);
   return((macro*macro*1.3+ridge*0.7)-0.45)*scale*0.01*relief*(0.3+0.7*radial);
 }
-${hasGyroid ? `float sdGyroid(vec3 p,float sc,float th,float bi){p*=sc;return(abs(dot(sin(p),cos(p.zxy))-bi)/sc)-th;}` : ""}
-float sdCylinder(vec3 p,float r,float h){vec2 d=abs(vec2(length(p.xz)-r,p.y))-vec2(0.0,h);return min(max(d.x,d.y),0.0)+length(max(d,0.0));}
+${ops.has("cave") ? `float sdGyroid(vec3 p,float sc,float th,float bi){p*=sc;return 0.6*(abs(dot(sin(p),cos(p.zxy))-bi)/sc)-th;}` : ""}
 float sdSphere(vec3 p,float r){return length(p)-r;}
-float monolithField(vec3 p,float cell,float minH,float maxH,float minR,float maxR,float den,float seed,float clear){
-  vec2 id=floor((p.xz+cell*0.5)/cell);vec2 q=mod(p.xz+cell*0.5,cell)-cell*0.5;
-  float h=hash2g(id+seed*0.001);
-  if(h>den||length(p.xz)<clear)return 9999.0;
-  return sdCylinder(vec3(q.x,p.y-(minH+h*(maxH-minH))*0.5,q.y),minR+h*(maxR-minR),(minH+h*(maxH-minH))*0.5);
+float sdBox(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0);}
+// Solid cylinder along y: radius r, half-height h.
+float sdCylinder(vec3 p,float r,float h){vec2 d=abs(vec2(length(p.xz),p.y))-vec2(r,h);return min(max(d.x,d.y),0.0)+length(max(d,0.0));}
+// p in the frame of a centre c rotated about y by (cos, sin) = cs.
+vec3 toLocalY(vec3 p,vec3 c,vec2 cs){vec3 q=p-c;return vec3(q.x*cs.x+q.z*cs.y,q.y,-q.x*cs.y+q.z*cs.x);}
+float sdOrientedBox(vec3 p,vec3 c,vec2 cs,vec3 b){return sdBox(toLocalY(p,c,cs),b);}
+// Gate opening: a rectangle rectH tall with a half-round vault on top, hw half-width, hd half-depth,
+// standing on base; it reaches 1 m below base so it cuts cleanly through the ground line.
+float sdArch(vec3 p,vec3 base,vec2 cs,float hw,float rectH,float hd){
+  vec3 q=toLocalY(p,base,cs);
+  float rect=sdBox(q-vec3(0.0,(rectH-1.0)*0.5,0.0),vec3(hw,(rectH+1.0)*0.5,hd));
+  vec2 w=vec2(length(q.xy-vec2(0.0,rectH))-hw,abs(q.z)-hd);
+  return min(rect,min(max(w.x,w.y),0.0)+length(max(w,0.0)));
 }
-float crystalField(vec3 p,float cell,float maxH,float maxR,float den,float seed){
+// Mountain: ground + Gaussian bump with ridge noise, scaled by lip to stay a safe distance bound.
+float sdUplift(vec3 p,float groundY,vec2 c,float sOverR2,float h,float seed,float lip){
+  vec2 q=p.xz-c;
+  float bump=h*exp(-sOverR2*dot(q,q))*(0.8+0.4*noise2dg(p.xz*0.02+seed));
+  return (p.y-groundY-bump)*lip;
+}
+// Repeated fields: an empty cell returns a lower bound to the nearest neighbouring object
+// (that object's centre is at least cell - max|q| away) instead of a huge number, so the
+// ray march can never step through a neighbour. Each object stands on the ground below it
+// (groundY) with a 1.5 m foundation.
+float monolithField(vec3 p,float groundY,float cell,float minH,float maxH,float minR,float maxR,float den,float seed,float clear){
   vec2 id=floor((p.xz+cell*0.5)/cell);vec2 q=mod(p.xz+cell*0.5,cell)-cell*0.5;
-  float h=hash2g(id+seed*0.001);if(h>den)return 9999.0;
-  return sdCylinder(vec3(q.x,p.y-maxH*(0.5+h)*0.5,q.y),maxR*(1.0-h*0.6),maxH*(0.5+h)*0.5);
+  float far=cell-max(abs(q.x),abs(q.y))-maxR;
+  float h=hash2g(id+seed*0.001);
+  if(h>den||length(id*cell)<clear)return far;
+  float hh=(minH+h*(maxH-minH))*0.5;
+  return min(sdCylinder(vec3(q.x,p.y-groundY-hh+1.5,q.y),minR+h*(maxR-minR),hh+1.5),far);
+}
+float crystalField(vec3 p,float groundY,float cell,float maxH,float maxR,float den,float seed){
+  vec2 id=floor((p.xz+cell*0.5)/cell);vec2 q=mod(p.xz+cell*0.5,cell)-cell*0.5;
+  float far=cell-max(abs(q.x),abs(q.y))-maxR;
+  float h=hash2g(id+seed*0.001);if(h>den)return far;
+  float hh=maxH*(0.5+h)*0.5;
+  return min(sdCylinder(vec3(q.x,p.y-groundY-hh+1.5,q.y),maxR*(1.0-h*0.6),hh+1.5),far);
 }
 
 vec2 evaluateWorld(vec3 p) {
-${compositorLines.join("\n")}
+${body.join("\n")}
 }
 `;
 }
