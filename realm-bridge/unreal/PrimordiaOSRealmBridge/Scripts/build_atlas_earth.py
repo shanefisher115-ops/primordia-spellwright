@@ -8,12 +8,18 @@ rebuilding from the same snapshot gives the same map.
     PRIM_ATLAS_SNAPSHOT=<snapshot.json> UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=build_atlas_earth.py
 
 or with the look-dev skill's ue_run.ps1 -BuildScript (set PRIM_ATLAS_SNAPSHOT first). Builds
-/PrimordiaOSRealmBridge/Maps/AtlasEarth with cameras HeroCamera (the whole realm) and Settlement_<n> (each town).
+/PrimordiaOSRealmBridge/Maps/AtlasEarth with cameras HeroCamera (the whole realm), Settlement_<n> (each town) and
+DayCamera (the first town's daily life).
+
+A version 2 snapshot also carries the villagers' day: LS_AtlasDay plays it (2 seconds per game hour) with every
+villager walking their recorded track and the sun crossing the sky, and the map's LevelSequenceActor loops it,
+so pressing Play shows the day. Render it with the look-dev skill's render_sequence.py.
 
 Snapshot units are metres: +X east (tile column), +Y south (tile row), +Z up. Terrain arrives as 1 m terraces;
 runs of equal tiles along a row become one block, which keeps a 3-region realm to about a thousand actors.
 """
 import json
+import math
 import os
 
 import unreal
@@ -53,6 +59,10 @@ SURFACES = {
     "farm": ((0.70, 0.56, 0.16), 0.95),
     "villager": ((0.10, 0.25, 0.62), 0.6),
     "elder": ((0.45, 0.10, 0.50), 0.6),
+    "grower": ((0.45, 0.55, 0.10), 0.6),
+    "crafter": ((0.62, 0.22, 0.08), 0.6),
+    "market_stone": ((0.62, 0.58, 0.50), 0.85),
+    "awning": ((0.90, 0.86, 0.72), 0.7),
     "skin": ((0.80, 0.58, 0.42), 0.6),
 }
 
@@ -195,13 +205,28 @@ def building(kind, base, surfaces, folder, label):
         shape(CYLINDER, (x, y, z + 1.01), (1.0, 1.0, 0.02), surfaces["water"], folder, f"{label}_Water", shadows=False)
     elif kind == "farm":
         shape(CUBE, (x, y, z + 0.12), (3.8, 3.8, 0.24), surfaces["farm"], folder, label, shadows=False)
+    elif kind == "market":
+        shape(CUBE, (x, y, z + 0.06), (3.8, 3.8, 0.12), surfaces["market_stone"], folder, label, shadows=False)
+        for n, (dx, dy) in enumerate(((-0.9, -0.9), (0.9, 0.9))):
+            shape(CUBE, (x + dx, y + dy, z + 0.5), (1.1, 0.6, 0.8), surfaces["wall"], folder, f"{label}_Stall{n + 1}")
+            shape(CONE, (x + dx, y + dy, z + 1.9), (1.6, 1.6, 0.9), surfaces["awning"], folder, f"{label}_Awning{n + 1}")
+
+
+JOB_SURFACE = {"elder": "elder", "farmer": "grower", "miller": "grower", "mason": "crafter", "smith": "crafter"}
+BODY_Z = 0.6  # the body cylinder's centre above the ground
 
 
 def villager(person, surfaces, folder, label):
+    """A body with its head attached, both movable, so a sequence can walk the body and the head follows."""
     x, y, z = person["x"], person["y"], top_of(person["z"])
-    body = surfaces["elder" if person["trade"] == "elder" else "villager"]
-    shape(CYLINDER, (x, y, z + 0.6), (0.5, 0.5, 1.2), body, folder, label)
-    shape(SPHERE, (x, y, z + 1.42), (0.42, 0.42, 0.42), surfaces["skin"], folder, f"{label}_Head")
+    job = person.get("job", person.get("trade"))
+    body = shape(CYLINDER, (x, y, z + BODY_Z), (0.5, 0.5, 1.2), surfaces[JOB_SURFACE.get(job, "villager")], folder, label)
+    head = shape(SPHERE, (x, y, z + 1.42), (0.42, 0.42, 0.42), surfaces["skin"], folder, f"{label}_Head")
+    for actor in (body, head):
+        actor.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    head.attach_to_actor(body, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD,
+                         unreal.AttachmentRule.KEEP_WORLD, False)
+    return body
 
 
 def label(text, loc_m, face_m, folder, size_cm=280.0):
@@ -216,6 +241,7 @@ def label(text, loc_m, face_m, folder, size_cm=280.0):
 
 
 def build_settlements(snapshot, surfaces, hero_eye):
+    walkers = []
     for town in snapshot["settlements"]:
         folder = f"AtlasEarth/Settlements/{town['name']}"
         counts = {}
@@ -223,9 +249,11 @@ def build_settlements(snapshot, surfaces, hero_eye):
             counts[b["type"]] = counts.get(b["type"], 0) + 1
             building(b["type"], b, surfaces, folder, f"{town['name']}_{b['type'].capitalize()}{counts[b['type']]}")
         for n, person in enumerate(town["villagers"]):
-            villager(person, surfaces, f"{folder}/People", f"{town['name']}_{person['name']}_{n}")
+            body = villager(person, surfaces, f"{folder}/People", f"{town['name']}_{person['name']}_{n}")
+            walkers.append((body, person))
         hall = town["hall"]
         label(f"{town['name']} ({town['population']})", (hall["x"], hall["y"], top_of(hall["z"]) + 11.0), hero_eye, folder)
+    return walkers
 
 
 def build_lighting():
@@ -236,6 +264,13 @@ def build_lighting():
     sc.set_intensity(8.0)
     sc.set_light_color(unreal.LinearColor(1.0, 0.94, 0.84))
     sc.set_editor_property("atmosphere_sun_light", True)
+    # A faint, cool moon so night is dim rather than black when the day sequence turns the sun under.
+    moon = spawn(unreal.DirectionalLight, (0, 0, 210), unreal.Rotator(roll=0.0, pitch=-50.0, yaw=120.0), folder, "Moon")
+    mc = moon.get_component_by_class(unreal.DirectionalLightComponent)
+    mc.set_mobility(unreal.ComponentMobility.MOVABLE)
+    mc.set_intensity(0.6)
+    mc.set_light_color(unreal.LinearColor(0.55, 0.65, 1.0))
+    mc.set_cast_shadows(False)
     spawn(unreal.SkyAtmosphere, (0, 0, 0), folder=folder, label="SkyAtmosphere")
     sky = spawn(unreal.SkyLight, (0, 0, 150), folder=folder, label="SkyLight")
     skc = sky.get_component_by_class(unreal.SkyLightComponent)
@@ -258,6 +293,7 @@ def build_lighting():
         s.set_editor_property(k, v)
         s.set_editor_property(f"override_{k}", True)
     ppv.set_editor_property("settings", s)
+    return sun
 
 
 def realm_center(snapshot):
@@ -280,6 +316,95 @@ def build_cameras(snapshot, hero_eye, center):
         eye = (hall["x"] - 22.0, hall["y"] + 26.0, target[2] + 16.0)
         shot = spawn(unreal.CameraActor, eye, look_at(eye, target), label=f"Settlement_{town['index'] + 1}")
         shot.camera_component.set_editor_property("field_of_view", 60.0)
+    if snapshot["settlements"]:
+        # Higher and wider than Settlement_1, so the farms, the market and the walks between them are in view.
+        hall = snapshot["settlements"][0]["hall"]
+        target = (hall["x"], hall["y"] + 2.0, top_of(hall["z"]))
+        eye = (hall["x"] - 26.0, hall["y"] + 30.0, target[2] + 24.0)
+        day = spawn(unreal.CameraActor, eye, look_at(eye, target), label="DayCamera")
+        day.camera_component.set_editor_property("field_of_view", 65.0)
+
+
+# ---------------------------------------------------------------- the day, as a sequence
+
+FPS = 30
+FRAMES_PER_HOUR = 60  # two seconds of sequence per game hour: a day plays in 48 seconds
+DAY_FRAMES = 24 * FRAMES_PER_HOUR
+SEQUENCE = "LS_AtlasDay"
+TRANSFORM_CHANNELS = ("Location.X", "Location.Y", "Location.Z", "Rotation.X", "Rotation.Y", "Rotation.Z",
+                      "Scale.X", "Scale.Y", "Scale.Z")
+
+
+def day_sequence():
+    seq = unreal.load_asset(f"{PACKAGE_DIR}/{SEQUENCE}")
+    if seq:
+        # Bindings point at the previous build's actors, which open_map destroyed: start clean.
+        for binding in seq.get_bindings():
+            binding.remove()
+    else:
+        seq = TOOLS.create_asset(SEQUENCE, PACKAGE_DIR, unreal.LevelSequence, unreal.LevelSequenceFactoryNew())
+    seq.set_display_rate(unreal.FrameRate(FPS, 1))
+    seq.set_playback_start(0)
+    seq.set_playback_end(DAY_FRAMES)
+    return seq
+
+
+def transform_channels(seq, actor):
+    """A transform track on the actor whose unkeyed channels hold the actor's current transform."""
+    track = seq.add_possessable(actor).add_track(unreal.MovieScene3DTransformTrack)
+    section = track.add_section()
+    section.set_range(0, DAY_FRAMES)
+    found = section.get_all_channels()
+    names = [channel.get_name() for channel in found]
+    channels = dict(zip(names, found)) if set(TRANSFORM_CHANNELS) <= set(names) else dict(zip(TRANSFORM_CHANNELS, found))
+    loc, r, sc = actor.get_actor_location(), actor.get_actor_rotation(), actor.get_actor_scale3d()
+    for name, value in zip(TRANSFORM_CHANNELS, (loc.x, loc.y, loc.z, r.roll, r.pitch, r.yaw, sc.x, sc.y, sc.z)):
+        channels[name].set_default(value)
+    return channels
+
+
+def add_keys(channel, keys):
+    """keys: (frame, value) in time order; when two land on one frame, the later one wins."""
+    for frame, value in dict(keys).items():
+        channel.add_key(unreal.FrameNumber(frame), value, 0.0, unreal.SequenceTimeUnit.DISPLAY_RATE,
+                        unreal.MovieSceneKeyInterpolation.LINEAR)
+
+
+SUNRISE, SUNSET = 5.0, 21.0  # a long summer day, so the town's evening is still lit
+
+
+def sun_angles(hour):
+    """Pitch and yaw of the sun: up in the east at sunrise, highest at 13, down in the west at sunset."""
+    span = SUNSET - SUNRISE
+    elevation = math.sin(math.pi * (hour - SUNRISE) / span)
+    return -max(elevation, -0.3) * 55.0, -100.0 + (hour - SUNRISE) / span * 160.0
+
+
+def build_day_sequence(day, walkers, sun):
+    seq = day_sequence()
+    for body, person in walkers:
+        track = person.get("track") or []
+        if not track:
+            continue
+        channels = transform_channels(seq, body)
+        frames = [round(key["h"] * FRAMES_PER_HOUR) for key in track]
+        add_keys(channels["Location.X"], [(f, key["x"] * 100.0) for f, key in zip(frames, track)])
+        add_keys(channels["Location.Y"], [(f, key["y"] * 100.0) for f, key in zip(frames, track)])
+        add_keys(channels["Location.Z"], [(f, (top_of(key["z"]) + BODY_Z) * 100.0) for f, key in zip(frames, track)])
+    channels = transform_channels(seq, sun)
+    hours = range(25)
+    add_keys(channels["Rotation.Y"], [(h * FRAMES_PER_HOUR, sun_angles(h)[0]) for h in hours])
+    add_keys(channels["Rotation.Z"], [(h * FRAMES_PER_HOUR, sun_angles(h)[1]) for h in hours])
+    save(seq)
+    player = spawn(unreal.LevelSequenceActor, (0, 0, 0), folder="AtlasEarth", label="AtlasDayPlayer")
+    player.set_sequence(seq)
+    settings = player.get_editor_property("playback_settings")
+    settings.set_editor_property("auto_play", True)
+    loop = settings.get_editor_property("loop_count")
+    loop.set_editor_property("value", -1)
+    settings.set_editor_property("loop_count", loop)
+    player.set_editor_property("playback_settings", settings)
+    unreal.log(f"AtlasEarth: day {day} sequence {SEQUENCE}: {sum(1 for _, p in walkers if p.get('track'))} villagers walking")
 
 
 def build():
@@ -287,16 +412,18 @@ def build():
         raise RuntimeError("set PRIM_ATLAS_SNAPSHOT to a snapshot written by Atlas Earth's run.mjs --snapshot")
     with open(SNAPSHOT, encoding="utf-8") as f:
         snapshot = json.load(f)
-    if snapshot.get("version") != 1:
+    if snapshot.get("version") not in (1, 2):
         raise RuntimeError(f"unsupported Atlas Earth snapshot version {snapshot.get('version')}")
     surfaces = build_surfaces(build_surface_material())
     open_map()
     center = realm_center(snapshot)
     hero_eye = (center[0] - 110.0, center[1] + 170.0, 135.0)
     blocks = build_terrain(snapshot, surfaces)
-    build_settlements(snapshot, surfaces, hero_eye)
-    build_lighting()
+    walkers = build_settlements(snapshot, surfaces, hero_eye)
+    sun = build_lighting()
     build_cameras(snapshot, hero_eye, center)
+    if snapshot.get("day"):
+        build_day_sequence(snapshot["day"], walkers, sun)
     if not LEVELS.save_current_level():
         raise RuntimeError(f"could not save {MAP}")
     people = sum(len(town["villagers"]) for town in snapshot["settlements"])
