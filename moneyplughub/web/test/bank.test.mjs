@@ -37,6 +37,10 @@ check("bank POSTs need the CSRF header", (await A("POST", "/api/bank/sandbox-lin
 
 // Money tasks done before linking: the bank should confirm them afterwards.
 for (const taskId of ["task_micro_005", "task_structural_003", "task_weekly_034", "task_weekly_028", "task_micro_001"]) await A("POST", "/api/events", { type: "task.complete", taskId });
+// Bank-required tasks claimed before linking: they pay nothing yet.
+let claim = (await A("POST", "/api/events", { type: "task.complete", taskId: "task_structural_001" })).body;
+check("a bank-required task is only a claim without a bank", claim.result?.ok && claim.result.pending === true && !claim.state.completions.some(c => c.taskId === "task_structural_001"));
+check("'Automate your savings' is waiting for the bank too", claim.state.claims.some(c => c.taskId === "task_structural_003"));
 
 // ---------- linking a (test) bank
 let r = await A("POST", "/api/bank/sandbox-link");
@@ -90,6 +94,12 @@ await script({ action: "addTransaction", accountPrefix: "sav-", transaction: { t
 await A("POST", "/api/bank/sync", { itemId: item.itemId });
 st = await stateOf(A);
 check("new deposits then count toward the emergency fund", st.evidence.some(e => e.ref === "txn:t-ef-1" && e.account === "emergency"));
+check("the emergency fund's balance is recorded", st.evidence.some(e => e.kind === "emergency-balance" && e.amount >= 1000));
+check("which confirms the claimed $1,000 emergency fund", Boolean(verified("task_structural_001")) && !st.claims.some(c => c.taskId === "task_structural_001"));
+claim = (await A("POST", "/api/events", { type: "task.complete", taskId: "task_structural_025" })).body;
+check("'whole money system' stays pending without debt autopay", claim.result?.pending === true);
+claim = (await A("POST", "/api/events", { type: "task.complete", taskId: "task_structural_024" })).body;
+check("'free of consumer debt' completes at once with the $0 balance on record", claim.result?.ok && claim.result.pending === false && claim.state.completions.some(c => c.taskId === "task_structural_024" && c.bankVerified));
 
 // ---------- isolation and disconnecting
 const B = await signedIn("Other");

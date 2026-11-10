@@ -43,7 +43,7 @@ export async function createRemoteGame(content, health, me) {
     async refresh() { const r = await request("GET", "/api/state"); if (r.status === 200) mirror.hydrate(r.data.state); },
     startJourney: ({ name, classId, monthlyExpenses }) => send("profile.create", { name, classId, monthlyExpenses }),
     updateProfile: patch => send("profile.update", patch),
-    completeTask: taskId => send("task.complete", { taskId }),
+    completeTask: (taskId, input = {}) => send("task.complete", { taskId, ...(input.note !== undefined ? { note: input.note } : {}) }),
     logSavings: ({ amount, kind, note }) => send("savings.self-report", { amount, kind, note }),
     equip: sigilId => send("sigil.equip", { sigilId }),
     unequip: sigilId => send("sigil.unequip", { sigilId }),

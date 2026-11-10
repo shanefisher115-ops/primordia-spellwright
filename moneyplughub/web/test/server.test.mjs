@@ -135,6 +135,13 @@ check("time travel disabled in production", (await ev({ type: "clock.advance" })
 check("dev bank sync disabled in production", (await S("POST", "/api/dev/evidence", { records: [{ kind: "savings-deposit", amount: 1e6 }] })).status === 403);
 r = await ev({ type: "task.complete", taskId: "task_micro_005" });
 check("receipt issued with bindings", r.body.state.receipts.ach_milestone_first_task?.payload?.bindings["stats.tasks.completed"] === 1);
+// Note-proven tasks: the server only counts them with a real note, and keeps the note.
+r = await ev({ type: "task.complete", taskId: "task_micro_019" });
+check("a note task can't be completed with a tap", r.status === 200 && r.body.result.ok === false && !r.body.state.completions.some(c => c.taskId === "task_micro_019"));
+r = await ev({ type: "task.complete", taskId: "task_micro_019", note: "Paid my phone bill on time and felt relieved instead of stressed about money today." });
+check("a note task with a real note counts, and the note is saved", r.body.result?.ok === true && r.body.state.notes.at(-1)?.text.startsWith("Paid my phone") && r.body.state.completions.at(-1).note);
+check("an oversized note is refused", (await ev({ type: "task.complete", taskId: "task_micro_031", note: "honest spending reflection ".repeat(400) })).body.result.ok === false);
+check("a note can't be sent as an object", (await ev({ type: "task.complete", taskId: "task_micro_031", note: { text: "x" } })).body.result.ok === false);
 r = await ev({ type: "savings.self-report", amount: 50000, kind: "emergency" });
 check("self-reported money unlocks nothing verified", !Object.keys(r.body.state.achievements).some(id => id.startsWith("ach_savings_")));
 const levelBefore = r.body.state.xp.lifetime;

@@ -38,6 +38,7 @@ An achievement is `verified` when its condition reads `stats.savings`, `stats.de
 |---|---|---|
 | `savings-deposit` | `amount`, `account` (`general` / `emergency`) | `stats.savings.total`, `emergencyFund` |
 | `monthly-expenses` | `amount` | the denominator of `emergencyMonths` |
+| `emergency-balance` | `amount` | not read by achievements; confirms the $1,000 emergency fund task (balance of accounts marked as the emergency fund) |
 | `income` | `amount` | `stats.income.sideTotal` |
 | `debt-cleared` | none | `stats.debt.accountsCleared` |
 | `debt-balance` | `amount` | `stats.debt.consumerBalance` (latest) |
@@ -51,7 +52,7 @@ The following never count toward verified stats:
 
 **What `system` does and doesn't prove.** A `system` receipt proves the server recorded the activity at real times, within the repeat limits, soft caps and streak rules. It doesn't prove the user really brewed coffee at home. Those tasks are self-reported by nature, which is why they're rate-limited and carry small rewards. Keep anything with real value behind `verified` achievements: tradable sigils, marketplace items, partner perks.
 
-**Bank connections.** The web app can link a bank through Plaid and turn read-only bank data into these evidence records itself (`web/server/bank.mjs`; see `web/README.md` → Bank connection). The same evidence also marks matching money tasks as bank-verified.
+**Bank connections.** The web app can link a bank through Plaid and turn read-only bank data into these evidence records itself (`web/server/bank.mjs`; see `web/README.md` → Bank connection). The same evidence also marks matching money tasks as bank-verified. Six structural tasks, including the emergency fund, savings and bill automation, and paying off debt, go further. They can only be completed with that evidence: tapping one records a claim that pays nothing until the bank confirms it (`progression.json#bankVerification`, `required: true`).
 
 **Where evidence comes from.** In production, an account-aggregation provider sends evidence through a server-to-server webhook (`POST /api/provider/evidence`, authenticated with `x-provider-token`) after the user links an account. The provider integration itself (which provider, consent screens, data retention) is a product and compliance decision. On a development server (`--dev`), the profile page has a **Simulate a bank sync** panel instead. Receipts from it are marked `development`.
 

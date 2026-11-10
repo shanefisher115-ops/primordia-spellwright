@@ -7,6 +7,7 @@ import { createGame } from "../public/js/game.js";
 import { validateDraft, assignRarity, deriveRealm, sealMessage, sha256, chargesEarned, buildForgedSigil } from "../public/js/forge.js";
 import { verifySigil, canonicalize } from "../public/js/seal.js";
 import { check, done } from "./check.mjs";
+import { withNotes } from "./simnotes.mjs";
 
 const content = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../content/data");
 const D = n => JSON.parse(readFileSync(path.join(content, n + ".json"), "utf8"));
@@ -79,7 +80,7 @@ check("pure SHA-256 matches node:crypto", ["", "abc", "x".repeat(200), "hÃ©llo â
 check("forge charges: one per 5 levels", chargesEarned(4, c.xp) === 0 && chargesEarned(5, c.xp) === 1 && chargesEarned(12, c.xp) === 2);
 {
   const mem = { s: null, load() { return this.s; }, save(s) { this.s = s; } };
-  const g = createGame(c, { mode: "authority", storage: mem, allowTimeTravel: true, ownerRef: "uh_1234567890abcdef", sealSigil: s => ({ ...sealMessage(s), alg: "Ed25519", keyId: "test", signature: "sig", sealedFields: [], sealedAt: "x", prevSealDigest: null }) });
+  const g = withNotes(createGame(c, { mode: "authority", storage: mem, allowTimeTravel: true, ownerRef: "uh_1234567890abcdef", sealSigil: s => ({ ...sealMessage(s), alg: "Ed25519", keyId: "test", signature: "sig", sealedFields: [], sealedAt: "x", prevSealDigest: null }) }));
   g.startJourney({ name: "Smith", classId: "navigator" });
   check("the Forge is closed below level 5", /opens at level 5/.test(g.forgeSigil(good()).reason));
   while (g.level() < 5) { for (const t of g.board().tasks.slice(0, 4)) g.completeTask(t.id); g.advanceDay(); }

@@ -46,6 +46,8 @@ const googleEnv = f => ({ MPH_GOOGLE_CLIENT_ID: CLIENT_ID, MPH_GOOGLE_CLIENT_SEC
 let failed = 0;
 failed += await run("balance.test.mjs") ? 1 : 0;
 failed += await run("forge.test.mjs") ? 1 : 0;
+failed += await run("bankrules.test.mjs") ? 1 : 0;
+failed += await run("notes.test.mjs") ? 1 : 0;
 
 // ---------- main server: open sign-up, two old-format accounts to migrate
 const data = await mkdtemp(path.join(os.tmpdir(), "mph-test-"));

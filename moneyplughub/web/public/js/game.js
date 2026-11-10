@@ -73,6 +73,8 @@ function freshState() {
     forged: {},      // usig id -> sigil forged by this player (sealed by the server in verified play)
     forge: { spent: 0, bonusCharges: 0 },
     ritual: { week: null, done: false, completed: 0 }, // weekly ritual (progression.json#weeklyRitual)
+    claims: [],      // { taskId, at } - bank-required tasks waiting for matching evidence (server mode)
+    notes: [],       // { id, taskId, at, text } - notes written for note-proven tasks (progression.json#noteProof)
     sigils: {},      // id -> { acquiredAt, sigilXp, stage, version, invocations, lastInvokedAt, source }
     equipped: {},    // family -> sigil id
     achievements: {},// id -> unlockedAt
@@ -106,6 +108,8 @@ export function createGame(content, opts = {}) {
   state.forge ||= { spent: 0 };
   state.forge.bonusCharges ||= 0;
   state.ritual ||= { week: null, done: false, completed: 0 };
+  state.claims ||= [];
+  state.notes ||= [];
 
   const save = () => storage.save(state);
   const emit = () => { save(); listeners.forEach(fn => fn(state)); };
@@ -416,28 +420,132 @@ export function createGame(content, opts = {}) {
     return { ...result, notices };
   }
 
+  // ---------- completing a task (pays XP, streak, ritual, sigils). Callers wrap it in withLevelCheck.
+  function recordCompletion(task, notices, extra = {}) {
+    touchStreak(notices);
+    const pv = xpPreview(task, state.streak.current);
+    const prior = todaysXp();
+    let awarded = pv.xp;
+    if (prior + awarded > SOFT_CAP) {
+      const over = prior + awarded - Math.max(prior, SOFT_CAP);
+      awarded = awarded - over + Math.floor(over * SOFT_CAP_RATE);
+    }
+    const firstTime = completionsOf(task.id).length === 0;
+    state.completions.push({ taskId: task.id, at: now(), day: today(), xp: awarded, ...extra });
+    state.xp.lifetime += awarded;
+    // Banked bonus XP pays out alongside task XP: up to the same amount again per task.
+    const fromReserve = Math.min(state.xp.reserve || 0, awarded);
+    if (fromReserve) { state.xp.reserve -= fromReserve; state.xp.lifetime += fromReserve; }
+    logEvent("task.completed", { id: task.id, category: task.category });
+    routeSigilXp(task, awarded);
+    checkRitual(notices);
+    if (task.sigilReward) {
+      if (firstTime) grantSigil(task.sigilReward, task.id, notices);
+      else addSigilXp(task.sigilReward, 50);
+    }
+    notices.unshift({ kind: "xp", text: `+${awarded} XP${fromReserve ? ` (+${fromReserve} from reserve)` : ""} · ${task.title}`, xp: awarded + fromReserve });
+    return { awarded, fromReserve, preview: pv };
+  }
+
   // ---------- bank verification (progression.json#bankVerification)
   // A money task completed within windowDays of matching bank evidence (either order) is marked
-  // bank-verified and pays a bonus. Each evidence record confirms at most one completion.
+  // bank-verified and pays a bonus. Event evidence (a deposit, a cancelled subscription) confirms at
+  // most one completion; standing evidence (a fact about the accounts, like automated savings)
+  // matches whenever it was recorded and can confirm several tasks.
+  // Tasks with required: true can't be self-reported on a server: completing one records a claim
+  // that pays nothing until matching evidence arrives, and lapses after claimDays.
   const BANK = C.progression.bankVerification || { tasks: {} };
-  const evidenceMatches = (rule, e) => e.kind === rule.kind && !e.verifies
-    && (!rule.what || e.what === rule.what) && (!rule.account || e.account === rule.account)
-    && (rule.minAmount === undefined || (e.amount ?? 0) >= rule.minAmount) && (rule.maxAmount === undefined || (e.amount ?? Infinity) <= rule.maxAmount);
+  const STANDING = new Set(BANK.standingKinds || []);
+  const WINDOW_MS = (BANK.windowDays || 7) * DAY;
+  const CLAIM_DAYS = BANK.claimDays || 14;
+  const ruleParts = rule => rule.allOf || [rule];
+  const evidenceMatches = (part, e, at) => e.kind === part.kind
+    && (STANDING.has(e.kind) || (!e.verifies && Math.abs((e.occurredAt ?? e.at) - at) <= WINDOW_MS))
+    && (!part.what || e.what === part.what) && (!part.account || e.account === part.account)
+    && (part.minAmount === undefined || (e.amount ?? 0) >= part.minAmount) && (part.maxAmount === undefined || (e.amount ?? Infinity) <= part.maxAmount);
+  // The evidence records that satisfy every part of a rule for something done at `at`, or null.
+  function findEvidence(rule, at) {
+    const found = [];
+    for (const part of ruleParts(rule)) {
+      const e = state.evidence.find(ev => !found.includes(ev) && evidenceMatches(part, ev, at));
+      if (!e) return null;
+      found.push(e);
+    }
+    return found;
+  }
+  const consume = (records, taskId) => { for (const e of records) if (!STANDING.has(e.kind)) e.verifies = taskId; };
+  const refOf = records => records[0].ref || records[0].kind;
+  const bankBonus = awarded => payBonus(Math.round(awarded * (BANK.bonusShare ?? 0.5)));
+
   function verifyCompletions(notices) {
-    const windowMs = (BANK.windowDays || 7) * DAY;
     for (const c of state.completions) {
       const rule = BANK.tasks[c.taskId];
       if (!rule || c.bankVerified) continue;
-      const e = state.evidence.find(ev => evidenceMatches(rule, ev) && Math.abs((ev.occurredAt ?? ev.at) - c.at) <= windowMs);
-      if (!e) continue;
-      e.verifies = c.taskId;
-      c.bankVerified = e.ref || e.kind;
-      const xp = payBonus(Math.round(c.xp * (BANK.bonusShare ?? 0.5)));
+      const found = findEvidence(rule, c.at);
+      if (!found) continue;
+      consume(found, c.taskId);
+      c.bankVerified = refOf(found);
+      const xp = bankBonus(c.xp);
       logEvent("task.bank-verified", { id: c.taskId });
       notices.push({ kind: "achievement", text: `Your bank confirmed: ${C.taskById[c.taskId]?.title}${bonusText(xp)}` });
     }
   }
+  // Turns claims with matching evidence into completions; drops claims older than claimDays.
+  function verifyClaims(notices) {
+    for (const claim of [...state.claims]) {
+      const task = C.taskById[claim.taskId], rule = BANK.tasks[claim.taskId];
+      const found = task && rule ? findEvidence(rule, claim.at) : null;
+      if (found) {
+        state.claims.splice(state.claims.indexOf(claim), 1);
+        consume(found, claim.taskId);
+        const r = recordCompletion(task, notices, { bankVerified: refOf(found) });
+        const xp = bankBonus(r.awarded);
+        logEvent("task.bank-verified", { id: claim.taskId });
+        notices.push({ kind: "achievement", text: `Your bank confirmed: ${task.title}${bonusText(xp)}` });
+      } else if (!task || !rule || now() - claim.at > CLAIM_DAYS * DAY) {
+        state.claims.splice(state.claims.indexOf(claim), 1);
+        logEvent("task.claim-expired", { id: claim.taskId });
+        if (task) notices.push({ kind: "info", text: `Your bank didn't show "${task.title}" within ${CLAIM_DAYS} days, so it wasn't counted. Try again once it's in place.` });
+      }
+    }
+  }
   const bankVerifiable = taskId => Boolean(BANK.tasks[taskId]);
+  // In the offline demo there's no bank, so required tasks complete like any other (unverified).
+  const bankRequired = taskId => mode !== "local" && Boolean(BANK.tasks[taskId]?.required);
+  // A claim older than claimDays no longer counts as pending (the next action drops it).
+  const pendingClaim = taskId => state.claims.find(c => c.taskId === taskId && now() - c.at <= CLAIM_DAYS * DAY) || null;
+
+  // ---------- note-proven tasks (progression.json#noteProof)
+  // The note is the proof, so it has to be a real one: enough words for the task's category, varied
+  // real words rather than filler or keyboard mashing, and never a copy of an earlier note.
+  const NOTES = C.progression.noteProof || { tasks: {}, minWords: {} };
+  const NOTE_MAX = NOTES.maxChars || 4000;
+  function noteRule(taskId) {
+    const rule = NOTES.tasks[taskId];
+    if (!rule) return null;
+    return { prompt: rule.prompt, minWords: rule.minWords ?? NOTES.minWords[C.taskById[taskId]?.category] ?? 10, maxChars: NOTE_MAX };
+  }
+  const noteWords = text => String(text || "").toLowerCase().match(/[a-z][a-z'’-]*|\$?\d[\d,.]*%?/g) || [];
+  const normalizeNote = text => noteWords(text).join(" ");
+  // Returns why a note doesn't count, or null when it does.
+  function noteProblem(taskId, text) {
+    const rule = noteRule(taskId);
+    const raw = String(text ?? "").trim();
+    if (!raw) return `Write your note first: ${rule.prompt}`;
+    if (raw.length > rule.maxChars) return `Keep the note under ${rule.maxChars.toLocaleString()} characters.`;
+    const words = noteWords(raw);
+    if (words.length < rule.minWords) return `Write at least ${rule.minWords} words. You have ${words.length}.`;
+    const letters = words.filter(w => /[a-z]/.test(w));
+    const varied = new Set(letters).size;
+    // Lists repeat words like "minimum" and "at", so variety is measured against the note itself.
+    if (varied < Math.max(4, Math.ceil(letters.length * 0.4))) return "The note repeats itself. Write it in your own words.";
+    // Keyboard mashing: words without vowels, very long words, or long runs of one character.
+    const odd = letters.filter(w => w.length > 3 && !/[aeiouy]/.test(w)).length + letters.filter(w => w.length > 20).length;
+    if (/([a-z])\1{4,}/i.test(raw.replace(/\s/g, "")) || odd > letters.length * 0.25) return "That doesn't read like a note. Write a few real sentences.";
+    const norm = normalizeNote(raw);
+    if (state.notes.some(n => normalizeNote(n.text) === norm)) return "You've written this note before. Write a new one.";
+    return null;
+  }
 
   // ---------- weekly ritual (progression.json#weeklyRitual)
   // Weeks run Monday to Sunday on streak days (which roll over at 04:00).
@@ -494,7 +602,7 @@ export function createGame(content, opts = {}) {
     content: C,
     get state() { return state; },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    ritualStatus, bankVerifiable, now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
+    ritualStatus, bankVerifiable, bankRequired, pendingClaim, claimDays: CLAIM_DAYS, noteRule, noteProblem, now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
     owned, slots, evolution, displayName, sigil, allSigils: () => [...C.sigils, ...Object.values(state.forged)], unlockLevel, tierOf, board, countsByCategory, FAMILY_TAGS,
     identityPath() {
       const totals = {};
@@ -519,35 +627,37 @@ export function createGame(content, opts = {}) {
       return withLevelCheck(() => { state.profile = { ...state.profile, ...patch }; });
     },
 
-    completeTask(taskId) {
+    completeTask(taskId, input = {}) {
       const task = C.taskById[taskId];
       if (!task) return { ok: false, reason: "Unknown task." };
       if (repeatIndex(task) >= 3) return { ok: false, reason: task.category === "structural" ? "Structural tasks count once." : "You've done this as often as it pays for now. It refreshes later." };
+      if (noteRule(taskId)) {
+        const problem = noteProblem(taskId, input.note);
+        if (problem) return { ok: false, reason: problem };
+        return withLevelCheck(notices => {
+          const note = { id: `note_${state.notes.length + 1}`, taskId, at: now(), text: String(input.note).trim() };
+          state.notes.push(note);
+          const r = recordCompletion(task, notices, { note: note.id });
+          verifyClaims(notices);
+          return { ok: true, ...r, noteId: note.id };
+        });
+      }
+      if (bankRequired(taskId)) {
+        if (pendingClaim(taskId)) return { ok: false, reason: "This one is already waiting for your bank to confirm it." };
+        return withLevelCheck(notices => {
+          state.claims.push({ taskId, at: now() });
+          logEvent("task.claimed", { id: taskId });
+          verifyClaims(notices);
+          const pending = Boolean(pendingClaim(taskId));
+          if (pending) notices.push({ kind: "info", text: `Waiting for your bank: ${task.title}. The XP is paid when your linked bank shows it, within ${CLAIM_DAYS} days.` });
+          return { ok: true, pending };
+        });
+      }
       return withLevelCheck(notices => {
-        touchStreak(notices);
-        const pv = xpPreview(task, state.streak.current);
-        const prior = todaysXp();
-        let awarded = pv.xp;
-        if (prior + awarded > SOFT_CAP) {
-          const over = prior + awarded - Math.max(prior, SOFT_CAP);
-          awarded = awarded - over + Math.floor(over * SOFT_CAP_RATE);
-        }
-        const firstTime = completionsOf(taskId).length === 0;
-        state.completions.push({ taskId, at: now(), day: today(), xp: awarded });
-        state.xp.lifetime += awarded;
-        // Banked bonus XP pays out alongside task XP: up to the same amount again per task.
-        const fromReserve = Math.min(state.xp.reserve || 0, awarded);
-        if (fromReserve) { state.xp.reserve -= fromReserve; state.xp.lifetime += fromReserve; }
-        logEvent("task.completed", { id: taskId, category: task.category });
-        routeSigilXp(task, awarded);
-        checkRitual(notices);
+        const r = recordCompletion(task, notices);
+        verifyClaims(notices);
         verifyCompletions(notices);
-        if (task.sigilReward) {
-          if (firstTime) grantSigil(task.sigilReward, taskId, notices);
-          else addSigilXp(task.sigilReward, 50);
-        }
-        notices.unshift({ kind: "xp", text: `+${awarded} XP${fromReserve ? ` (+${fromReserve} from reserve)` : ""} · ${task.title}`, xp: awarded + fromReserve });
-        return { ok: true, awarded, fromReserve, preview: pv };
+        return { ok: true, ...r };
       });
     },
 
@@ -619,7 +729,7 @@ export function createGame(content, opts = {}) {
 
     // Server only: records evidence from a linked-account provider (or a dev simulation), then re-evaluates.
     addEvidence(records, source) {
-      const KINDS = ["savings-deposit", "income", "debt-cleared", "debt-balance", "subscription-cancelled", "automation", "monthly-expenses"];
+      const KINDS = ["savings-deposit", "income", "debt-cleared", "debt-balance", "subscription-cancelled", "automation", "monthly-expenses", "emergency-balance"];
       const clean = [];
       for (const r of [].concat(records || [])) {
         if (!KINDS.includes(r?.kind)) return { ok: false, reason: `Unknown evidence kind: ${r?.kind}` };
@@ -634,6 +744,7 @@ export function createGame(content, opts = {}) {
         state.evidence.push(...clean);
         for (const e of clean) logEvent("evidence.recorded", { kind: e.kind, source });
         notices.push({ kind: "info", text: `Linked-account data received (${clean.length} record${clean.length === 1 ? "" : "s"}).` });
+        verifyClaims(notices);
         verifyCompletions(notices);
         return { ok: true, recorded: clean.length };
       });

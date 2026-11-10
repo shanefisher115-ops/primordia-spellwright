@@ -24,7 +24,7 @@ const money = n => Math.round(Math.abs(Number(n) || 0) * 100) / 100;
 
 // Pure: (previous state, fresh Plaid data) -> evidence records with stable refs, and the new state.
 export function matchEvidence({ state: prev = {}, accounts = [], transactions = [], recurring = { inflows: [], outflows: [] }, now = Date.now() }) {
-  const state = { accounts: { ...(prev.accounts || {}) }, streams: { ...(prev.streams || {}) }, debtTotal: prev.debtTotal ?? null, monthlyExpenses: prev.monthlyExpenses ?? null };
+  const state = { accounts: { ...(prev.accounts || {}) }, streams: { ...(prev.streams || {}) }, debtTotal: prev.debtTotal ?? null, monthlyExpenses: prev.monthlyExpenses ?? null, emergencyTotal: prev.emergencyTotal ?? null };
   const out = [];
   const add = (ref, record) => out.push({ ref, record: { ...record, ref } });
 
@@ -47,6 +47,14 @@ export function matchEvidence({ state: prev = {}, accounts = [], transactions = 
     } else if (t.amount < 0 && state.accounts[t.account_id].type === "depository" && cat.detailed === "INCOME_OTHER_INCOME") {
       add(`txn:${t.transaction_id}`, { kind: "income", amount: money(t.amount), occurredAt: at });
     }
+  }
+
+  // Emergency fund: the total balance of the accounts the player marked as their emergency fund.
+  const emergency = accounts.filter(a => a.type === "depository" && roleOf(a.account_id) === "emergency");
+  if (emergency.length) {
+    const total = Math.round(emergency.reduce((s, a) => s + Math.max(0, Number(a.balances?.current) || 0), 0));
+    if (total !== state.emergencyTotal) add(`emergency-balance:${total}:${Math.floor(now / 86400e3)}`, { kind: "emergency-balance", amount: total });
+    state.emergencyTotal = total;
   }
 
   // Debt: total consumer debt, and any card or loan that went from owing to paid off.

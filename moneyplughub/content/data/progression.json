@@ -47,9 +47,16 @@
     "notes": "The XP reward is 10% of the XP the current level needs, so it stays meaningful at every level. It is bonus XP, so the per-action cap and reserve apply. Every 4th completed ritual earns a forge charge."
   },
   "bankVerification": {
-    "description": "Money tasks a linked bank account can confirm. When evidence of the right kind arrives within windowDays of a completion, the completion is marked bank-verified and pays a bonus. Each evidence record confirms at most one completion.",
+    "description": "Money tasks a linked bank account can confirm. When evidence of the right kind arrives within windowDays of a completion, the completion is marked bank-verified and pays a bonus. Each event record (a deposit, a cancelled subscription) confirms at most one completion; a rule with allOf needs every listed match. Tasks with required: true can only be completed with that evidence: on a server, completing one records a claim that pays nothing until matching evidence arrives (claims lapse after claimDays). Evidence of a standing kind (a fact about the accounts, like automated savings) matches whenever it was recorded; other kinds must fall within windowDays.",
     "bonusShare": 0.5,
     "windowDays": 7,
+    "claimDays": 14,
+    "standingKinds": [
+      "automation",
+      "debt-balance",
+      "debt-cleared",
+      "emergency-balance"
+    ],
     "tasks": {
       "task_micro_005": {
         "kind": "savings-deposit",
@@ -62,27 +69,45 @@
         "kind": "savings-deposit"
       },
       "task_structural_001": {
-        "kind": "savings-deposit",
-        "account": "emergency"
+        "kind": "emergency-balance",
+        "minAmount": 1000,
+        "required": true
       },
       "task_structural_003": {
         "kind": "automation",
-        "what": "savings"
+        "what": "savings",
+        "required": true
       },
       "task_structural_004": {
         "kind": "automation",
-        "what": "bills"
+        "what": "bills",
+        "required": true
       },
       "task_structural_025": {
-        "kind": "automation",
-        "what": "debt"
+        "allOf": [
+          {
+            "kind": "automation",
+            "what": "savings"
+          },
+          {
+            "kind": "automation",
+            "what": "bills"
+          },
+          {
+            "kind": "automation",
+            "what": "debt"
+          }
+        ],
+        "required": true
       },
       "task_structural_007": {
-        "kind": "debt-cleared"
+        "kind": "debt-cleared",
+        "required": true
       },
       "task_structural_024": {
         "kind": "debt-balance",
-        "maxAmount": 0
+        "maxAmount": 0,
+        "required": true
       },
       "task_micro_023": {
         "kind": "subscription-cancelled"
@@ -105,6 +130,128 @@
       },
       "task_structural_019": {
         "kind": "income"
+      }
+    }
+  },
+  "noteProof": {
+    "description": "Tasks proven by a note the player writes in the app. The note is the proof: it must meet the minimum word count for the task's category, use varied real words, and not repeat any earlier note. Notes are private to the player.",
+    "minWords": {
+      "micro": 8,
+      "daily": 12,
+      "weekly": 25,
+      "lifestyle": 25,
+      "monthly": 35,
+      "structural": 40
+    },
+    "maxChars": 4000,
+    "tasks": {
+      "task_micro_001": {
+        "prompt": "What did you last buy, what did it cost, and which category is it?"
+      },
+      "task_micro_006": {
+        "prompt": "Score yesterday's spending from 1 to 5 and say why."
+      },
+      "task_micro_007": {
+        "prompt": "Name a recent purchase and say honestly whether it was a need or a want."
+      },
+      "task_micro_014": {
+        "prompt": "Write one savings goal with an amount, a date, and what it's for."
+      },
+      "task_micro_019": {
+        "prompt": "How did money make you feel today, and what caused it?"
+      },
+      "task_micro_026": {
+        "prompt": "List the cash you spent today and what it was for."
+      },
+      "task_micro_031": {
+        "prompt": "Which past money decision are you glad you made, and why?"
+      },
+      "task_micro_036": {
+        "prompt": "What, if anything, do you plan to spend tomorrow, and how much?"
+      },
+      "task_daily_001": {
+        "prompt": "List every purchase you made today with its amount."
+      },
+      "task_daily_005": {
+        "prompt": "Write your balances, today's spending, and any bills coming up."
+      },
+      "task_daily_009": {
+        "prompt": "What non-essential thing did you wait 24 hours on, and what did you decide?"
+      },
+      "task_daily_012": {
+        "prompt": "List three things you already own and why you value each one."
+      },
+      "task_daily_019": {
+        "prompt": "Describe a moment you felt the urge to spend: what, where, and why."
+      },
+      "task_daily_022": {
+        "prompt": "Which purchase did you pause on, and did it serve your goals?"
+      },
+      "task_daily_024": {
+        "prompt": "Write today's progress toward a savings goal: the goal, where you are, what's left."
+      },
+      "task_daily_030": {
+        "prompt": "Write your mood today and how much you spent, and any link you notice."
+      },
+      "task_daily_034": {
+        "prompt": "Total today's spending and compare it to your plan."
+      },
+      "task_weekly_001": {
+        "prompt": "Write next week's meals and the grocery list that comes from them."
+      },
+      "task_weekly_002": {
+        "prompt": "Compare this week's spending to your budget, category by category, and say what you'll change."
+      },
+      "task_weekly_023": {
+        "prompt": "Pick a big purchase, convert it into hours of work, and say whether it was worth it."
+      },
+      "task_weekly_027": {
+        "prompt": "Write about this week's spending: the wins, the regrets, and what you learned."
+      },
+      "task_weekly_030": {
+        "prompt": "Set a spending target for each category next week."
+      },
+      "task_monthly_001": {
+        "prompt": "Write next month's budget: income, then every category, savings, and debt payment."
+      },
+      "task_monthly_008": {
+        "prompt": "Write what you earned and saved this month, and your savings rate."
+      },
+      "task_monthly_012": {
+        "prompt": "List the irregular and yearly costs coming up and how much to set aside each month."
+      },
+      "task_monthly_024": {
+        "prompt": "Go through each savings and debt goal: progress, and any change to its timeline."
+      },
+      "task_monthly_029": {
+        "prompt": "What went well this month, what didn't, and one change for next month?"
+      },
+      "task_monthly_035": {
+        "prompt": "Compare this month to your yearly plan: where you're ahead, behind, and why."
+      },
+      "task_structural_005": {
+        "prompt": "List every debt with its balance, interest rate, and minimum payment."
+      },
+      "task_structural_006": {
+        "prompt": "Choose avalanche or snowball, say why, and write your payoff order."
+      },
+      "task_structural_011": {
+        "prompt": "List every bank, card, loan, and investment account you have and what each is for."
+      },
+      "task_structural_014": {
+        "prompt": "Write your 12-month plan: goals for saving, debt, income, and spending, with monthly milestones."
+      },
+      "task_structural_018": {
+        "prompt": "Write a zero-based budget: your income, then where every dollar goes."
+      },
+      "task_structural_027": {
+        "prompt": "List every annual and irregular expense by month, with what to save for each."
+      },
+      "task_lifestyle_015": {
+        "prompt": "Start your want list: the things you want, their prices, and the date you added each."
+      },
+      "task_lifestyle_030": {
+        "prompt": "Describe what your savings will make possible in five years, as specifically as you can."
       }
     }
   },

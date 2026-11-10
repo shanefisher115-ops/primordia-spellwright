@@ -52,7 +52,8 @@ const HANDLERS = {
     if (b.monthlyExpenses !== undefined) patch.monthlyExpenses = num(b.monthlyExpenses);
     return g.updateProfile(patch);
   },
-  "task.complete": (g, b) => { requireProfile(g); return g.completeTask(str(b.taskId, 40)); },
+  // A note (for note-proven tasks) is checked by the game rules; anything longer than they allow is refused there.
+  "task.complete": (g, b) => { requireProfile(g); return g.completeTask(str(b.taskId, 40), { note: typeof b.note === "string" ? b.note.slice(0, 8000) : undefined }); },
   "savings.self-report": (g, b) => {
     requireProfile(g);
     if (!SAVINGS_KINDS.includes(b.kind)) throw new HttpError(400, "Unknown savings type.");

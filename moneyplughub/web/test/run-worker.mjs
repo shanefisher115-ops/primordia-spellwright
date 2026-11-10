@@ -59,7 +59,8 @@ let log = "";
 p.stdout.on("data", d => { log += d; });
 p.stderr.on("data", d => { log += d; });
 let up = false;
-for (let i = 0; i < 120 && !up; i++) {
+// Up to three minutes: the asset build plus Wrangler's first start can be slow on Windows.
+for (let i = 0; i < 360 && !up; i++) {
   try { up = (await fetch(`${BASE}/api/health`)).ok; } catch { /* starting */ }
   if (!up) await new Promise(r => setTimeout(r, 500));
 }

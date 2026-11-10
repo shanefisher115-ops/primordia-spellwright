@@ -36,6 +36,9 @@ function availText(game, t) {
   return mins < 90 ? `Again in ${mins} min` : mins < 60 * 36 ? `Again in ${Math.round(mins / 60)} h` : `Again in ${Math.round(mins / 1440)} days`;
 }
 function rewardHint(game, t) {
+  const note = game.noteRule?.(t.id);
+  if (note) return `<span class="tag note-req" title="This one counts when you write it in the app: at least ${note.minWords} words of your own.">write it</span>`;
+  if (game.bankRequired?.(t.id)) return `<span class="tag bank-req" title="Only your linked bank can confirm this one. Completing it starts a ${game.claimDays}-day wait for the matching account data; the XP is paid when it shows up.">needs your bank</span>`;
   if (game.bank?.enabled && game.bankVerifiable(t.id) && !t.sigilReward) return `<span class="tag bank-ok" title="Complete it, and when your linked bank shows the matching transaction you get a bonus.">bank can verify</span>`;
   if (!t.sigilReward) return "";
   const s = game.sigil(t.sigilReward);
@@ -43,18 +46,61 @@ function rewardHint(game, t) {
   return `<span class="reward-hint" title="${have ? "Adds sigil XP" : "Earns this sigil the first time"}">${glyph(s, { locked: !have })}${have ? "+sigil XP" : esc(s.name)}</span>`;
 }
 function completeButton(game, t, label = "Complete") {
+  if (game.pendingClaim?.(t.id)) return `<button class="btn sm" data-complete="${t.id}" disabled title="Your bank hasn't shown this yet. It's checked on every sync.">Waiting for your bank</button>`;
   const blocked = game.repeatIndex(t) >= 3;
+  if (!blocked && game.noteRule?.(t.id) && label === "Complete") label = "Write note";
   return `<button class="btn ${blocked ? "" : "primary"} sm" data-complete="${t.id}" ${blocked ? "disabled" : ""}>${blocked ? "Done" : label}</button>`;
 }
+// The writing box for a note-proven task: the note is the proof, so it's checked as you type.
+function noteEditor(game, t) {
+  const rule = game.noteRule(t.id);
+  return `<div class="note-editor" data-note-for="${t.id}">
+    <label class="field"><span>${esc(rule.prompt)}</span><textarea rows="4" maxlength="${rule.maxChars}" data-note-text placeholder="Write it in your own words."></textarea></label>
+    <div class="note-foot"><span class="muted" data-note-count>0 / ${rule.minWords} words</span><span class="note-actions"><button class="btn sm" type="button" data-note-cancel>Cancel</button><button class="btn primary sm" type="button" data-note-save="${t.id}" disabled>Save note</button></span></div>
+  </div>`;
+}
 function bindComplete(root, game) {
-  root.addEventListener("click", e => {
+  root.addEventListener("input", e => {
+    const box = e.target.closest("[data-note-for]");
+    if (!box || !e.target.matches("[data-note-text]")) return;
+    const rule = game.noteRule(box.dataset.noteFor);
+    const n = (e.target.value.toLowerCase().match(/[a-z][a-z'’-]*|\$?\d[\d,.]*%?/g) || []).length;
+    box.querySelector("[data-note-count]").textContent = `${n} / ${rule.minWords} words`;
+    box.querySelector("[data-note-save]").disabled = n < rule.minWords;
+  });
+  root.addEventListener("click", async e => {
+    const cancel = e.target.closest("[data-note-cancel]");
+    if (cancel) { cancel.closest("[data-note-for]")?.remove(); return; }
+    const save = e.target.closest("[data-note-save]");
+    if (save) {
+      const box = save.closest("[data-note-for]");
+      save.disabled = true;
+      const r = await act(game, game.completeTask(save.dataset.noteSave, { note: box.querySelector("[data-note-text]").value }));
+      if (r?.ok) { box.remove(); document.querySelector(`[data-card="${save.dataset.noteSave}"]`)?.classList.add("flash"); }
+      else save.disabled = false;
+      return;
+    }
     const b = e.target.closest("[data-complete]");
     if (!b) return;
     const t = game.content.taskById[b.dataset.complete];
+    if (game.noteRule?.(t.id)) {
+      const host = b.closest(".task-card, .row, li") || b.parentElement;
+      if (!host.querySelector(`[data-note-for="${t.id}"]`)) {
+        host.insertAdjacentHTML("beforeend", noteEditor(game, t));
+        host.querySelector("[data-note-text]")?.focus();
+      }
+      return;
+    }
     if (t.category === "structural" && !b.dataset.confirmed) {
       b.dataset.confirmed = "1";
-      b.textContent = "Confirm: I did this";
-      b.closest(".task-card, .row")?.querySelector(".d")?.insertAdjacentHTML("afterend", `<p class="avail" data-structural-note>Structural tasks change your financial system and count once. Confirm only when it's really in place.</p>`);
+      const needsBank = game.bankRequired?.(t.id);
+      b.textContent = needsBank ? "Confirm: check with my bank" : "Confirm: I did this";
+      const note = needsBank
+        ? (game.bank?.enabled
+          ? `Your linked bank has to show this before it counts. Link your bank in Profile if you haven't, and set your emergency-fund account there. It's checked on every sync for ${game.claimDays} days.`
+          : "This one can only be confirmed by a linked bank, and bank connections aren't set up on this server.")
+        : "Structural tasks change your financial system and count once. Confirm only when it's really in place.";
+      b.closest(".task-card, .row")?.querySelector(".d")?.insertAdjacentHTML("afterend", `<p class="avail" data-structural-note>${note}</p>`);
       return;
     }
     const r = act(game, game.completeTask(t.id));
@@ -536,6 +582,10 @@ export const profile = game => {
             const m = game.mastery(c), base = m.next ? m.count / m.next : 1;
             return `<div class="m cat-${c}"><div class="lbl"><span>${c} · ${m.name}</span><span class="num muted">${m.count}${m.next ? ` / ${m.next}` : ""}</span></div><div class="bar"><i style="width:${(Math.min(1, base) * 100).toFixed(1)}%"></i></div></div>`;
           }).join("")}</div></div>
+          <div class="panel"><h2>Your notes</h2>
+            <p class="muted" style="font-size:13.5px">What you wrote for note tasks. Only you can see these.</p>
+            <ul class="ledger notes">${[...(st.notes || [])].reverse().slice(0, 20).map(n => `<li><details><summary><span>${esc(C.taskById[n.taskId]?.title || "Note")}</span><span class="muted" style="font-size:12px">${new Date(n.at).toLocaleDateString()}</span></summary><p class="note-text">${esc(n.text)}</p></details></li>`).join("") || `<li class="muted">No notes yet. Tasks tagged "write it" count when you write them here.</li>`}</ul>
+          </div>
           <div class="panel"><h2>${remote ? "Savings notes" : "Log savings"}</h2>
             <p class="muted" style="font-size:13.5px">${remote
               ? "Keep your own record of what you set aside. These entries are self-reported, so they don't unlock savings achievements. Those need verified data from a linked account."

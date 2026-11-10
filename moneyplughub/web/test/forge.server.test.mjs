@@ -34,8 +34,8 @@ let r = await ev({ type: "sigil.forge", draft });
 check("forging is refused below level 5", r.status === 200 && r.body.result.ok === false && /level 5/.test(r.body.result.reason));
 check("a missing draft is a bad request", (await ev({ type: "sigil.forge", draft: "x" })).status === 400);
 
-// Level up with real, distinct tasks (no time travel on a production server).
-const tasks = ["task_weekly_001", "task_weekly_002", "task_weekly_003", "task_weekly_005", "task_weekly_006", "task_weekly_007", "task_weekly_008", "task_weekly_009",
+// Level up with real, distinct tasks (no time travel on a production server). Note tasks are left out: they need a written note.
+const tasks = ["task_weekly_018", "task_weekly_019", "task_weekly_003", "task_weekly_005", "task_weekly_006", "task_weekly_007", "task_weekly_008", "task_weekly_009",
   "task_weekly_010", "task_weekly_011", "task_weekly_012", "task_weekly_013", "task_weekly_014", "task_weekly_015", "task_weekly_016", "task_weekly_017"];
 for (const t of tasks) await ev({ type: "task.complete", taskId: t });
 

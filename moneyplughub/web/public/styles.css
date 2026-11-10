@@ -401,3 +401,15 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .bank-item { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; }
 .bank-item select { max-width: 200px; }
 .tag.bank-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.tag.bank-req { color: var(--brass); background: color-mix(in srgb, var(--brass) 16%, transparent); }
+.tag.note-req { color: var(--accent); background: var(--accent-soft); }
+.note-editor { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 10px; }
+.note-editor textarea { width: 100%; min-height: 96px; resize: vertical; font: inherit; }
+.note-editor .field span { font-size: 13.5px; }
+.note-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+.note-actions { display: flex; gap: 8px; }
+.ledger.notes summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; }
+.ledger.notes li { display: block; }
+.note-text { white-space: pre-wrap; margin: 8px 0 0; font-size: 14px; }
+/* The confirm note under a structural task: a sentence, not a short label, so it wraps across the card. */
+[data-structural-note] { white-space: normal; grid-column: 1 / -1; margin: 4px 0 0; }

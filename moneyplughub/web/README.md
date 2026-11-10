@@ -109,6 +109,22 @@ Debt means cards and consumer loans (student, auto, personal). Mortgages and hom
 
 The same evidence unlocks the 21 **verified** achievements. A money task completed within 7 days of matching bank evidence, in either order, is marked **bank-verified** and pays a bonus of +50% of its XP. The task mapping is in `content/data/progression.json#bankVerification`.
 
+**Tasks only the bank can confirm.** Six structural tasks can't be self-reported on a server:
+- Build a $1,000 starter emergency fund: the balance of the accounts you mark as your emergency fund must reach $1,000.
+- Automate your savings, Automate all your bills, and Automate your whole money system (which needs savings, bills and debt autopay).
+- Pay off one debt completely, and Become free of consumer debt.
+
+Completing one records a **claim** that pays nothing. When matching bank data arrives, the claim becomes a normal completion: XP, streak, ritual, sigils, and the bank bonus. Claims lapse after 14 days. Facts about the accounts, like automation or a $0 debt balance, match whenever they were recorded. Events, like a deposit, must fall within the 7-day window. The offline demo has no bank, so these tasks complete normally there, unverified like everything else in the demo. The rules are `required`, `claimDays`, `standingKinds` and `allOf` in `progression.json#bankVerification`; `web/test/bankrules.test.mjs` covers them.
+
+### Tasks proven by a note
+
+36 tasks count only when the player writes them in the app, tagged **write it**: reflections, journals, spending logs, plans, and lists like every debt or every account. The note itself is the proof:
+- **Length:** a minimum number of words by category: micro 8, daily 12, weekly and lifestyle 25, monthly 35, structural 40. Numbers count, so "$2,340 at 24.9%" is three words.
+- **Real words:** varied words, not filler or keyboard mashing.
+- **No copying:** never a repeat of any earlier note, even with different case or punctuation.
+
+The server checks every note; the browser's live word count is only a guide. Notes are kept with the account and listed under Profile → Your notes, visible only to the player. The prompts and minimums are in `progression.json#noteProof`, and `web/test/notes.test.mjs` covers them.
+
 **What's stored:**
 - the access key from Plaid, encrypted with AES-256-GCM using `MPH_BANK_KEY`
 - per-account name, mask, type, the role you chose, and the last balance (for detecting a paid-off card)
@@ -200,6 +216,8 @@ From the `moneyplughub` folder, `npm test` runs everything. `npm run test:web` r
 | Suite | What it covers |
 |---|---|
 | `web/test/balance.test.mjs` | XP pacing: rewards, per-action cap, reserve, ladders, a simulated year of play |
+| `web/test/bankrules.test.mjs` | tasks only the bank can confirm: claims, confirmation, the $1,000 balance rule, all-of rules, standing facts, expiry |
+| `web/test/notes.test.mjs` | note-proven tasks: missing, short, filler, mashed and copied notes are refused; real notes count and are saved |
 | `web/test/server.test.mjs` | passkeys (with a software authenticator), sessions, CSRF, recovery codes, legacy migration, achievement tamper checks |
 | `web/test/forge.test.mjs`, `forge.server.test.mjs` | Sigil Forge rules (validation, rarity, realm, soul, digests), then forging over a session, real seals, the public verify endpoint and tampering |
 | `web/test/bank.test.mjs` | bank connection against a fake Plaid (`fakeplaid.mjs`): what counts as evidence, encryption at rest, no raw transactions stored, dedupe on re-sync, detecting cancelled subscriptions and paid-off cards, account roles, isolation between users, disconnecting |

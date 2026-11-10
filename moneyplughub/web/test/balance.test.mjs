@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createGame } from "../public/js/game.js";
 import { compile } from "../public/js/dsl.js";
 import { check, done } from "./check.mjs";
+import { withNotes } from "./simnotes.mjs";
 
 const content = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../content/data");
 const D = n => JSON.parse(readFileSync(path.join(content, n + ".json"), "utf8"));
@@ -14,7 +15,7 @@ c.taskById = Object.fromEntries(c.tasks.map(t => [t.id, t]));
 c.achById = Object.fromEntries(c.achievements.map(a => [a.id, a]));
 c.sigilById = Object.fromEntries(c.sigils.map(s => [s.id, s]));
 const mem = () => ({ s: null, load() { return this.s; }, save(s) { this.s = s; } });
-const fresh = () => { const g = createGame(c, { mode: "authority", storage: mem(), allowTimeTravel: true }); g.startJourney({ name: "Sim", classId: "guardian" }); return g; };
+const fresh = () => { const g = withNotes(createGame(c, { mode: "authority", storage: mem(), allowTimeTravel: true })); g.startJourney({ name: "Sim", classId: "guardian" }); return g; };
 const deposit = (g, amount) => g.addEvidence([{ kind: "monthly-expenses", amount: 2000 }, { kind: "savings-deposit", amount, account: "emergency" }], "test");
 
 // Content sanity
