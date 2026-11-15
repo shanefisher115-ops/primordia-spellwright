@@ -112,7 +112,8 @@ export function descendants(log, seq) {
  * The five questions about one entry. `owner` is the actor for entries that don't name one.
  * @returns {{ subject, who, why, causes, approvals, effects } | null}
  *   causes     what it follows from, nearest first
- *   approvals  entries that vouch for it or for anything it follows from
+ *   approvals  other entries that vouch for it or for anything it follows from (an entry that approves its
+ *              own causes, like a sign-off that completes the work it signs, is not its own approval)
  *   effects    what followed from it
  */
 export function story(log, seq, { owner = null } = {}) {
@@ -127,7 +128,7 @@ export function story(log, seq, { owner = null } = {}) {
     who: subject.actor ?? owner,
     why: subject.why ?? null,
     causes: causes.map(view),
-    approvals: log.filter(e => list(e.approves).some(a => line.has(a))).map(view),
+    approvals: log.filter(e => e !== subject && list(e.approves).some(a => line.has(a))).map(view),
     effects: descendants(log, seq).map(view),
   };
 }

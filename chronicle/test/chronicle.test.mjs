@@ -73,6 +73,14 @@ test("story answers who, why, what caused it, who approved it and what it became
   assert.equal(story(log, 99), null);
 });
 
+test("an entry that approves what it follows from is not listed as its own approval", () => {
+  const c = workspace(), log = [];
+  const run = c.append(log, { type: "run", actor: "agent:cnc" });
+  const signoff = c.append(log, { type: "completed", actor: "reviewer:ada", cause: run.seq, approves: run.seq });
+  assert.deepEqual(story(log, signoff.seq).approvals, []);
+  assert.deepEqual(story(log, run.seq).approvals.map(e => e.seq), [signoff.seq], "it still vouches for the run");
+});
+
 test("the same module carries a deterministic simulation's chain (no clock, FNV, its own hash field)", () => {
   // The shape of the Atlas event chain: a counter instead of a clock, FNV-1a instead of SHA-256.
   const fnv = (str, seed) => { let h = seed >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; };
