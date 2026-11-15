@@ -161,6 +161,12 @@ const dg = "sha256:" + createHash("sha256").update(canonicalize(forged.payload))
 forged.seal.payloadDigest = dg; forged.seal.signature = sign(null, Buffer.from("mph-receipt-v1\n" + dg), privateKey).toString("base64url");
 v = await client()("POST", "/api/receipts/verify", { receipt: forged });
 check("self-signed forged receipt fails", !v.body.valid && v.body.checks.digest && !v.body.checks.signature);
+// Where a receipt came from, read from the event log (server/receipts.mjs#receiptStory)
+const told = (await S("GET", "/api/receipts/story?achievement=ach_savings_ef_3mo")).body;
+check("receipt story: issued by this server's key, caused by the provider's evidence", told.recorded === true && told.who.issuedBy === "server:" + vr.payload.keyId && told.causedBy.length === 2 && told.causedBy.every(e => e.type === "evidence.recorded" && e.actor === "bank:provider"), JSON.stringify(told).slice(0, 400));
+check("receipt story: the values the condition read, over an intact chain", told.why?.read["stats.savings.emergencyMonths"] === 3.25 && told.chain?.intact === true);
+check("no story without a receipt", (await S("GET", "/api/receipts/story?achievement=ach_milestone_debt_free")).status === 404);
+check("a receipt story needs a session", (await client()("GET", "/api/receipts/story?achievement=ach_savings_ef_3mo")).status === 401);
 check("event chain intact", (await S("GET", "/api/audit")).body.intact === true);
 // Tamper with the database directly
 const db = new DatabaseSync(dbFile(DATA));

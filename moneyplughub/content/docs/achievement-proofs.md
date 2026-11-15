@@ -104,6 +104,8 @@ Anyone with the public key can also verify offline, by repeating the digest and 
 
 ## 4. The event log
 
+The event log is a Chronicle (`primordia-spellwright/chronicle`): besides its own fields, an event keeps its number (`seq`), who did it when it wasn't the player (`actor`: `bank:…`, `partner:…`, `server:<keyId>`), the earlier events it follows from (`cause`), the ones it vouches for (`approves`) and the reason (`why`). `GET /api/receipts/story?achievement=<id>` reads those links to say who issued a receipt, why, what caused it, who approved it and what it became. Events recorded before these links existed still verify; their story has who and why only.
+
 Each event is chained: `h_i = sha256(h_{i-1} + ":" + JCS(event))`, starting from `sha256("mph-events-v1")`. `GET /api/audit` recomputes the chain and reports the first broken link. Editing, inserting or deleting a past event, even directly in the database, breaks every later hash and no longer matches the `eventLogHead` in receipts issued after it.
 
 ## 5. The offline demo

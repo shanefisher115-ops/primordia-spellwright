@@ -2,7 +2,7 @@
 // same rules as the browser against the server's copy of the account, and only it can unlock
 // achievements and sign receipts.
 import { createGame } from "../public/js/game.js";
-import { chainEvents, issueReceipt } from "./receipts.mjs";
+import { chainEvents, issueReceipt, journal } from "./receipts.mjs";
 import { sealMessage, SEALED_FIELDS } from "../public/js/forge.js";
 
 // Seals a forged sigil with the server's Ed25519 key (same key as receipts; the "mph-seal-v2"
@@ -89,6 +89,9 @@ export function createAuthority({ store, keys, loadContent, dev }) {
       allowTimeTravel: dev,
       storage: { load: () => user.state, save: s => { user.state = s; } },
       onUnlock: (achievement, bindings, state) => issueReceipt({ keys, userRef: user.userRef, achievement, bindings, state, environment }),
+      // Every event is recorded through the chronicle; the receipt key is named as the issuer of receipts.
+      chronicle: journal,
+      issuer: "server:" + keys.keyId,
       ownerRef: user.userRef,
       sealSigil: sealer.seal,
       checkSealSignature: sealer.check,

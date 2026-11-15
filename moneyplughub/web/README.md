@@ -183,6 +183,7 @@ Accounts live in SQLite at `web/.data/moneyplughub.db`, using Node's built-in `n
 | `GET /api/state` | session | Your account state, including receipts |
 | `POST /api/events` | session | `{ type, ...fields }`, one of the fixed event types. The only way to change progress. |
 | `GET /api/receipts` | session | Your receipts |
+| `GET /api/receipts/story?achievement=<id>` | session | Where a receipt came from, read from your event log: who issued it, why, what caused it, who approved it, what it became |
 | `GET /api/audit` | session | Recomputes your event hash chain |
 | `POST /api/receipts/verify` | none | Verifies any receipt: digest, signature, key, revocation |
 | `POST /api/sigils/verify` | none | `{ sigil }`: verifies a forged sigil's digests, lineage and Ed25519 signature |

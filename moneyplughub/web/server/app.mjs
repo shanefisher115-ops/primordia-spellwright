@@ -14,7 +14,7 @@ import { invitePolicy } from "./invites.mjs";
 import { plaidClient } from "./plaid.mjs";
 import { secretBox } from "./secretbox.mjs";
 import { createBank } from "./bank.mjs";
-import { verifyReceipt, auditEvents } from "./receipts.mjs";
+import { verifyReceipt, auditEvents, receiptStory } from "./receipts.mjs";
 
 const MAX_BODY = 64 * 1024;
 
@@ -178,6 +178,15 @@ export function createApp({ config, store, keys, loadContent }) {
     if (route === "GET /api/receipts") {
       const { state } = await authority.state(userId);
       return send(res, 200, { receipts: Object.values(state.receipts || {}) });
+    }
+    // Where one of your receipts came from, read from your event log: who issued it, why, what caused it,
+    // who approved it and what it became.
+    if (route === "GET /api/receipts/story") {
+      const { userRef, state } = await authority.state(userId);
+      const achievementId = new URL(req.url, "http://localhost").searchParams.get("achievement") || "";
+      const told = receiptStory({ state, userRef, achievementId, content: await loadContent() });
+      if (!told) throw new HttpError(404, "You have no receipt for that achievement.");
+      return send(res, 200, told);
     }
     if (route === "GET /api/audit") {
       const { state } = await authority.state(userId);

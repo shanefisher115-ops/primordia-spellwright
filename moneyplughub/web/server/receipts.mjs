@@ -1,32 +1,55 @@
 // Achievement receipts and the hash-chained event log (content/docs/achievement-proofs.md).
+// The log is a Chronicle (primordia-spellwright/chronicle): it numbers each event and keeps who did
+// it, what caused it and what it approves, which is how receiptStory answers where a receipt came from.
 import { createHash, randomBytes } from "node:crypto";
 import { canonicalize } from "../public/js/seal.js";
+import { createChronicle, story } from "../../../chronicle/chronicle.mjs";
 
 const sha256 = text => createHash("sha256").update(text, "utf8").digest("hex");
-const GENESIS = sha256("mph-events-v1");
-// Round-trip through JSON first so undefined fields hash the same before and after the event is stored.
-const eventBody = ({ h, ...body }) => canonicalize(JSON.parse(JSON.stringify(body)));
 
-// Links every event that hasn't been chained yet: h_i = sha256(h_{i-1} + ":" + JCS(event without h)).
-// Returns the head. Rewriting or removing an earlier event changes every later hash.
-export function chainEvents(state) {
-  let prev = GENESIS;
-  for (const e of state.events) {
-    if (!e.h) e.h = sha256(`${prev}:${eventBody(e)}`);
-    prev = e.h;
-  }
-  return "sha256:" + prev;
-}
+// The event chain: h_i = sha256(h_{i-1} + ":" + JCS(event without h)), starting from sha256("mph-events-v1").
+// Round-trip through JSON first so undefined fields hash the same before and after the event is stored.
+export const journal = createChronicle({
+  genesis: sha256("mph-events-v1"),
+  hash: (prev, body) => sha256(`${prev}:${body}`),
+  canonical: body => canonicalize(JSON.parse(JSON.stringify(body))),
+});
+
+// Links every event that hasn't been chained yet and returns the head.
+// Rewriting or removing an earlier event changes every later hash.
+export const chainEvents = state => "sha256:" + journal.seal(state.events);
 
 // Recomputes the whole chain and reports the first broken link, if any.
 export function auditEvents(state) {
-  let prev = GENESIS;
-  for (let i = 0; i < state.events.length; i++) {
-    const expected = sha256(`${prev}:${eventBody(state.events[i])}`);
-    if (state.events[i].h !== expected) return { intact: false, brokenAt: i };
-    prev = expected;
-  }
-  return { intact: true, head: "sha256:" + prev, length: state.events.length };
+  const audit = journal.audit(state.events);
+  return audit.intact ? { ...audit, head: "sha256:" + audit.head } : audit;
+}
+
+// Where a receipt came from, read from the event log: who issued it, why, what caused it, who approved
+// it and what it became. A receipt pins the log at its own unlock event (eventLogHead is that event's
+// hash), so the link from receipt to history is the signed one. Events recorded before the log kept
+// causes answer who and why only (recorded: false).
+export function receiptStory({ state, userRef, achievementId, content }) {
+  const receipt = state.receipts?.[achievementId];
+  if (!receipt) return null;
+  const p = receipt.payload, events = state.events, owner = "player:" + userRef;
+  const pinned = events.findIndex(e => p.eventLogHead === "sha256:" + e.h && e.type === "achievement.unlocked" && e.id === achievementId);
+  const s = pinned < 0 ? null : story(events, events[pinned].seq ?? pinned + 1, { owner });
+  const line = ({ h, why, ...e }) => e;
+  const issued = s?.effects.find(e => e.type === "receipt.issued" && e.receiptId === p.receiptId);
+  const ach = content.achById[achievementId];
+  return {
+    receiptId: p.receiptId,
+    achievementId,
+    title: ach?.title ?? null,
+    recorded: Boolean(issued),
+    who: { issuedBy: issued?.actor ?? "server:" + p.keyId, issuedTo: owner, at: p.issuedAt },
+    why: { condition: s?.why?.condition ?? ach?.unlockCondition ?? null, read: p.bindings, evidenceLevel: p.evidenceLevel },
+    causedBy: (s?.causes ?? []).map(line),
+    approvedBy: (s?.approvals ?? []).map(line),
+    became: (s?.effects ?? []).filter(e => e !== issued).map(line),
+    chain: auditEvents(state),
+  };
 }
 
 const message = digest => `mph-receipt-v1\n${digest}`;

@@ -1,5 +1,6 @@
 // Test runner: `npm test` from the moneyplughub folder.
 //   1. balance.test.mjs  - XP pacing rules, no server
+//      chronicle.test.mjs - the event log's who / why / cause / approval links, no server
 //   2. server.test.mjs   - starts a production-mode server on a temporary data folder that holds
 //                          old-format accounts (to test migration), then runs the end-to-end suite
 //   3. google.test.mjs   - "Continue with Google" against a fake Google (fakegoogle.mjs)
@@ -48,6 +49,7 @@ failed += await run("balance.test.mjs") ? 1 : 0;
 failed += await run("forge.test.mjs") ? 1 : 0;
 failed += await run("bankrules.test.mjs") ? 1 : 0;
 failed += await run("notes.test.mjs") ? 1 : 0;
+failed += await run("chronicle.test.mjs") ? 1 : 0;
 
 // ---------- main server: open sign-up, two old-format accounts to migrate
 const data = await mkdtemp(path.join(os.tmpdir(), "mph-test-"));

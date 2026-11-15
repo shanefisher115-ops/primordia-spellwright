@@ -115,7 +115,21 @@ export function createGame(content, opts = {}) {
   const emit = () => { save(); listeners.forEach(fn => fn(state)); };
   const now = () => Date.now() + (timeTravel ? state.clockOffsetMs : 0);
   const today = () => dayKey(now());
-  const logEvent = (type, fields = {}) => state.events.push({ type, at: now(), ...fields });
+  // On a server every event is recorded through the chronicle (opts.chronicle), which numbers it and
+  // keeps who did it (when it wasn't the player), which earlier events caused it, what it approves and
+  // why. logEvent returns the event's number there. The offline demo keeps a plain list.
+  // `because` is the event that the ones logged next follow from; lead() logs an event and makes it that.
+  const journal = opts.chronicle || null;
+  let because;
+  const logEvent = (type, fields = {}, link = {}) => {
+    const entry = { type, at: now(), ...fields };
+    if (!journal) { state.events.push(entry); return undefined; }
+    return journal.append(state.events, { ...entry, ...link, cause: link.cause ?? because }).seq;
+  };
+  const lead = (type, fields, link) => (because = logEvent(type, fields, link));
+  const following = (seq, fn) => { const prev = because; because = seq ?? prev; try { return fn(); } finally { because = prev; } };
+  const refs = (...seqs) => { const l = seqs.flat().filter(Boolean); return l.length ? l : undefined; };
+  const bankActor = source => (String(source).startsWith("bank:") ? source : "bank:" + source);
 
   // ---------- derived values
   function levelInfo(lifetime = state.xp.lifetime) {
@@ -385,14 +399,20 @@ export function createGame(content, opts = {}) {
         state.achievements[a.id] = now();
         const l = ladderOf(a), coveredBy = l && top[l.key] !== a ? top[l.key] : null;
         const xp = coveredBy ? { paid: 0, banked: 0 } : payBonus(a.xpReward);
-        logEvent("achievement.unlocked", { id: a.id, rarity: a.rarity });
-        // On a server this signs a receipt over the achievement, the values the condition read and the event log head.
-        if (opts.onUnlock) state.receipts[a.id] = opts.onUnlock(a, bindings, state);
-        notices.push({ kind: "achievement", achId: a.id, text: `Achievement: ${a.title}${coveredBy ? ` (XP counted in ${coveredBy.title})` : bonusText(xp)}` });
-        if (a.sigilReward && !grantSigil(a.sigilReward, a.id, notices)) {
-          const bonus = 250 * (RARITIES.indexOf(a.rarity) + 1);
-          addSigilXp(a.sigilReward, bonus);
+        const unlocked = logEvent("achievement.unlocked", { id: a.id, rarity: a.rarity }, { why: { condition: a.unlockCondition, read: bindings } });
+        // On a server this signs a receipt over the achievement, the values the condition read and the event log head
+        // (which is the unlock event just logged), then records that the receipt key vouched for the unlock.
+        if (opts.onUnlock) {
+          const receipt = state.receipts[a.id] = opts.onUnlock(a, bindings, state);
+          logEvent("receipt.issued", { id: a.id, receiptId: receipt?.payload?.receiptId }, { actor: opts.issuer, cause: unlocked, approves: unlocked });
         }
+        notices.push({ kind: "achievement", achId: a.id, text: `Achievement: ${a.title}${coveredBy ? ` (XP counted in ${coveredBy.title})` : bonusText(xp)}` });
+        following(unlocked, () => {
+          if (a.sigilReward && !grantSigil(a.sigilReward, a.id, notices)) {
+            const bonus = 250 * (RARITIES.indexOf(a.rarity) + 1);
+            addSigilXp(a.sigilReward, bonus);
+          }
+        });
       }
     }
   }
@@ -402,6 +422,7 @@ export function createGame(content, opts = {}) {
     const before = start.level;
     const notices = [];
     bonusCeiling = start.xpToNext ? start.row.cumulativeXp + start.xpToNext : null;
+    because = undefined;
     let result;
     try {
       result = fn(notices) || {};
@@ -415,13 +436,17 @@ export function createGame(content, opts = {}) {
       }
     } finally {
       bonusCeiling = null;
+      because = undefined;
     }
     emit();
     return { ...result, notices };
   }
 
   // ---------- completing a task (pays XP, streak, ritual, sigils). Callers wrap it in withLevelCheck.
-  function recordCompletion(task, notices, extra = {}) {
+  // `cause`: the events this completion follows from, when it wasn't simply the player's own action.
+  function recordCompletion(task, notices, extra = {}, cause) {
+    // Logged first so the streak, ritual, sigil and achievement events that follow are recorded as its effects.
+    const seq = lead("task.completed", { id: task.id, category: task.category }, { cause });
     touchStreak(notices);
     const pv = xpPreview(task, state.streak.current);
     const prior = todaysXp();
@@ -431,12 +456,11 @@ export function createGame(content, opts = {}) {
       awarded = awarded - over + Math.floor(over * SOFT_CAP_RATE);
     }
     const firstTime = completionsOf(task.id).length === 0;
-    state.completions.push({ taskId: task.id, at: now(), day: today(), xp: awarded, ...extra });
+    state.completions.push({ taskId: task.id, at: now(), day: today(), xp: awarded, ...extra, ...(seq && { ev: seq }) });
     state.xp.lifetime += awarded;
     // Banked bonus XP pays out alongside task XP: up to the same amount again per task.
     const fromReserve = Math.min(state.xp.reserve || 0, awarded);
     if (fromReserve) { state.xp.reserve -= fromReserve; state.xp.lifetime += fromReserve; }
-    logEvent("task.completed", { id: task.id, category: task.category });
     routeSigilXp(task, awarded);
     checkRitual(notices);
     if (task.sigilReward) {
@@ -444,7 +468,7 @@ export function createGame(content, opts = {}) {
       else addSigilXp(task.sigilReward, 50);
     }
     notices.unshift({ kind: "xp", text: `+${awarded} XP${fromReserve ? ` (+${fromReserve} from reserve)` : ""} · ${task.title}`, xp: awarded + fromReserve });
-    return { awarded, fromReserve, preview: pv };
+    return { awarded, fromReserve, preview: pv, seq };
   }
 
   // ---------- bank verification (progression.json#bankVerification)
@@ -476,6 +500,8 @@ export function createGame(content, opts = {}) {
   const consume = (records, taskId) => { for (const e of records) if (!STANDING.has(e.kind)) e.verifies = taskId; };
   const refOf = records => records[0].ref || records[0].kind;
   const bankBonus = awarded => payBonus(Math.round(awarded * (BANK.bonusShare ?? 0.5)));
+  // How a bank confirmation is recorded: the bank is the actor, the evidence is the cause, and it approves the completion.
+  const bankProof = (records, completion) => ({ actor: bankActor(records[0].source), cause: refs(records.map(e => e.ev)), approves: completion });
 
   function verifyCompletions(notices) {
     for (const c of state.completions) {
@@ -486,7 +512,7 @@ export function createGame(content, opts = {}) {
       consume(found, c.taskId);
       c.bankVerified = refOf(found);
       const xp = bankBonus(c.xp);
-      logEvent("task.bank-verified", { id: c.taskId });
+      logEvent("task.bank-verified", { id: c.taskId }, bankProof(found, c.ev));
       notices.push({ kind: "achievement", text: `Your bank confirmed: ${C.taskById[c.taskId]?.title}${bonusText(xp)}` });
     }
   }
@@ -498,13 +524,13 @@ export function createGame(content, opts = {}) {
       if (found) {
         state.claims.splice(state.claims.indexOf(claim), 1);
         consume(found, claim.taskId);
-        const r = recordCompletion(task, notices, { bankVerified: refOf(found) });
+        const r = recordCompletion(task, notices, { bankVerified: refOf(found) }, refs(claim.ev, found.map(e => e.ev)));
         const xp = bankBonus(r.awarded);
-        logEvent("task.bank-verified", { id: claim.taskId });
+        logEvent("task.bank-verified", { id: claim.taskId }, bankProof(found, r.seq));
         notices.push({ kind: "achievement", text: `Your bank confirmed: ${task.title}${bonusText(xp)}` });
       } else if (!task || !rule || now() - claim.at > CLAIM_DAYS * DAY) {
         state.claims.splice(state.claims.indexOf(claim), 1);
-        logEvent("task.claim-expired", { id: claim.taskId });
+        logEvent("task.claim-expired", { id: claim.taskId }, { cause: claim.ev });
         if (task) notices.push({ kind: "info", text: `Your bank didn't show "${task.title}" within ${CLAIM_DAYS} days, so it wasn't counted. Try again once it's in place.` });
       }
     }
@@ -618,9 +644,9 @@ export function createGame(content, opts = {}) {
     startJourney({ name, classId, monthlyExpenses }) {
       return withLevelCheck(notices => {
         state.profile = { name: name.trim(), classId, monthlyExpenses: Number(monthlyExpenses) || 0 };
+        lead("profile.created", { classId });
         const cls = classInfo();
         if (cls) grantSigil(cls.starterSigil, "identity-class", notices);
-        logEvent("profile.created", { classId });
       });
     },
     updateProfile(patch) {
@@ -645,8 +671,8 @@ export function createGame(content, opts = {}) {
       if (bankRequired(taskId)) {
         if (pendingClaim(taskId)) return { ok: false, reason: "This one is already waiting for your bank to confirm it." };
         return withLevelCheck(notices => {
-          state.claims.push({ taskId, at: now() });
-          logEvent("task.claimed", { id: taskId });
+          const seq = lead("task.claimed", { id: taskId });
+          state.claims.push({ taskId, at: now(), ...(seq && { ev: seq }) });
           verifyClaims(notices);
           const pending = Boolean(pendingClaim(taskId));
           if (pending) notices.push({ kind: "info", text: `Waiting for your bank: ${task.title}. The XP is paid when your linked bank shows it, within ${CLAIM_DAYS} days.` });
@@ -666,7 +692,7 @@ export function createGame(content, opts = {}) {
       if (!(value > 0)) return { ok: false, reason: "Enter an amount above zero." };
       return withLevelCheck(notices => {
         state.savings.push({ at: now(), amount: value, kind, note: (note || "").slice(0, 120) });
-        logEvent("savings.updated", { kind, amount: value });
+        lead("savings.updated", { kind, amount: value });
         const where = { general: "to savings", emergency: "to your emergency fund", "side-income": "of side income", subscription: "a year in subscription savings" }[kind] || "";
         notices.push({ kind: "info", text: `Logged $${value.toLocaleString()} ${where}.${mode === "local" ? "" : " Self-reported, so it doesn't count toward verified achievements."}` });
         return { ok: true };
@@ -691,7 +717,7 @@ export function createGame(content, opts = {}) {
       return withLevelCheck(notices => {
         const o = state.sigils[id];
         o.stage = ev.next; o.version += 1;
-        logEvent("sigil.evolved", { id, stage: o.stage });
+        lead("sigil.evolved", { id, stage: o.stage });
         notices.push({ kind: "sigil", sigilId: id, text: `${sigil(id).name} evolved to ${ev.phase}.` });
         return { ok: true };
       });
@@ -704,7 +730,7 @@ export function createGame(content, opts = {}) {
       if (now() < readyAt) return { ok: false, reason: `This sigil is resting. Invoke it again in ${Math.ceil((readyAt - now()) / 60000)} minutes.` };
       return withLevelCheck(() => {
         o.invocations += 1; o.lastInvokedAt = now();
-        logEvent("sigil.invoked", { id });
+        lead("sigil.invoked", { id });
         const tags = FAMILY_TAGS[s.category];
         const pool = C.tasks.filter(t => t.category !== "structural" && repeatIndex(t) < 3 && (!tags || t.tags.some(x => tags.includes(x))));
         const omens = OMENS[s.category];
@@ -722,7 +748,7 @@ export function createGame(content, opts = {}) {
       return withLevelCheck(() => {
         state.verified[id] = result;
         state.verifications += 1;
-        logEvent("sigil.verified", { id, intact: result.intact });
+        lead("sigil.verified", { id, intact: result.intact });
         return { ok: true, result };
       });
     },
@@ -742,7 +768,9 @@ export function createGame(content, opts = {}) {
       }
       return withLevelCheck(notices => {
         state.evidence.push(...clean);
-        for (const e of clean) logEvent("evidence.recorded", { kind: e.kind, source });
+        // Each record remembers its event, so whatever it later confirms can name it as the cause.
+        for (const e of clean) { const seq = logEvent("evidence.recorded", { kind: e.kind, source }, { actor: bankActor(source) }); if (seq) e.ev = seq; }
+        because = refs(clean.map(e => e.ev));
         notices.push({ kind: "info", text: `Linked-account data received (${clean.length} record${clean.length === 1 ? "" : "s"}).` });
         verifyClaims(notices);
         verifyCompletions(notices);
@@ -784,7 +812,7 @@ export function createGame(content, opts = {}) {
         };
         state.forged[id] = s;
         state.forge.spent += 1;
-        logEvent("sigil.forged", { id, rarity, validation: { warnings: v.warnings.length, score: v.score } });
+        lead("sigil.forged", { id, rarity, validation: { warnings: v.warnings.length, score: v.score } });
         grantSigil(id, "forge", []);
         notices.unshift({ kind: "sigil", sigilId: id, text: `Forged ${s.name}, a ${rarity} ${s.category} sigil.` });
         return { ok: true, id, rarity, validation: { warnings: v.warnings, score: v.score } };
