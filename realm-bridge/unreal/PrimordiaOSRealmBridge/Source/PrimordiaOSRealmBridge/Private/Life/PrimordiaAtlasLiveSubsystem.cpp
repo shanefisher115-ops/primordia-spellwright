@@ -7,6 +7,8 @@
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "IWebSocket.h"
@@ -17,12 +19,27 @@
 #include "Materials/MaterialInterface.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 #include "WebSocketsModule.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAtlasLive, Log, All);
 
 static TAutoConsoleVariable<FString> CVarAtlasLiveUrl(TEXT("atlas.LiveUrl"), TEXT("ws://127.0.0.1:7781"),
 	TEXT("Where Atlas Earth's living stream is (studio-wt living-hour/stream.mjs)."));
+static FAutoConsoleCommandWithWorldAndArgs CmdAtlasAct(TEXT("atlas.Act"),
+	TEXT("Do something in Atlas Earth: atlas.Act <kill|drive_off|give> <target> [food]. Target: an entity id, a house key, or nearest:<type>."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		UPrimordiaAtlasLiveSubsystem* Live = World ? World->GetSubsystem<UPrimordiaAtlasLiveSubsystem>() : nullptr;
+		if (!Live || Args.Num() < 2)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("atlas.Act <action> <target> [food], while Atlas is live in Play"));
+			return;
+		}
+		Live->Act(Args[0], Args[1], Args.Num() > 2 ? FCString::Atoi(*Args[2]) : 0);
+	}));
+
 static TAutoConsoleVariable<int32> CVarAtlasLive(TEXT("atlas.Live"), 1,
 	TEXT("1: in an Atlas Earth map, connect to the living stream and show it. 0: play the map as built."));
 
@@ -169,12 +186,28 @@ void UPrimordiaAtlasLiveSubsystem::Handle(const FString& Text)
 		GoLive();
 		ApplyClock(Payload);
 	}
+	else if (Type == TEXT("ack"))
+	{
+		// Atlas's answer to something the player did.
+		const bool bOk = Payload->HasField(TEXT("ok")) && Payload->GetBoolField(TEXT("ok"));
+		const FString Said = bOk ? Payload->GetStringField(TEXT("text")) : FString::Printf(TEXT("Atlas refused: %s"), *Payload->GetStringField(TEXT("error")));
+		UE_LOG(LogAtlasLive, Log, TEXT("%s"), *Said);
+		if (GEngine && !Said.IsEmpty())
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 8.f, bOk ? FColor(140, 220, 255) : FColor(255, 110, 110), Said);
+		}
+	}
 	else if (Type == TEXT("atlas_event"))
 	{
 		const FString Kind = Payload->GetStringField(TEXT("kind"));
 		const FString Said = Payload->GetStringField(TEXT("text"));
+		const FString Weight = Payload->HasField(TEXT("significance")) ? Payload->GetStringField(TEXT("significance")) : FString();
 		UE_LOG(LogAtlasLive, Log, TEXT("[%s] %s"), *Payload->GetStringField(TEXT("clock")), *Said);
-		if (GEngine)
+		if (GEngine && Weight == TEXT("legendary"))
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 20.f, FColor(255, 215, 90), Said, true, FVector2D(1.6f, 1.6f));  // remembered for ever
+		}
+		else if (GEngine)
 		{
 			const FColor Colour = Kind == TEXT("wolf_attack") ? FColor(255, 120, 90) : Kind == TEXT("argued") ? FColor(255, 200, 120)
 				: Kind == TEXT("hunt") || Kind == TEXT("drove_off") ? FColor(170, 230, 140) : FColor(230, 230, 230);
@@ -213,6 +246,56 @@ void UPrimordiaAtlasLiveSubsystem::GoLive()
 		}
 	}
 	UE_LOG(LogAtlasLive, Log, TEXT("Atlas Earth is live: showing the Living Hour"));
+}
+
+bool UPrimordiaAtlasLiveSubsystem::Act(const FString& Action, const FString& Target, int32 Food)
+{
+	if (!Socket.IsValid() || !Socket->IsConnected())
+	{
+		UE_LOG(LogAtlasLive, Warning, TEXT("Atlas is not connected; nothing was done"));
+		return false;
+	}
+	TSharedRef<FJsonObject> Args = MakeShared<FJsonObject>();
+	Args->SetStringField(TEXT("actor"), PlayerId);
+	Args->SetStringField(TEXT("name"), PlayerName);
+	Args->SetStringField(TEXT("action"), Action);
+	Args->SetStringField(TEXT("target"), Target);
+	if (Food > 0)
+	{
+		Args->SetNumberField(TEXT("food"), Food);
+	}
+	// Where the player stands, in Atlas's metres, so "nearest" means nearest to them.
+	if (const APawn* Pawn = UGameplayStatics::GetPlayerPawn(GetWorld(), 0))
+	{
+		const FVector At = Pawn->GetActorLocation() / 100.0;
+		Args->SetArrayField(TEXT("position"), { MakeShared<FJsonValueNumber>(At.X), MakeShared<FJsonValueNumber>(At.Y) });
+	}
+	TSharedRef<FJsonObject> Message = MakeShared<FJsonObject>();
+	Message->SetStringField(TEXT("type"), TEXT("command"));
+	Message->SetStringField(TEXT("name"), TEXT("act"));
+	Message->SetObjectField(TEXT("args"), Args);
+	FString Text;
+	FJsonSerializer::Serialize(Message, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text));
+	Socket->Send(Text);
+	return true;
+}
+
+bool UPrimordiaAtlasLiveSubsystem::ActOn(const FString& Action, AActor* Target)
+{
+	const FString Id = EntityIdOf(Target);
+	return !Id.IsEmpty() && Act(Action, Id);
+}
+
+FString UPrimordiaAtlasLiveSubsystem::EntityIdOf(const AActor* Actor) const
+{
+	for (const TPair<FString, TWeakObjectPtr<APrimordiaCreatureActor>>& Entry : Entities)
+	{
+		if (Entry.Value.Get() == Actor)
+		{
+			return Entry.Key;
+		}
+	}
+	return FString();
 }
 
 const UPrimordiaAtlasLiveSubsystem::FKit* UPrimordiaAtlasLiveSubsystem::KitFor(const FString& Forge)

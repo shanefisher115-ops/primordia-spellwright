@@ -7,6 +7,10 @@
 // of the recorded day) is hidden and the day sequence stopped; without a stream the map plays as built.
 //
 // atlas.LiveUrl (default ws://127.0.0.1:7781) picks the stream; atlas.Live 0 turns it off.
+//
+// Players act through Atlas, never around it: Act() sends what the player does (kill a wolf, drive one off, give a
+// house food); Atlas decides what it means, records it in history and answers. Console: atlas.Act <action> <target>
+// [food], for example "atlas.Act kill nearest:wolf" or "atlas.Act give 0:house-2 25".
 #pragma once
 
 #include "CoreMinimal.h"
@@ -45,6 +49,25 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "PrimordiaOS|Atlas")
 	int32 NumEntities() const { return Entities.Num(); }
+
+	/** The player does something; Atlas decides what it means. Target: an entity id, a house key or "nearest:<type>". */
+	UFUNCTION(BlueprintCallable, Category = "PrimordiaOS|Atlas")
+	bool Act(const FString& Action, const FString& Target, int32 Food = 0);
+
+	/** Act on an actor Atlas is showing (one of its creatures or townsfolk). */
+	UFUNCTION(BlueprintCallable, Category = "PrimordiaOS|Atlas")
+	bool ActOn(const FString& Action, AActor* Target);
+
+	/** The Atlas entity id an actor stands for, or empty. */
+	UFUNCTION(BlueprintPure, Category = "PrimordiaOS|Atlas")
+	FString EntityIdOf(const AActor* Actor) const;
+
+	/** Who the player is to Atlas (the actor id its history records). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "PrimordiaOS|Atlas")
+	FString PlayerId = TEXT("player:1");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "PrimordiaOS|Atlas")
+	FString PlayerName = TEXT("A stranger");
 
 private:
 	struct FKit
