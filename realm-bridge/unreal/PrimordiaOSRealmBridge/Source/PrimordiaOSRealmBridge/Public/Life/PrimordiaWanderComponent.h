@@ -105,6 +105,18 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Wander")
 	EPrimordiaWanderState State = EPrimordiaWanderState::Idle;
 
+	/** Driven by a simulation (Atlas's Living Hour): goes where it is told instead of choosing for itself. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Wander")
+	bool bDriven = false;
+
+	/** Head for Destination (cm) at Speed (cm/s), walking or running with the walk clip, idling once there. */
+	UFUNCTION(BlueprintCallable, Category = "Wander")
+	void DriveTo(const FVector& Destination, float Speed);
+
+	/** Put the owner on the ground (or the water) where it stands now. */
+	UFUNCTION(BlueprintCallable, Category = "Wander")
+	void SnapToGround();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -114,7 +126,11 @@ private:
 	bool PickTarget();
 	void Play(UAnimationAsset* Anim, float Rate);
 
+	void TickDriven(float DeltaTime);
+
 	TWeakObjectPtr<USkeletalMeshComponent> Mesh;
+	FVector Driven = FVector::ZeroVector;
+	float DrivenSpeed = 100.f;
 	FRandomStream Rng;
 	FVector Target = FVector::ZeroVector;
 	float IdleLeft = 0.f;

@@ -255,6 +255,7 @@ def build_landscape(snapshot, surfaces, looks):
             body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
             save(mesh)
             TERRAIN = actor
+            actor.set_editor_property("tags", ["AtlasTerrain"])  # Atlas live mode finds the ground by this
         else:
             comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     # The open sea beyond the generated water, a hair lower so the two never fight where they overlap.
@@ -365,6 +366,7 @@ def spawn_creature(kit, path, look, folder, label, phase, cls=None):
     """A skeletal actor standing where its path has it at STILL_FRAME, idling in place in the editor."""
     (x, y, z), face = life.position_at(path, STILL_FRAME)
     actor = spawn(cls or unreal.SkeletalMeshActor, (x, y, z), unreal.Rotator(roll=0.0, pitch=0.0, yaw=face - 90.0), folder, label)
+    actor.set_editor_property("tags", ["AtlasBaked"])  # the recorded life; hidden while Atlas streams live
     comp = actor.skeletal_mesh_component
     comp.set_mobility(unreal.ComponentMobility.MOVABLE)
     comp.set_skeletal_mesh_asset(kit["mesh"])
@@ -556,6 +558,7 @@ SUN_PITCH, SUN_YAW = -13.0, -115.0  # late afternoon, raking across the towns fr
 def build_lighting():
     folder = "AtlasEarth/Sky"
     sun = spawn(unreal.DirectionalLight, (0, 0, 200), unreal.Rotator(roll=0.0, pitch=SUN_PITCH, yaw=SUN_YAW), folder, "Sun")
+    sun.set_editor_property("tags", ["AtlasSun"])  # Atlas live mode turns it by the realm's clock
     sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
     sc.set_mobility(unreal.ComponentMobility.MOVABLE)
     sc.set_intensity(9.0)

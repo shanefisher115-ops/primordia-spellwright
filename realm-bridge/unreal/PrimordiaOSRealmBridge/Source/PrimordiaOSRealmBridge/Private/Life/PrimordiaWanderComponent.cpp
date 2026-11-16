@@ -121,9 +121,82 @@ void UPrimordiaWanderComponent::Play(UAnimationAsset* Anim, float Rate)
 	Skel->SetPosition(Rng.FRandRange(0.f, Anim->GetPlayLength()), false);
 }
 
+void UPrimordiaWanderComponent::DriveTo(const FVector& Destination, float Speed)
+{
+	if (!Mesh.IsValid() && GetOwner())
+	{
+		Mesh = GetOwner()->FindComponentByClass<USkeletalMeshComponent>();
+	}
+	bDriven = true;
+	Driven = Destination;
+	DrivenSpeed = FMath::Max(10.f, Speed);
+	// Far behind (a missed update, or just arrived on the scene): be there now rather than run across the map.
+	if (GetOwner() && FVector::Dist2D(GetOwner()->GetActorLocation(), Destination) > 2500.f)
+	{
+		GetOwner()->SetActorLocation(FVector(Destination.X, Destination.Y, GetOwner()->GetActorLocation().Z));
+		SnapToGround();
+	}
+}
+
+void UPrimordiaWanderComponent::SnapToGround()
+{
+	AActor* Owner = GetOwner();
+	FVector Point, Normal;
+	if (Owner && GroundAt(Owner->GetActorLocation(), Point, Normal))
+	{
+		GroundZ = Point.Z;
+		Owner->SetActorLocation(FVector(Owner->GetActorLocation().X, Owner->GetActorLocation().Y, Point.Z));
+	}
+}
+
+void UPrimordiaWanderComponent::TickDriven(float DeltaTime)
+{
+	AActor* Owner = GetOwner();
+	FVector Loc = Owner->GetActorLocation();
+	const FVector ToTarget(Driven.X - Loc.X, Driven.Y - Loc.Y, 0.f);
+	const float Dist = ToTarget.Size();
+	const bool bMove = Dist > 30.f;
+	if (bMove && State != EPrimordiaWanderState::Walk)
+	{
+		State = EPrimordiaWanderState::Walk;
+		Play(WalkAnim, FMath::Clamp(DrivenSpeed / FMath::Max(WalkSpeed, 1.f), 0.6f, 3.f) * WalkPlayRate);
+	}
+	else if (!bMove && State != EPrimordiaWanderState::Idle)
+	{
+		State = EPrimordiaWanderState::Idle;
+		Play(IdleAnim, 1.f);
+	}
+	if (!bMove)
+	{
+		return;
+	}
+	FRotator Rot = Owner->GetActorRotation();
+	const float Want = FMath::RadiansToDegrees(FMath::Atan2(ToTarget.Y, ToTarget.X)) + YawOffset;
+	const float Delta = FMath::FindDeltaAngleDegrees(Rot.Yaw, Want);
+	Rot.Yaw += FMath::Clamp(Delta, -TurnRate * 2.f * DeltaTime, TurnRate * 2.f * DeltaTime);
+	Loc += ToTarget / Dist * FMath::Min(DrivenSpeed * DeltaTime, Dist);
+	GroundCheck -= DeltaTime;
+	if (GroundCheck <= 0.f)
+	{
+		FVector Point, Normal;
+		if (GroundAt(Loc, Point, Normal))
+		{
+			GroundZ = Point.Z;
+		}
+		GroundCheck = 0.15f;
+	}
+	Loc.Z = FMath::FInterpTo(Loc.Z, GroundZ, DeltaTime, 8.f);
+	Owner->SetActorLocationAndRotation(Loc, Rot);
+}
+
 void UPrimordiaWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (bDriven)
+	{
+		TickDriven(DeltaTime);
+		return;
+	}
 	AActor* Owner = GetOwner();
 
 	if (State == EPrimordiaWanderState::Idle)

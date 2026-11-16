@@ -9,6 +9,8 @@ public class PrimordiaOSRealmBridge : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
+			"LevelSequence",  // Atlas live mode stops the map's recorded day (Life/PrimordiaAtlasLiveSubsystem)
+			"MovieScene",
 			"Core",
 			"CoreUObject",
 			"Engine",
