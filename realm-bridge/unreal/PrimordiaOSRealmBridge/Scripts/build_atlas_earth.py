@@ -8,21 +8,30 @@ rebuilding from the same snapshot gives the same map.
     PRIM_ATLAS_SNAPSHOT=<snapshot.json> UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=build_atlas_earth.py
 
 or with the look-dev skill's ue_run.ps1 -BuildScript (set PRIM_ATLAS_SNAPSHOT first). Builds
-/PrimordiaOSRealmBridge/Maps/AtlasEarth with cameras HeroCamera (the whole realm), Settlement_<n> (each town) and
+/PrimordiaOSRealmBridge/Maps/AtlasEarth with cameras HeroCamera (low over the first town), OverviewCamera (the whole
+realm), Settlement_<n> (each town) and
 DayCamera (the first town's daily life).
 
 A version 2 snapshot also carries the villagers' day: LS_AtlasDay plays it (2 seconds per game hour) with every
 villager walking their recorded track and the sun crossing the sky, and the map's LevelSequenceActor loops it,
 so pressing Play shows the day. Render it with the look-dev skill's render_sequence.py.
 
-Snapshot units are metres: +X east (tile column), +Y south (tile row), +Z up. Terrain arrives as 1 m terraces;
-runs of equal tiles along a row become one block, which keeps a 3-region realm to about a thousand actors.
+Snapshot units are metres: +X east (tile column), +Y south (tile row), +Z up. Terrain arrives as 4 m tiles in
+1 m terraces; atlas_earth_geometry.py (next to this script) smooths it into a terrain mesh and generates the
+water, trees and buildings as vertex-coloured meshes, which are imported as static meshes (Nanite) and placed at
+the origin. Villagers stay separate actors so the day sequence can move them.
 """
 import json
 import math
 import os
+import random
+import sys
 
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atlas_earth_geometry as geo  # noqa: E402
+import atlas_earth_life as life  # noqa: E402
 
 SNAPSHOT = os.environ.get("PRIM_ATLAS_SNAPSHOT")
 PACKAGE_DIR = "/PrimordiaOSRealmBridge/AtlasEarth"
@@ -39,12 +48,10 @@ CYLINDER = "/Engine/BasicShapes/Cylinder"
 SPHERE = "/Engine/BasicShapes/Sphere"
 PLANE = "/Engine/BasicShapes/Plane"
 
-LAND_LIFT = 0.3  # land sits just above the water plane at z = 0, so beaches don't flicker against it
-FLOOR = -3.0  # bottom of every terrain block
 
 SURFACES = {
     # name: (colour, roughness)
-    "water": ((0.03, 0.16, 0.30), 0.06),
+    "water": (geo.DEEP, 0.05),
     "seabed": ((0.30, 0.27, 0.18), 0.9),
     "beach": ((0.70, 0.62, 0.40), 0.9),
     "plains": ((0.25, 0.42, 0.12), 0.85),
@@ -57,6 +64,8 @@ SURFACES = {
     "hall_roof": ((0.55, 0.10, 0.06), 0.5),
     "stone": ((0.42, 0.42, 0.42), 0.9),
     "farm": ((0.70, 0.56, 0.16), 0.95),
+    "road": ((0.55, 0.42, 0.28), 0.95),
+    "bridge": ((0.42, 0.28, 0.16), 0.8),
     "villager": ((0.10, 0.25, 0.62), 0.6),
     "elder": ((0.45, 0.10, 0.50), 0.6),
     "grower": ((0.45, 0.55, 0.10), 0.6),
@@ -98,6 +107,59 @@ def build_surface_material():
     MEL.recompile_material(m)
     save(m)
     return m
+
+
+VERTEX_LOOKS = {
+    # instance: (roughness, specular)
+    "land": (0.92, 0.35),
+    "water": (0.04, 0.6),
+    "foliage": (0.85, 0.3),
+    "building": (0.8, 0.4),
+    "creature": (0.7, 0.35),
+}
+
+
+def build_vertex_material():
+    """The generated meshes carry their colour per vertex; instances only change roughness and specular."""
+    m = load_or_create(unreal.Material, "M_AtlasVertex", unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)  # the forge's creatures are vertex-coloured too
+    vc = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -400, 0)
+    rough = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -400, 220)
+    rough.set_editor_property("parameter_name", "Roughness")
+    rough.set_editor_property("default_value", 0.85)
+    spec = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -400, 340)
+    spec.set_editor_property("parameter_name", "Specular")
+    spec.set_editor_property("default_value", 0.4)
+    MEL.connect_material_property(vc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    MEL.recompile_material(m)
+    save(m)
+    looks = {}
+    for name, (roughness, specular) in VERTEX_LOOKS.items():
+        mi = load_or_create(unreal.MaterialInstanceConstant, f"MI_AtlasVertex_{name}", unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, m)
+        MEL.clear_all_material_instance_parameters(mi)
+        MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", roughness)
+        MEL.set_material_instance_scalar_parameter_value(mi, "Specular", specular)
+        MEL.update_material_instance(mi)
+        save(mi)
+        looks[name] = mi
+    return looks
+
+
+def import_mesh(path, name):
+    """A generated .glb as a static mesh in the plugin's AtlasEarth folder (Interchange; Nanite per project)."""
+    task = unreal.AssetImportTask()
+    for k, v in (("filename", path), ("destination_path", PACKAGE_DIR), ("destination_name", name),
+                 ("automated", True), ("replace_existing", True), ("save", True)):
+        task.set_editor_property(k, v)
+    TOOLS.import_asset_tasks([task])
+    for imported in task.get_editor_property("imported_object_paths"):
+        asset = unreal.load_asset(imported)
+        if isinstance(asset, unreal.StaticMesh):
+            return asset
+    raise RuntimeError(f"importing {path} gave no static mesh")
 
 
 def build_surfaces(parent):
@@ -159,116 +221,351 @@ def open_map():
 
 # ---------------------------------------------------------------- the realm
 
-def top_of(tile_z):
-    return tile_z + LAND_LIFT if tile_z >= 0 else float(tile_z)
+GROUND = None  # atlas_earth_geometry.Ground once the landscape is built: the smoothed surface everything stands on
+TERRAIN = None  # the terrain actor; wandering creatures trace its surface
+# The realm bridge's live wanderer (Source/.../Life/PrimordiaCreatureActor). Without the compiled plugin, animals
+# fall back to plain skeletal actors moved by the day sequence.
+CREATURE_CLASS = getattr(unreal, "PrimordiaCreatureActor", None)
 
 
-def build_terrain(snapshot, surfaces):
-    tile = snapshot["tile_m"]
-    blocks = 0
-    for region in snapshot["terrain"]:
-        folder = f"AtlasEarth/Terrain/Region_{region['id']}"
-        size, ox, oy = region["size"], region["origin"]["x"], region["origin"]["y"]
-        tiles = region["tiles"]
-        for row in range(size):
-            col = 0
-            while col < size:
-                first = tiles[row * size + col]
-                key = (first["biome"], first["z"])
-                end = col + 1
-                while end < size and (tiles[row * size + end]["biome"], tiles[row * size + end]["z"]) == key:
-                    end += 1
-                top = top_of(first["z"])
-                material = surfaces["seabed" if first["biome"] == "water" else first["biome"]]
-                length = (end - col) * tile
-                shape(CUBE, (ox + col * tile + length / 2, oy + (row + 0.5) * tile, (top + FLOOR) / 2),
-                      (length, tile, top - FLOOR), material, folder, shadows=first["z"] > 0)
-                blocks += 1
-                col = end
-        # The sea: one plane over the region at z = 0.
-        extent = size * tile
-        shape(PLANE, (ox + extent / 2, oy + extent / 2, 0.0), (extent, extent, 1.0), surfaces["water"], folder,
-              label=f"Water_{region['id']}", shadows=False)
-    return blocks
+def ground_z(x, y):
+    """The surface under a point: the generated terrain, or the sea where it is under water."""
+    return max(GROUND.height(x, y), 0.0)
 
 
-def building(kind, base, surfaces, folder, label):
-    x, y, z = base["x"], base["y"], top_of(base["z"])
-    if kind == "hall":
-        shape(CUBE, (x, y, z + 2.25), (3.6, 3.6, 4.5), surfaces["hall_wall"], folder, label)
-        shape(CONE, (x, y, z + 4.5 + 1.4), (4.4, 4.4, 2.8), surfaces["hall_roof"], folder, f"{label}_Roof")
-    elif kind == "house":
-        shape(CUBE, (x, y, z + 1.2), (2.8, 2.8, 2.4), surfaces["wall"], folder, label)
-        shape(CONE, (x, y, z + 2.4 + 0.9), (3.4, 3.4, 1.8), surfaces["roof"], folder, f"{label}_Roof")
-    elif kind == "well":
-        shape(CYLINDER, (x, y, z + 0.5), (1.4, 1.4, 1.0), surfaces["stone"], folder, label)
-        shape(CYLINDER, (x, y, z + 1.01), (1.0, 1.0, 0.02), surfaces["water"], folder, f"{label}_Water", shadows=False)
-    elif kind == "farm":
-        shape(CUBE, (x, y, z + 0.12), (3.8, 3.8, 0.24), surfaces["farm"], folder, label, shadows=False)
-    elif kind == "market":
-        shape(CUBE, (x, y, z + 0.06), (3.8, 3.8, 0.12), surfaces["market_stone"], folder, label, shadows=False)
-        for n, (dx, dy) in enumerate(((-0.9, -0.9), (0.9, 0.9))):
-            shape(CUBE, (x + dx, y + dy, z + 0.5), (1.1, 0.6, 0.8), surfaces["wall"], folder, f"{label}_Stall{n + 1}")
-            shape(CONE, (x + dx, y + dy, z + 1.9), (1.6, 1.6, 0.9), surfaces["awning"], folder, f"{label}_Awning{n + 1}")
+def build_landscape(snapshot, surfaces, looks):
+    """Terrain, sea, trees and buildings as generated meshes, plus an ocean out to the horizon."""
+    global GROUND, TERRAIN
+    out_dir = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "AtlasEarth")
+    GROUND, files, stats = geo.build_world(snapshot, out_dir)
+    unreal.log(f"AtlasEarth: generated {json.dumps(stats)}")
+    for part, look, shadows in (("terrain", "land", True), ("water", "water", False),
+                                ("trees", "foliage", True), ("buildings", "building", True)):
+        mesh = import_mesh(files[part], f"SM_Atlas_{part}")
+        actor = spawn(unreal.StaticMeshActor, (0, 0, 0), folder="AtlasEarth/Landscape", label=f"Atlas_{part}")
+        comp = actor.static_mesh_component
+        comp.set_mobility(unreal.ComponentMobility.STATIC)
+        comp.set_static_mesh(mesh)
+        for slot in range(comp.get_num_materials()):
+            comp.set_material(slot, looks[look])
+        comp.set_cast_shadow(shadows)
+        if part == "terrain":
+            # Creatures walk on the terrain by tracing it: collide against its own triangles.
+            body = mesh.get_editor_property("body_setup")
+            body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+            save(mesh)
+            TERRAIN = actor
+        else:
+            comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    # The open sea beyond the generated water, a hair lower so the two never fight where they overlap.
+    shape(PLANE, (GROUND.x0 + GROUND.nx / 2, GROUND.y0 + GROUND.ny / 2, -0.03), (8000.0, 8000.0, 1.0),
+          surfaces["water"], "AtlasEarth/Landscape", label="Ocean", shadows=False)
+    return stats
 
 
-JOB_SURFACE = {"elder": "elder", "farmer": "grower", "miller": "grower", "mason": "crafter", "smith": "crafter"}
-BODY_Z = 0.6  # the body cylinder's centre above the ground
+def build_bridges(snapshot, surfaces):
+    """Timber decks where roads cross water (the roads themselves are painted into the terrain)."""
+    decks = 0
+    for road in snapshot.get("roads", []):
+        folder = f"AtlasEarth/Roads/Road_{road['id']}"
+        points = road.get("points", [])
+        for k, point in enumerate(points):
+            if GROUND.height(point["x"], point["y"]) >= 0.2:
+                continue
+            nxt = points[min(k + 1, len(points) - 1)]
+            prv = points[max(k - 1, 0)]
+            yaw = math.degrees(math.atan2(nxt["y"] - prv["y"], nxt["x"] - prv["x"]))
+            x, y = point["x"], point["y"]
+            shape(CUBE, (x, y, 0.55), (4.2, 2.0, 0.18), surfaces["bridge"], folder, yaw=yaw)
+            for side in (-1, 1):
+                ox, oy = -math.sin(math.radians(yaw)) * side * 0.95, math.cos(math.radians(yaw)) * side * 0.95
+                shape(CUBE, (x + ox, y + oy, 1.05), (4.2, 0.1, 0.1), surfaces["bridge"], folder, yaw=yaw)
+                shape(CUBE, (x + ox, y + oy, 0.2), (0.2, 0.2, 1.8), surfaces["bridge"], folder, yaw=yaw)
+            decks += 1
+    return decks
 
 
-def villager(person, surfaces, folder, label):
-    """A body with its head attached, both movable, so a sequence can walk the body and the head follows."""
-    x, y, z = person["x"], person["y"], top_of(person["z"])
-    job = person.get("job", person.get("trade"))
-    body = shape(CYLINDER, (x, y, z + BODY_Z), (0.5, 0.5, 1.2), surfaces[JOB_SURFACE.get(job, "villager")], folder, label)
-    head = shape(SPHERE, (x, y, z + 1.42), (0.42, 0.42, 0.42), surfaces["skin"], folder, f"{label}_Head")
-    for actor in (body, head):
-        actor.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    head.attach_to_actor(body, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD,
-                         unreal.AttachmentRule.KEEP_WORLD, False)
-    return body
+# ---------------------------------------------------------------- life: creatures, townsfolk, fires, smoke, birds
+
+JOB_FOLK = {"elder": "folk_elder", "farmer": "folk_grower", "miller": "folk_grower", "mason": "folk_crafter", "smith": "folk_crafter"}
+STILL_FRAME = 16 * life.FRAMES_PER_HOUR  # the moment the map shows when no sequence is playing: 16:00, as the sun is lit
 
 
-def label(text, loc_m, face_m, folder, size_cm=280.0):
-    actor = spawn(unreal.TextRenderActor, loc_m, folder=folder, label=f"Label_{text.split(' ')[0]}")
+def build_effect_materials():
+    """Smoke (translucent, alpha from the vertex colour) and flame (unlit, glowing vertex colour)."""
+    smoke = load_or_create(unreal.Material, "M_AtlasSmoke", unreal.MaterialFactoryNew())
+    smoke.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    smoke.set_editor_property("two_sided", True)
+    vc = MEL.create_material_expression(smoke, unreal.MaterialExpressionVertexColor, -400, 0)
+    MEL.connect_material_property(vc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(vc, "A", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(smoke)
+    save(smoke)
+    fire = load_or_create(unreal.Material, "M_AtlasFire", unreal.MaterialFactoryNew())
+    fire.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    vc = MEL.create_material_expression(fire, unreal.MaterialExpressionVertexColor, -600, 0)
+    glow = MEL.create_material_expression(fire, unreal.MaterialExpressionConstant, -600, 200)
+    glow.set_editor_property("r", 14.0)
+    mul = MEL.create_material_expression(fire, unreal.MaterialExpressionMultiply, -300, 0)
+    MEL.connect_material_expressions(vc, "", mul, "A")
+    MEL.connect_material_expressions(glow, "", mul, "B")
+    MEL.connect_material_property(mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(fire)
+    save(fire)
+    return {"smoke": smoke, "fire": fire}
+
+
+def grow_bestiary(out_dir):
+    """Runs the Creature Forge over Atlas's species table (atlas_bestiary.mjs) and returns its index."""
+    import subprocess
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "atlas_bestiary.mjs")
+    run = subprocess.run(["node", script, out_dir], capture_output=True, text=True)
+    if run.returncode != 0:
+        raise RuntimeError(f"atlas_bestiary.mjs failed: {run.stderr.strip()[-600:]}")
+    with open(os.path.join(out_dir, "bestiary.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def import_creature(name, path):
+    """A forge .glb as a skeletal mesh with its walk and idle clips, in AtlasEarth/Creatures/<name>."""
+    folder = f"{PACKAGE_DIR}/Creatures/{name}"
+    task = unreal.AssetImportTask()
+    for k, v in (("filename", path), ("destination_path", folder), ("destination_name", f"SK_{name}"),
+                 ("automated", True), ("replace_existing", True), ("save", True)):
+        task.set_editor_property(k, v)
+    TOOLS.import_asset_tasks([task])
+    kit = {"name": name, "mesh": None, "walk": None, "idle": None}
+    paths = list(task.get_editor_property("imported_object_paths")) + list(unreal.EditorAssetLibrary.list_assets(folder, recursive=True))
+    for p in paths:
+        asset = unreal.load_asset(p.split(".")[0])
+        if isinstance(asset, unreal.SkeletalMesh) and not kit["mesh"]:
+            kit["mesh"] = asset
+        elif isinstance(asset, unreal.AnimSequence):
+            low = asset.get_name().lower()
+            for clip in ("walk", "idle"):
+                if clip in low and not kit[clip]:
+                    kit[clip] = asset
+    if not kit["mesh"]:
+        raise RuntimeError(f"importing {path} gave no skeletal mesh")
+    if not (kit["walk"] and kit["idle"]):
+        unreal.log_warning(f"AtlasEarth: {name} imported without walk/idle clips: {paths}")
+    return kit
+
+
+def unwrap(prev, yaw):
+    """The angle equal to `yaw` nearest to `prev`, so turning never spins the long way round."""
+    while yaw - prev > 180:
+        yaw -= 360
+    while yaw - prev < -180:
+        yaw += 360
+    return yaw
+
+
+def spawn_creature(kit, path, look, folder, label, phase, cls=None):
+    """A skeletal actor standing where its path has it at STILL_FRAME, idling in place in the editor."""
+    (x, y, z), face = life.position_at(path, STILL_FRAME)
+    actor = spawn(cls or unreal.SkeletalMeshActor, (x, y, z), unreal.Rotator(roll=0.0, pitch=0.0, yaw=face - 90.0), folder, label)
+    comp = actor.skeletal_mesh_component
+    comp.set_mobility(unreal.ComponentMobility.MOVABLE)
+    comp.set_skeletal_mesh_asset(kit["mesh"])
+    for slot in range(comp.get_num_materials()):
+        comp.set_material(slot, look)
+    moving = next((seg[2] for seg in path if seg[0] <= STILL_FRAME <= seg[1]), "idle")
+    clip = kit["walk"] if moving == "walk" else kit["idle"]
+    if clip:
+        comp.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+        data = unreal.SingleAnimationPlayData()
+        data.set_editor_property("anim_to_play", clip)
+        data.set_editor_property("saved_looping", True)
+        data.set_editor_property("saved_playing", True)
+        data.set_editor_property("saved_position", phase * clip.get_play_length())
+        comp.set_editor_property("animation_data", data)
+        comp.set_update_animation_in_editor(True)  # idle and walk play in the editor viewport, not only in Play
+    return actor
+
+
+def wander_setup(actor, group, index, kit):
+    spec_home = (*group["centre"], ground_z(*group["centre"]))
+    penned = group["roam"] < 4.0  # livestock: each animal ambles alone inside its pen or yard
+    w = actor.get_editor_property("wander")
+    for name, value in (
+        ("home", m_to_cm(*spec_home)),
+        ("roam_radius", group["roam"] * 100.0),
+        ("cluster_radius", group["roam"] * 100.0 if penned else (1.2 + 0.5 * len(group["members"])) * 100.0),
+        ("herd_id", "" if penned else f"{group['species']}_{index}"),
+        ("walk_speed", group["speed"] * 100.0),
+        ("ground", TERRAIN),
+        ("water_z", -8.0 if group["floats"] else 0.0),
+        ("floats", group["floats"]),
+        ("walk_anim", kit["walk"]),
+        ("idle_anim", kit["idle"]),
+    ):
+        w.set_editor_property(name, value)
+
+
+def static_prop(mesh_path, name, material, loc, folder, label, shadows=True, movable=False):
+    mesh = import_mesh(mesh_path, name)
+    actor = spawn(unreal.StaticMeshActor, loc, folder=folder, label=label)
+    comp = actor.static_mesh_component
+    comp.set_mobility(unreal.ComponentMobility.MOVABLE if movable else unreal.ComponentMobility.STATIC)
+    comp.set_static_mesh(mesh)
+    for slot in range(comp.get_num_materials()):
+        comp.set_material(slot, material)
+    comp.set_cast_shadow(shadows)
+    return actor, mesh
+
+
+def text(label_text, loc_m, yaw, size_cm, folder, colour, name):
+    actor = spawn(unreal.TextRenderActor, loc_m, unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw), folder, name)
     comp = actor.text_render
-    comp.set_editor_property("text", text)
+    comp.set_editor_property("text", label_text)
     comp.set_editor_property("world_size", size_cm)
     comp.set_editor_property("horizontal_alignment", unreal.HorizTextAligment.EHTA_CENTER)
-    comp.set_editor_property("text_render_color", unreal.Color(r=255, g=244, b=214, a=255))
-    # Text faces +X; turn it toward the viewpoint.
-    actor.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=look_at(loc_m, face_m).yaw), False)
+    comp.set_editor_property("vertical_alignment", unreal.VerticalTextAligment.EVRTA_TEXT_CENTER)
+    comp.set_editor_property("text_render_color", colour)
+    return actor
 
 
-def build_settlements(snapshot, surfaces, hero_eye):
-    walkers = []
+def build_life(snapshot, looks, effects):
+    """Creatures by habitat, townsfolk and caravans, campfires, smoke, birds and signs. Returns what the day moves."""
+    out_dir = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "AtlasEarth")
+    bestiary = grow_bestiary(os.path.join(out_dir, "bestiary"))
+    kits = {name: import_creature(name, os.path.join(out_dir, "bestiary", f"{name}.glb"))
+            for name in list(bestiary["species"]) + list(bestiary["folk"])}
+    raw = str(snapshot.get("seed", "1"))
+    seed = int(raw) if raw.lstrip("-").isdigit() else sum(map(ord, raw))
+    files, plan = life.build_life(snapshot, GROUND, bestiary, out_dir, seed)
+    rng = random.Random(f"{seed}-movers")
+    movers = []  # (actor, path, kit)
+
+    wanderers = 0
+    for g, group in enumerate(plan["groups"]):
+        folder = f"AtlasEarth/Life/Animals/{group['species']}"
+        kit = kits[group["species"]]
+        for n, member in enumerate(group["members"]):
+            path = life.wander(group, member, GROUND, rng)
+            label = f"{group['species']}_{g}_{n}"
+            if not CREATURE_CLASS:
+                actor = spawn_creature(kit, path, looks["creature"], folder, label, rng.random())
+                movers.append((actor, path, kit))
+                continue
+            # Live wandering: the creature walks on its own whenever the game runs, no sequence needed.
+            still = [(0, life.DAY_FRAMES, "idle", member, member, rng.uniform(-180, 180))]
+            actor = spawn_creature(kit, still, looks["creature"], folder, label, rng.random(), cls=CREATURE_CLASS)
+            wander_setup(actor, group, g, kit)
+            wanderers += 1
+
+    # Townsfolk walk the day the realm recorded for them; people sharing a spot stand a step apart.
+    people = 0
     for town in snapshot["settlements"]:
-        folder = f"AtlasEarth/Settlements/{town['name']}"
-        counts = {}
-        for b in town["buildings"]:
-            counts[b["type"]] = counts.get(b["type"], 0) + 1
-            building(b["type"], b, surfaces, folder, f"{town['name']}_{b['type'].capitalize()}{counts[b['type']]}")
+        folder = f"AtlasEarth/Settlements/{town['name']}/People"
         for n, person in enumerate(town["villagers"]):
-            body = villager(person, surfaces, f"{folder}/People", f"{town['name']}_{person['name']}_{n}")
-            walkers.append((body, person))
-        hall = town["hall"]
-        label(f"{town['name']} ({town['population']})", (hall["x"], hall["y"], top_of(hall["z"]) + 11.0), hero_eye, folder)
-    return walkers
+            a = n * 2.39996
+            offset = (math.cos(a) * (0.5 + 0.12 * (n % 5)), math.sin(a) * (0.5 + 0.12 * (n % 5)))
+            path = life.village_path(person, GROUND, offset)
+            if not path:
+                continue
+            kit = kits[JOB_FOLK.get(person.get("job", person.get("trade")), "folk_villager")]
+            actor = spawn_creature(kit, path, looks["creature"], folder, f"{town['name']}_{person['name']}_{n}", rng.random())
+            movers.append((actor, path, kit))
+            people += 1
+
+    # This year's caravans on their roads: a horse with a traveller walking beside it.
+    for k, road in enumerate(plan["caravan_roads"]):
+        phase = 0.583 + 0.05 * k
+        folder = f"AtlasEarth/Life/Caravans/Road_{road['id']}"
+        for kit_name, side, lag in (("horse", 1.0, 0.0), ("folk_traveller", 2.1, 0.004)):
+            path = life.caravan_path(road, GROUND, phase - lag, side)
+            if path:
+                actor = spawn_creature(kits[kit_name], path, looks["creature"], folder, f"Caravan_{road['id']}_{kit_name}", rng.random())
+                movers.append((actor, path, kits[kit_name]))
+
+    # Fires: logs and stones in the props mesh, flames glowing, a warm light; travellers resting at road camps.
+    if "props" in files:
+        static_prop(files["props"], "SM_Atlas_props", looks["building"], (0, 0, 0), "AtlasEarth/Life/Props", "Atlas_props")
+    if "fire" in files:
+        static_prop(files["fire"], "SM_Atlas_fire", effects["fire"], (0, 0, 0), "AtlasEarth/Life/Props", "Atlas_flames", shadows=False)
+    for site in plan["fires"]:
+        light = spawn(unreal.PointLight, (site["x"], site["y"], site["z"] + 0.8), folder="AtlasEarth/Life/Fires", label=f"Fire_{site.get('town') or site.get('road')}")
+        lc = light.get_component_by_class(unreal.PointLightComponent)
+        lc.set_intensity(40.0)
+        lc.set_light_color(unreal.LinearColor(1.0, 0.55, 0.22))
+        lc.set_attenuation_radius(700.0)
+        lc.set_cast_shadows(False)
+        if site["kind"] == "camp":
+            for s, a in enumerate((0.5, 3.6)):
+                px, py = site["x"] + math.cos(a) * 1.9, site["y"] + math.sin(a) * 1.9
+                pz = GROUND.height(px, py)
+                face = math.degrees(math.atan2(site["y"] - py, site["x"] - px))
+                path = [(0, life.DAY_FRAMES, "idle", (px, py, pz), (px, py, pz), face)]
+                actor = spawn_creature(kits["folk_traveller"], path, looks["creature"], "AtlasEarth/Life/Camps", f"Camp_{site['road']}_{s}", rng.random())
+                movers.append((actor, path, kits["folk_traveller"]))
+    if "smoke" in files:
+        static_prop(files["smoke"], "SM_Atlas_smoke", effects["smoke"], (0, 0, 0), "AtlasEarth/Life/Props", "Atlas_smoke", shadows=False)
+
+    # Birds wheeling over the wild places.
+    flocks = []
+    if "flock" in files:
+        mesh = import_mesh(files["flock"], "SM_Atlas_flock")
+        for k, (x, y, z, size) in enumerate(plan["flocks"]):
+            actor = spawn(unreal.StaticMeshActor, (x, y, z), folder="AtlasEarth/Life/Birds", label=f"Flock_{k}")
+            comp = actor.static_mesh_component
+            comp.set_mobility(unreal.ComponentMobility.MOVABLE)
+            comp.set_static_mesh(mesh)
+            comp.set_material(0, looks["building"])
+            comp.set_cast_shadow(False)
+            actor.set_actor_scale3d(unreal.Vector(size, size, size))
+            actor.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=rng.uniform(0, 360)), False)
+            flocks.append(actor)
+
+    # Each town's name on a signpost where the road comes in, readable from both sides.
+    for sign in plan["signs"]:
+        face = math.degrees(sign["yaw"]) + 90.0
+        for side in (0.0, 180.0):
+            rad = math.radians(face + side)
+            loc = (sign["x"] + math.cos(rad) * 0.06, sign["y"] + math.sin(rad) * 0.06, sign["z"] + 1.82)
+            text(sign["town"], loc, face + side, 34.0, "AtlasEarth/Life/Signs", unreal.Color(r=40, g=26, b=14, a=255), f"Sign_{sign['town']}_{int(side)}")
+
+    unreal.log(f"AtlasEarth: life: {sum(len(g['members']) for g in plan['groups'])} animals in {len(plan['groups'])} groups "
+               f"({wanderers} wandering live), "
+               f"{people} townsfolk, {len(plan['caravan_roads'])} caravans, {len(plan['fires'])} fires, "
+               f"{plan['chimneys']} smoking chimneys, {len(flocks)} flocks, {len(plan['signs'])} signs")
+    return movers, flocks, bestiary, kits
+
+
+def build_lineup(kits, looks):
+    """Every forge species side by side on a stone stage out at sea, with LineupCamera on them (for review)."""
+    names = list(kits)
+    x0, y0 = GROUND.x0 - 45.0, GROUND.y0 + GROUND.ny * 0.5
+    spacing = 3.2
+    width = spacing * (len(names) - 1)
+    shape(CUBE, (x0, y0 + width / 2, -1.0), (8.0, width + 6.0, 2.0), looks["building"], "AtlasEarth/Lineup", label="LineupStage")
+    for k, name in enumerate(names):
+        path = [(0, life.DAY_FRAMES, "idle", (x0, y0 + k * spacing, 0.0), (x0, y0 + k * spacing, 0.0), 90.0)]
+        spawn_creature(kits[name], path, looks["creature"], "AtlasEarth/Lineup", f"Lineup_{name}", 0.3)
+        text(name.replace("folk_", ""), (x0 - 2.2, y0 + k * spacing, 0.15), 180.0, 45.0, "AtlasEarth/Lineup",
+             unreal.Color(r=255, g=244, b=214, a=255), f"LineupLabel_{name}")
+    eye = (x0 - 16.0, y0 + width / 2, 5.0)
+    cam = spawn(unreal.CameraActor, eye, look_at(eye, (x0, y0 + width / 2, 0.8)), label="LineupCamera")
+    cam.camera_component.set_editor_property("field_of_view", 80.0)
+
+
+SUN_PITCH, SUN_YAW = -13.0, -115.0  # late afternoon, raking across the towns from the hero camera's right
 
 
 def build_lighting():
     folder = "AtlasEarth/Sky"
-    sun = spawn(unreal.DirectionalLight, (0, 0, 200), unreal.Rotator(roll=0.0, pitch=-38.0, yaw=-55.0), folder, "Sun")
+    sun = spawn(unreal.DirectionalLight, (0, 0, 200), unreal.Rotator(roll=0.0, pitch=SUN_PITCH, yaw=SUN_YAW), folder, "Sun")
     sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
     sc.set_mobility(unreal.ComponentMobility.MOVABLE)
-    sc.set_intensity(8.0)
-    sc.set_light_color(unreal.LinearColor(1.0, 0.94, 0.84))
+    sc.set_intensity(9.0)
+    sc.set_light_color(unreal.LinearColor(1.0, 0.86, 0.68))
     sc.set_editor_property("atmosphere_sun_light", True)
     # A faint, cool moon so night is dim rather than black when the day sequence turns the sun under.
     moon = spawn(unreal.DirectionalLight, (0, 0, 210), unreal.Rotator(roll=0.0, pitch=-50.0, yaw=120.0), folder, "Moon")
     mc = moon.get_component_by_class(unreal.DirectionalLightComponent)
     mc.set_mobility(unreal.ComponentMobility.MOVABLE)
-    mc.set_intensity(0.6)
+    mc.set_intensity(0.4)
     mc.set_light_color(unreal.LinearColor(0.55, 0.65, 1.0))
     mc.set_cast_shadows(False)
     spawn(unreal.SkyAtmosphere, (0, 0, 0), folder=folder, label="SkyAtmosphere")
@@ -276,11 +573,16 @@ def build_lighting():
     skc = sky.get_component_by_class(unreal.SkyLightComponent)
     skc.set_mobility(unreal.ComponentMobility.MOVABLE)
     skc.set_editor_property("real_time_capture", True)
-    skc.set_intensity(1.0)
+    skc.set_intensity(1.2)
+    # Haze that thickens with distance, so the far coast fades into the sky instead of ending at an edge.
     fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), folder=folder, label="HeightFog")
     fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
-    fc.set_fog_density(0.004)
-    fc.set_fog_height_falloff(0.03)
+    fc.set_fog_density(0.016)
+    fc.set_fog_height_falloff(0.06)
+    fc.set_start_distance(5000.0)
+    fc.set_fog_inscattering_color(unreal.LinearColor(0.45, 0.55, 0.70))
+    fc.set_directional_inscattering_exponent(6.0)
+    fc.set_directional_inscattering_color(unreal.LinearColor(0.9, 0.6, 0.35))
     ppv = spawn(unreal.PostProcessVolume, (0, 0, 0), folder="AtlasEarth", label="AtlasLook")
     ppv.set_editor_property("unbound", True)
     s = ppv.get_editor_property("settings")
@@ -289,6 +591,8 @@ def build_lighting():
         "reflection_method": unreal.ReflectionMethod.LUMEN,
         "auto_exposure_min_brightness": 1.0,
         "auto_exposure_max_brightness": 1.0,
+        "vignette_intensity": 0.35,
+        "bloom_intensity": 0.5,
     }.items():
         s.set_editor_property(k, v)
         s.set_editor_property(f"override_{k}", True)
@@ -305,24 +609,87 @@ def realm_center(snapshot):
     return (sum(h["x"] for h in halls) / len(halls), sum(h["y"] for h in halls) / len(halls), 0.0)
 
 
-def build_cameras(snapshot, hero_eye, center):
-    cam = spawn(unreal.CameraActor, hero_eye, look_at(hero_eye, center), label="HeroCamera")
-    cam.camera_component.set_editor_property("field_of_view", 70.0)
+def clear_eye(x, y, above):
+    """A camera position `above` metres over the highest ground near (x, y), so it never sits inside a hill."""
+    top = max(ground_z(x + dx, y + dy) for dx in (-6, 0, 6) for dy in (-6, 0, 6))
+    return (x, y, top + above)
+
+
+def town_centre(town):
+    xs = [b["x"] for b in town["buildings"]] or [town["hall"]["x"]]
+    ys = [b["y"] for b in town["buildings"]] or [town["hall"]["y"]]
+    x, y = sum(xs) / len(xs), sum(ys) / len(ys)
+    return (x, y, ground_z(x, y) + 1.5)
+
+
+def clear_view(target, distance, above):
+    """The eye `distance` metres from target with the fewest trees and no hill in the line of sight.
+
+    Tries 32 directions around the target. A view is spoiled by ground rising into the sight line, and by trees
+    near it (most of all close to the camera, where one trunk fills the frame); among the clear ones, light that
+    rakes across the scene from the side beats light from straight behind or ahead.
+    """
+    tx, ty, tz = target
+    sun_dir = math.radians(SUN_YAW)
+    best = None
+    for k in range(32):
+        a = 2 * math.pi * k / 32
+        ex, ey = tx + math.cos(a) * distance, ty + math.sin(a) * distance
+        ez = max(tz + above, ground_z(ex, ey) + 7.0)
+        cost = 0.0
+        for step in range(1, 20):
+            t = step / 20
+            px, py, pz = ex + (tx - ex) * t, ey + (ty - ey) * t, ez + (tz - ez) * t
+            if ground_z(px, py) > pz - 0.5:
+                cost += 40.0
+            elif t < 0.3 and ground_z(px, py) > pz - 4.0:
+                cost += 4.0  # ground close under the lens fills the foreground with blur
+        dx, dy = tx - ex, ty - ey
+        length2 = dx * dx + dy * dy
+        for qx, qy in GROUND.trees:
+            u = ((qx - ex) * dx + (qy - ey) * dy) / length2
+            if -0.08 < u < 0.92:
+                d = math.hypot(ex + dx * u - qx, ey + dy * u - qy)
+                if d < 4.5:
+                    cost += (4.5 - d) * (3.0 if u < 0.35 else 1.0)
+        look = math.atan2(dy, dx)
+        cost += 6.0 * abs(math.cos(look - sun_dir))  # 0 when the sun crosses the view at a right angle
+        if best is None or cost < best[0]:
+            best = (cost, (ex, ey, ez))
+    return best[1]
+
+
+def build_cameras(snapshot, center):
+    """HeroCamera: low over the first town at golden hour. OverviewCamera: the whole realm. Settlement_<n>, DayCamera.
+
+    Town cameras look for a clear line of sight (clear_view), since forest often grows right up to a town.
+    """
+    if snapshot["settlements"]:
+        target = town_centre(snapshot["settlements"][0])
+        eye = clear_view(target, 34.0, 8.0)
+    else:
+        target, eye = center, clear_eye(center[0] - 40.0, center[1] + 40.0, 20.0)
+    cam = spawn(unreal.CameraActor, eye, look_at(eye, target), label="HeroCamera")
+    cam.camera_component.set_editor_property("field_of_view", 55.0)
     cam.set_editor_property("auto_activate_for_player", unreal.AutoReceiveInput.PLAYER0)
-    spawn(unreal.PlayerStart, hero_eye, look_at(hero_eye, center), label="PlayerStart")
+    spawn(unreal.PlayerStart, eye, look_at(eye, target), label="PlayerStart")
+    halls = [town["hall"] for town in snapshot["settlements"]] or [{"x": center[0], "y": center[1]}]
+    span = max(60.0, max(h["x"] for h in halls) - min(h["x"] for h in halls), max(h["y"] for h in halls) - min(h["y"] for h in halls))
+    over = (center[0] - 0.45 * span - 40.0, center[1] + 0.75 * span + 70.0, 0.32 * span + 45.0)
+    overview = spawn(unreal.CameraActor, over, look_at(over, center), label="OverviewCamera")
+    overview.camera_component.set_editor_property("field_of_view", 65.0)
     for town in snapshot["settlements"]:
-        hall = town["hall"]
-        target = (hall["x"], hall["y"], top_of(hall["z"]) + 1.5)
-        eye = (hall["x"] - 22.0, hall["y"] + 26.0, target[2] + 16.0)
+        target = town_centre(town)
+        eye = clear_view(target, 28.0, 11.0)
         shot = spawn(unreal.CameraActor, eye, look_at(eye, target), label=f"Settlement_{town['index'] + 1}")
         shot.camera_component.set_editor_property("field_of_view", 60.0)
     if snapshot["settlements"]:
         # Higher and wider than Settlement_1, so the farms, the market and the walks between them are in view.
-        hall = snapshot["settlements"][0]["hall"]
-        target = (hall["x"], hall["y"] + 2.0, top_of(hall["z"]))
-        eye = (hall["x"] - 26.0, hall["y"] + 30.0, target[2] + 24.0)
+        target = town_centre(snapshot["settlements"][0])
+        eye = clear_view(target, 36.0, 22.0)
         day = spawn(unreal.CameraActor, eye, look_at(eye, target), label="DayCamera")
         day.camera_component.set_editor_property("field_of_view", 65.0)
+    return over
 
 
 # ---------------------------------------------------------------- the day, as a sequence
@@ -380,17 +747,68 @@ def sun_angles(hour):
     return -max(elevation, -0.3) * 55.0, -100.0 + (hour - SUNRISE) / span * 160.0
 
 
-def build_day_sequence(day, walkers, sun):
-    seq = day_sequence()
-    for body, person in walkers:
-        track = person.get("track") or []
-        if not track:
+def add_path(seq, actor, path, kit):
+    """Keys an actor along a life path: position at every stretch's ends, a quick turn before each walk, and the
+    forge's walk or idle clip playing for each stretch."""
+    binding = seq.add_possessable(actor)
+    track = binding.add_track(unreal.MovieScene3DTransformTrack)
+    section = track.add_section()
+    section.set_range(0, DAY_FRAMES)
+    found = section.get_all_channels()
+    names = [channel.get_name() for channel in found]
+    channels = dict(zip(names, found)) if set(TRANSFORM_CHANNELS) <= set(names) else dict(zip(TRANSFORM_CHANNELS, found))
+    for name, value in zip(("Rotation.X", "Rotation.Y", "Scale.X", "Scale.Y", "Scale.Z"), (0.0, 0.0, 1.0, 1.0, 1.0)):
+        channels[name].set_default(value)
+    xs, ys, zs, yaws = [], [], [], []
+    yaw = None
+    for f0, f1, kind, p0, p1, face in path:
+        target = face - 90.0
+        target = target if yaw is None else unwrap(yaw, target)
+        if yaw is not None and kind == "walk" and abs(target - yaw) > 1:
+            yaws.append((max(f0 - 6, 0), yaw))  # turn to face the way before setting off
+        yaws.append((f0, target))
+        yaw = target
+        for keys, a, b in ((xs, p0[0], p1[0]), (ys, p0[1], p1[1]), (zs, p0[2], p1[2])):
+            keys.append((f0, a * 100.0))
+            keys.append((f1, b * 100.0))
+    add_keys(channels["Location.X"], xs)
+    add_keys(channels["Location.Y"], ys)
+    add_keys(channels["Location.Z"], zs)
+    add_keys(channels["Rotation.Z"], yaws)
+    if not kit:
+        return
+    anims = binding.add_track(unreal.MovieSceneSkeletalAnimationTrack)
+    merged = []
+    for f0, f1, kind, *_ in path:  # one section per run of the same clip
+        if merged and merged[-1][2] == kind and merged[-1][1] >= f0:
+            merged[-1][1] = f1
+        elif f1 > f0:
+            merged.append([f0, f1, kind])
+    for f0, f1, kind in merged:
+        clip = kit["walk"] if kind == "walk" else kit["idle"]
+        if not clip:
             continue
-        channels = transform_channels(seq, body)
-        frames = [round(key["h"] * FRAMES_PER_HOUR) for key in track]
-        add_keys(channels["Location.X"], [(f, key["x"] * 100.0) for f, key in zip(frames, track)])
-        add_keys(channels["Location.Y"], [(f, key["y"] * 100.0) for f, key in zip(frames, track)])
-        add_keys(channels["Location.Z"], [(f, (top_of(key["z"]) + BODY_Z) * 100.0) for f, key in zip(frames, track)])
+        sec = anims.add_section()
+        sec.set_range(f0, max(f1, f0 + 1))
+        params = sec.get_editor_property("params")
+        params.set_editor_property("animation", clip)
+        sec.set_editor_property("params", params)
+
+
+def add_circling(seq, actor, laps_per_day=10):
+    """Turns a flock about its centre all day: its birds sit on a ring around the actor, so they wheel."""
+    channels = transform_channels(seq, actor)
+    start = actor.get_actor_rotation().yaw
+    add_keys(channels["Rotation.Z"], [(f, start + 360.0 * laps_per_day * f / DAY_FRAMES) for f in range(0, DAY_FRAMES + 1, 36)])
+
+
+def build_day_sequence(day, movers, flocks, sun):
+    seq = day_sequence()
+    for actor, path, kit in movers:
+        if path:
+            add_path(seq, actor, path, kit)
+    for flock in flocks:
+        add_circling(seq, flock)
     channels = transform_channels(seq, sun)
     hours = range(25)
     add_keys(channels["Rotation.Y"], [(h * FRAMES_PER_HOUR, sun_angles(h)[0]) for h in hours])
@@ -404,7 +822,7 @@ def build_day_sequence(day, walkers, sun):
     loop.set_editor_property("value", -1)
     settings.set_editor_property("loop_count", loop)
     player.set_editor_property("playback_settings", settings)
-    unreal.log(f"AtlasEarth: day {day} sequence {SEQUENCE}: {sum(1 for _, p in walkers if p.get('track'))} villagers walking")
+    unreal.log(f"AtlasEarth: day {day} sequence {SEQUENCE}: {len(movers)} creatures and people moving, {len(flocks)} flocks")
 
 
 def build():
@@ -415,20 +833,25 @@ def build():
     if snapshot.get("version") not in (1, 2):
         raise RuntimeError(f"unsupported Atlas Earth snapshot version {snapshot.get('version')}")
     surfaces = build_surfaces(build_surface_material())
+    looks = build_vertex_material()
+    effects = build_effect_materials()
     open_map()
     center = realm_center(snapshot)
-    hero_eye = (center[0] - 110.0, center[1] + 170.0, 135.0)
-    blocks = build_terrain(snapshot, surfaces)
-    walkers = build_settlements(snapshot, surfaces, hero_eye)
+    stats = build_landscape(snapshot, surfaces, looks)
+    decks = build_bridges(snapshot, surfaces)
+    movers, flocks, _bestiary, kits = build_life(snapshot, looks, effects)
+    build_lineup(kits, looks)
     sun = build_lighting()
-    build_cameras(snapshot, hero_eye, center)
-    if snapshot.get("day"):
-        build_day_sequence(snapshot["day"], walkers, sun)
+    overview_eye = build_cameras(snapshot, center)
+    # Town names over each town, sized for the overview (high enough to stay out of the town cameras).
+    for town, (tx, ty) in zip(snapshot["settlements"], life.town_centres(snapshot)):
+        loc = (tx, ty, ground_z(tx, ty) + 34.0)
+        text(town["name"], loc, look_at(loc, overview_eye).yaw, 650.0, "AtlasEarth/Life/Names",
+             unreal.Color(r=255, g=246, b=222, a=255), f"Name_{town['name']}")
+    build_day_sequence(snapshot.get("day"), movers, flocks, sun)
     if not LEVELS.save_current_level():
         raise RuntimeError(f"could not save {MAP}")
-    people = sum(len(town["villagers"]) for town in snapshot["settlements"])
-    unreal.log(f"AtlasEarth: built {MAP} from {SNAPSHOT}: {blocks} terrain blocks, "
-               f"{len(snapshot['settlements'])} settlements, {people} villagers")
-
+    unreal.log(f"AtlasEarth: built {MAP} from {SNAPSHOT}: {stats['trees_planted']} trees, {stats['buildings_built']} buildings, "
+               f"{decks} bridge spans, {len(snapshot['settlements'])} settlements, {len(movers)} moving actors")
 
 build()
