@@ -17,6 +17,7 @@ public class PrimordiaOSRealmBridge : ModuleRules
 			"DeveloperSettings",
 			"Json",
 			"JsonUtilities",
+			"ProceduralMeshComponent",  // Atlas live mode adds what the world grew (Life/PrimordiaAtlasLiveSubsystem)
 			"Niagara",
 		});
 

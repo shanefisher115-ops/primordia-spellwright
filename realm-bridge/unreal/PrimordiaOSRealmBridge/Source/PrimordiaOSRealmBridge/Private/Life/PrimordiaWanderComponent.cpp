@@ -60,17 +60,26 @@ bool UPrimordiaWanderComponent::GroundAt(const FVector& Where, FVector& OutPoint
 		OutNormal = FVector::UpVector;
 		return true;
 	}
-	FHitResult Hit;
 	const FVector Start(Where.X, Where.Y, Where.Z + 5000.f);
 	const FVector End(Where.X, Where.Y, Where.Z - 5000.f);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(PrimordiaWander), true);
-	if (!Surface->LineTraceComponent(Hit, Start, End, Params))
+	bool bFound = false;
+	auto Trace = [&](UPrimitiveComponent* Component)
 	{
-		return false;
+		FHitResult Hit;
+		if (Component && Component->LineTraceComponent(Hit, Start, End, Params) && (!bFound || Hit.ImpactPoint.Z > OutPoint.Z))
+		{
+			OutPoint = Hit.ImpactPoint;
+			OutNormal = Hit.ImpactNormal;
+			bFound = true;
+		}
+	};
+	Trace(Surface);
+	for (const TObjectPtr<AActor>& Extra : ExtraGrounds)
+	{
+		Trace(IsValid(Extra) ? Cast<UPrimitiveComponent>(Extra->GetRootComponent()) : nullptr);
 	}
-	OutPoint = Hit.ImpactPoint;
-	OutNormal = Hit.ImpactNormal;
-	return true;
+	return bFound;
 }
 
 bool UPrimordiaWanderComponent::PickTarget()

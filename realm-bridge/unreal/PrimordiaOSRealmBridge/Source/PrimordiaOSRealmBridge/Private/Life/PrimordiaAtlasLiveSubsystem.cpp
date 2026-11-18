@@ -17,6 +17,8 @@
 #include "Life/PrimordiaCreatureActor.h"
 #include "Life/PrimordiaWanderComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "ProceduralMeshComponent.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -185,6 +187,10 @@ void UPrimordiaAtlasLiveSubsystem::Handle(const FString& Text)
 	{
 		GoLive();
 		ApplyClock(Payload);
+	}
+	else if (Type == TEXT("atlas_growth"))
+	{
+		ApplyGrowth(Payload);
 	}
 	else if (Type == TEXT("ack"))
 	{
@@ -358,6 +364,7 @@ void UPrimordiaAtlasLiveSubsystem::ApplyEntity(const FString& Id, const TSharedP
 		}
 		UPrimordiaWanderComponent* Wander = Actor->Wander;
 		Wander->Ground = Terrain.Get();
+		Wander->ExtraGrounds = GrowthGrounds;
 		Wander->WalkAnim = Kit->Walk;
 		Wander->IdleAnim = Kit->Idle;
 		Wander->WalkSpeed = FMath::Max(Speed, 50.f);
@@ -367,6 +374,146 @@ void UPrimordiaAtlasLiveSubsystem::ApplyEntity(const FString& Id, const TSharedP
 	}
 	Actor->SetActorHiddenInGame(Payload->HasField(TEXT("indoors")) && Payload->GetBoolField(TEXT("indoors")));
 	Actor->Wander->DriveTo(Target, Speed);
+}
+
+namespace
+{
+	// An .atlasmesh file (atlas_earth_growth.py): "ATM1", uint32 vertices, uint32 indices, float32 positions (cm),
+	// float32 normals, uint8 linear RGBA colours, uint32 indices. False if it is not one, or is cut short.
+	bool ReadAtlasMesh(const FString& File, TArray<FVector>& Positions, TArray<FVector>& Normals, TArray<FColor>& Colors, TArray<int32>& Indices)
+	{
+		TArray<uint8> Bytes;
+		if (!File.EndsWith(TEXT(".atlasmesh")) || !FFileHelper::LoadFileToArray(Bytes, *File) || Bytes.Num() < 12
+			|| FMemory::Memcmp(Bytes.GetData(), "ATM1", 4) != 0)
+		{
+			return false;
+		}
+		uint32 NumVerts = 0, NumIndices = 0;
+		FMemory::Memcpy(&NumVerts, Bytes.GetData() + 4, 4);
+		FMemory::Memcpy(&NumIndices, Bytes.GetData() + 8, 4);
+		const uint64 Expected = 12ull + uint64(NumVerts) * (12 + 12 + 4) + uint64(NumIndices) * 4;
+		if (NumIndices % 3 != 0 || Expected != uint64(Bytes.Num()) || NumVerts > 8'000'000)
+		{
+			return false;
+		}
+		const uint8* At = Bytes.GetData() + 12;
+		const float* Pos = reinterpret_cast<const float*>(At);
+		const float* Nrm = Pos + NumVerts * 3;
+		const uint8* Col = reinterpret_cast<const uint8*>(Nrm + NumVerts * 3);
+		const uint32* Idx = reinterpret_cast<const uint32*>(Col + NumVerts * 4);
+		Positions.SetNumUninitialized(NumVerts);
+		Normals.SetNumUninitialized(NumVerts);
+		Colors.SetNumUninitialized(NumVerts);
+		for (uint32 V = 0; V < NumVerts; ++V)
+		{
+			Positions[V] = FVector(Pos[3 * V], Pos[3 * V + 1], Pos[3 * V + 2]);
+			Normals[V] = FVector(Nrm[3 * V], Nrm[3 * V + 1], Nrm[3 * V + 2]);
+			Colors[V] = FColor(Col[4 * V], Col[4 * V + 1], Col[4 * V + 2], Col[4 * V + 3]);
+		}
+		Indices.SetNumUninitialized(NumIndices);
+		for (uint32 I = 0; I < NumIndices; ++I)
+		{
+			if (Idx[I] >= NumVerts)
+			{
+				return false;
+			}
+			Indices[I] = static_cast<int32>(Idx[I]);
+		}
+		return true;
+	}
+}
+
+AActor* UPrimordiaAtlasLiveSubsystem::SpawnGrowthPart(const FString& Name, const FString& File, const FString& LookName, bool bCollide)
+{
+	TArray<FVector> Positions, Normals;
+	TArray<FColor> Colors;
+	TArray<int32> Indices;
+	if (!ReadAtlasMesh(File, Positions, Normals, Colors, Indices))
+	{
+		UE_LOG(LogAtlasLive, Warning, TEXT("Atlas growth: could not read %s"), *File);
+		return nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Actor = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	if (!Actor)
+	{
+		return nullptr;
+	}
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Actor, *FString::Printf(TEXT("Growth_%s"), *Name));
+	Mesh->bUseAsyncCooking = true;
+	Actor->SetRootComponent(Mesh);
+	Mesh->RegisterComponent();
+	Mesh->CreateMeshSection(0, Positions, Indices, Normals, {}, Colors, {}, bCollide);
+	Mesh->SetCollisionEnabled(bCollide ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(LookName != TEXT("water"));
+	const FString LookPath = FString::Printf(TEXT("/PrimordiaOSRealmBridge/AtlasEarth/MI_AtlasVertex_%s.MI_AtlasVertex_%s"), *LookName, *LookName);
+	if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *LookPath))
+	{
+		Mesh->SetMaterial(0, Material);
+	}
+	Actor->Tags.Add(FName(TEXT("AtlasGrowth")));
+#if WITH_EDITOR
+	Actor->SetActorLabel(FString::Printf(TEXT("AtlasGrowth_%s"), *Name));
+#endif
+	UE_LOG(LogAtlasLive, Log, TEXT("Atlas growth: %s, %d vertices"), *Name, Positions.Num());
+	return Actor;
+}
+
+// What the world built since the map was: replace the previous growth with this one.
+void UPrimordiaAtlasLiveSubsystem::ApplyGrowth(const TSharedPtr<FJsonObject>& Payload)
+{
+	const FString Key = Payload->GetStringField(TEXT("key"));
+	if (Key == GrowthKey)
+	{
+		return;
+	}
+	GrowthKey = Key;
+	for (const TWeakObjectPtr<AActor>& Old : GrowthActors)
+	{
+		if (AActor* Actor = Old.Get())
+		{
+			Actor->Destroy();
+		}
+	}
+	GrowthActors.Reset();
+	GrowthGrounds.Reset();
+	const TArray<TSharedPtr<FJsonValue>>* Parts = nullptr;
+	if (Payload->TryGetArrayField(TEXT("parts"), Parts))
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Parts)
+		{
+			const TSharedPtr<FJsonObject> Part = Value->AsObject();
+			if (!Part.IsValid())
+			{
+				continue;
+			}
+			const bool bCollide = Part->HasField(TEXT("collide")) && Part->GetBoolField(TEXT("collide"));
+			if (AActor* Actor = SpawnGrowthPart(Part->GetStringField(TEXT("name")), Part->GetStringField(TEXT("file")), Part->GetStringField(TEXT("look")), bCollide))
+			{
+				GrowthActors.Add(Actor);
+				if (bCollide)
+				{
+					GrowthGrounds.Add(Actor);
+				}
+			}
+		}
+	}
+	const TArray<TSharedPtr<FJsonValue>>* Towns = nullptr;
+	GrownTowns = Payload->TryGetArrayField(TEXT("towns"), Towns) ? Towns->Num() : 0;
+	for (const TPair<FString, TWeakObjectPtr<APrimordiaCreatureActor>>& Entry : Entities)
+	{
+		if (APrimordiaCreatureActor* Actor = Entry.Value.Get())
+		{
+			Actor->Wander->ExtraGrounds = GrowthGrounds;
+		}
+	}
+	const int32 Buildings = Payload->HasField(TEXT("buildings")) ? static_cast<int32>(Payload->GetNumberField(TEXT("buildings"))) : 0;
+	if (GrowthActors.Num() && GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(150, 230, 170),
+			FString::Printf(TEXT("The world has grown: %d new town(s), %d new building(s) since this map was built."), GrownTowns, Buildings));
+	}
 }
 
 void UPrimordiaAtlasLiveSubsystem::ApplyClock(const TSharedPtr<FJsonObject>& Payload)

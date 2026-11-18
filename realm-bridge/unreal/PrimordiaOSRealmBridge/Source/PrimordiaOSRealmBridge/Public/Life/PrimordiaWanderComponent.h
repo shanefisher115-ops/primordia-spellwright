@@ -80,6 +80,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wander")
 	TObjectPtr<AActor> Ground;
 
+	/** More ground laid over Ground since the map was built (Atlas live mode's growth); the highest surface wins. */
+	UPROPERTY(Transient, BlueprintReadWrite, Category = "Wander")
+	TArray<TObjectPtr<AActor>> ExtraGrounds;
+
 	/** Water surface height (cm): land animals keep above it, floating ones stay on it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wander")
 	float WaterZ = 0.f;

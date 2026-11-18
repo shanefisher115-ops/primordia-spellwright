@@ -25,6 +25,7 @@ import json
 import math
 import os
 import random
+import shutil
 import sys
 
 import unreal
@@ -854,6 +855,10 @@ def build():
     build_day_sequence(snapshot.get("day"), movers, flocks, sun)
     if not LEVELS.save_current_level():
         raise RuntimeError(f"could not save {MAP}")
+    # What the map shows, kept beside its generated meshes: the living stream's --built, so atlas_earth_growth.py
+    # can tell what the world builds afterwards and Atlas live mode can add it without a rebuild.
+    built = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "AtlasEarth", "built.snapshot.json")
+    shutil.copyfile(SNAPSHOT, built)
     unreal.log(f"AtlasEarth: built {MAP} from {SNAPSHOT}: {stats['trees_planted']} trees, {stats['buildings_built']} buildings, "
                f"{decks} bridge spans, {len(snapshot['settlements'])} settlements, {len(movers)} moving actors")
 
