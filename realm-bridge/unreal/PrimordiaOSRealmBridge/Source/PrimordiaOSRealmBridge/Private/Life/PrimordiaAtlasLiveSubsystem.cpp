@@ -175,6 +175,13 @@ void UPrimordiaAtlasLiveSubsystem::Tick(float DeltaTime)
 		Handle(Text);
 	}
 	StreamGrowth();
+	// Where the viewer is, once a second, in Atlas's metres: the stream lives the towns near it in full.
+	FVector Viewer;
+	if (Socket.IsValid() && Socket->IsConnected() && FPlatformTime::Seconds() >= NextView && ViewerLocation(Viewer))
+	{
+		NextView = FPlatformTime::Seconds() + 1.0;
+		Socket->Send(FString::Printf(TEXT("{\"type\":\"view\",\"position\":[%.1f,%.1f]}"), Viewer.X / 100.0, Viewer.Y / 100.0));
+	}
 }
 
 void UPrimordiaAtlasLiveSubsystem::Handle(const FString& Text)

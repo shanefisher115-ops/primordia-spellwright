@@ -13,6 +13,9 @@
 // drawn at once. Townsfolk walk on loaded tiles. A later growth keeps the tiles whose key is unchanged. Rebuilding
 // the map bakes the growth in.
 //
+// Level of detail: once a second the subsystem tells the stream where the viewer is ({type: view}); the stream lives
+// only the towns near it minute by minute, and the persistent world lives those towns' days in full first.
+//
 // atlas.LiveUrl (default ws://127.0.0.1:7781) picks the stream; atlas.Live 0 turns it off.
 //
 // Players act through Atlas, never around it: Act() sends what the player does (kill a wolf, drive one off, give a
@@ -131,6 +134,7 @@ private:
 	TArray<TSharedPtr<FReadTile, ESPMode::ThreadSafe>> ReadTiles;
 	FCriticalSection ReadLock;
 	double NextStream = 0.0;
+	double NextView = 0.0;  // when to tell the stream where the viewer is next (level of detail)
 	void BuildTile(FReadTile& Read);
 
 	TSharedPtr<IWebSocket> Socket;
