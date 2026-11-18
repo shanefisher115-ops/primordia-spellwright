@@ -149,6 +149,245 @@ def build_vertex_material():
     return looks
 
 
+# ---------------------------------------------------------------- realistic surfaces
+#
+# The generated meshes carry the realm's own colours per vertex (biomes, roads, farms, plaster, roofs), and those
+# stay the base: they are what the simulation decided. These materials add what real ground, walls and water have
+# on top of that: texture detail and relief from scanned or photographed surfaces, in world space so it tiles
+# without UVs and continues across growth tiles. Every texture is optional; without one the material falls back
+# to the plain vertex colour. Instances keep the MI_AtlasVertex_<look> names, which the live subsystem's growth
+# tiles load by name, so streamed towns get the same surfaces.
+
+TEX = {
+    "grass": "/Game/StarterContent/Textures/T_Ground_Grass_D",
+    "grass_n": "/Game/StarterContent/Textures/T_Ground_Grass_N",
+    "rock": "/Game/ThirdParty/LumenneScans/Surfaces/T_LichenedRock_BaseColor",
+    "rock_n": "/Game/ThirdParty/LumenneScans/Surfaces/T_LichenedRock_Normal",
+    "rock_r": "/Game/ThirdParty/LumenneScans/Surfaces/T_LichenedRock_Roughness",
+    "soil": "/Game/ThirdParty/LumenneScans/Surfaces/T_RockyGround_BaseColor",
+    "soil_n": "/Game/ThirdParty/LumenneScans/Surfaces/T_RockyGround_Normal",
+    "wall": "/Game/StarterContent/Textures/T_Concrete_Poured_D",
+    "wall_n": "/Game/StarterContent/Textures/T_Concrete_Poured_N",
+    "noise": "/Game/StarterContent/Textures/T_Perlin_Noise_M",
+    "water_n": "/Game/StarterContent/Textures/T_Water_N",
+}
+
+
+def tex(name):
+    return unreal.load_asset(TEX[name])
+
+
+class Graph:
+    """A small helper for building material graphs from Python, laid out left to right."""
+
+    def __init__(self, material):
+        self.m = material
+        self.y = 0
+
+    def node(self, cls, x=-1200, **props):
+        expr = MEL.create_material_expression(self.m, cls, x, self.y)
+        self.y += 140
+        for k, v in props.items():
+            expr.set_editor_property(k, v)
+        return expr
+
+    def link(self, src, dst, pin, out=""):
+        MEL.connect_material_expressions(src, out, dst, pin)
+        return dst
+
+    def const(self, value):
+        return self.node(unreal.MaterialExpressionConstant, r=value)
+
+    def op(self, cls, a, b, x=-600):
+        e = self.node(cls, x)
+        self.link(a, e, "A")
+        self.link(b, e, "B")
+        return e
+
+    def mul(self, a, b):
+        return self.op(unreal.MaterialExpressionMultiply, a, b)
+
+    def add(self, a, b):
+        return self.op(unreal.MaterialExpressionAdd, a, b)
+
+    def lerp(self, a, b, alpha):
+        e = self.node(unreal.MaterialExpressionLinearInterpolate, -400)
+        self.link(a, e, "A")
+        self.link(b, e, "B")
+        self.link(alpha, e, "Alpha")
+        return e
+
+    def world_uv(self, metres_per_tile, plane="xy"):
+        """World position (cm) on a plane, as UVs that repeat every `metres_per_tile`."""
+        wp = self.node(unreal.MaterialExpressionWorldPosition, -1600)
+        mask = self.node(unreal.MaterialExpressionComponentMask, -1450,
+                         r=("x" in plane), g=("y" in plane), b=("z" in plane), a=False)
+        self.link(wp, mask, "")
+        return self.mul(mask, self.const(1.0 / (metres_per_tile * 100.0)))
+
+    def sample(self, texture, uv, normal=False):
+        if texture is None:
+            return None
+        e = self.node(unreal.MaterialExpressionTextureSample, -900, texture=texture)
+        # The sampler must match how the texture is compressed, or the whole material fails to compile.
+        compression = texture.get_editor_property("compression_settings")
+        srgb = texture.get_editor_property("srgb")
+        types = unreal.MaterialSamplerType
+        single = False
+        if normal or compression == unreal.TextureCompressionSettings.TC_NORMALMAP:
+            kind = types.SAMPLERTYPE_NORMAL
+        elif compression == unreal.TextureCompressionSettings.TC_MASKS:
+            kind, single = types.SAMPLERTYPE_MASKS, True
+        elif compression in (unreal.TextureCompressionSettings.TC_GRAYSCALE, unreal.TextureCompressionSettings.TC_ALPHA):
+            kind, single = (types.SAMPLERTYPE_GRAYSCALE if srgb else types.SAMPLERTYPE_LINEAR_GRAYSCALE), True
+        else:
+            kind = types.SAMPLERTYPE_COLOR if srgb else types.SAMPLERTYPE_LINEAR_COLOR
+        e.set_editor_property("sampler_type", kind)
+        self.link(uv, e, "UVs")
+        if single:  # a mask or grey map: its first channel, as one value
+            r = self.node(unreal.MaterialExpressionComponentMask, -750, r=True, g=False, b=False, a=False)
+            self.link(e, r, "")
+            return r
+        return e
+
+    def luma(self, colour):
+        dot = self.node(unreal.MaterialExpressionDotProduct, -700)
+        self.link(colour, dot, "A")
+        self.link(self.node(unreal.MaterialExpressionConstant3Vector, -900, constant=unreal.LinearColor(0.3, 0.59, 0.11, 0.0)), dot, "B")
+        return dot
+
+    def luminance_detail(self, sample, strength, mean=None):
+        """Brightness variation of a texture around 1.0 (its brightness over its own average, read from its smallest
+        mip), so multiplying a vertex colour by it adds texture without changing the colour's hue or overall value."""
+        if mean is None:
+            avg = self.node(unreal.MaterialExpressionTextureSample, -900, texture=sample.get_editor_property("texture"))
+            avg.set_editor_property("sampler_type", sample.get_editor_property("sampler_type"))
+            avg.set_editor_property("mip_value_mode", unreal.TextureMipValueMode.TMVM_MIP_LEVEL)
+            avg.set_editor_property("const_mip_value", 12)
+            denom = self.add(self.luma(avg), self.const(0.01))
+        else:
+            denom = self.const(mean)
+        ratio = self.op(unreal.MaterialExpressionDivide, self.luma(sample), denom)
+        return self.lerp(self.const(1.0), ratio, self.const(strength))
+
+    def steepness(self, flat=0.82, steep=0.62):
+        """0 on level ground, 1 on cliffs: from the surface's world normal."""
+        n = self.node(unreal.MaterialExpressionVertexNormalWS, -1600)
+        z = self.node(unreal.MaterialExpressionComponentMask, -1450, r=False, g=False, b=True, a=False)
+        self.link(n, z, "")
+        t = self.mul(self.add(z, self.const(-flat)), self.const(1.0 / (steep - flat)))
+        sat = self.node(unreal.MaterialExpressionSaturate, -500)
+        self.link(t, sat, "")
+        return sat
+
+
+def finish(m):
+    MEL.recompile_material(m)
+    save(m)
+    return m
+
+
+def build_land_material():
+    """Grass and soil detail on level ground, scanned lichened rock on slopes, all tinted by the realm's colours."""
+    m = load_or_create(unreal.Material, "M_AtlasLand", unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_nanite", True)
+    g = Graph(m)
+    vc = g.node(unreal.MaterialExpressionVertexColor, -1600)
+    steep = g.steepness()
+    near = g.world_uv(2.5)
+    far = g.world_uv(11.0)
+    grass, grass_n = g.sample(tex("grass"), near), g.sample(tex("grass_n"), near, normal=True)
+    soil, soil_n = g.sample(tex("soil"), far), g.sample(tex("soil_n"), far, normal=True)
+    rock, rock_n, rock_r = g.sample(tex("rock"), g.world_uv(6.0)), g.sample(tex("rock_n"), g.world_uv(6.0), normal=True), g.sample(tex("rock_r"), g.world_uv(6.0))
+    base = vc
+    if grass and soil:
+        # Two scales of detail break the tiling: grass up close over soil's larger patches.
+        detail = g.mul(g.luminance_detail(grass, 0.75), g.luminance_detail(soil, 0.45))
+        base = g.mul(vc, detail)
+    if rock:
+        rock_col = g.mul(g.mul(vc, g.luminance_detail(rock, 0.9)), g.const(1.08))
+        base = g.lerp(base, rock_col, steep)
+    if tex("noise"):  # large, soft patches of lighter and darker ground
+        patches = g.sample(tex("noise"), g.world_uv(70.0))
+        base = g.mul(base, g.lerp(g.const(0.82), g.const(1.12), patches))
+    MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    if grass_n and rock_n:
+        flat_n = g.lerp(grass_n, soil_n, g.const(0.35)) if soil_n else grass_n
+        MEL.connect_material_property(g.lerp(flat_n, rock_n, steep), "", unreal.MaterialProperty.MP_NORMAL)
+    rough = g.const(0.93)
+    if rock_r:
+        rough = g.lerp(rough, rock_r, steep)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(g.const(0.35), "", unreal.MaterialProperty.MP_SPECULAR)
+    return finish(m)
+
+
+def build_building_material():
+    """Plaster, stone and timber keep their colours; walls get rendered-plaster texture and relief."""
+    m = load_or_create(unreal.Material, "M_AtlasBuilding", unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_nanite", True)
+    g = Graph(m)
+    vc = g.node(unreal.MaterialExpressionVertexColor, -1600)
+    # Walls face sideways: sample on the two vertical planes and blend by which way the surface faces.
+    n = g.node(unreal.MaterialExpressionVertexNormalWS, -1600)
+    nx = g.node(unreal.MaterialExpressionComponentMask, -1450, r=True, g=False, b=False, a=False)
+    g.link(n, nx, "")
+    ax = g.node(unreal.MaterialExpressionAbs, -1300)
+    g.link(nx, ax, "")
+    wall_a = g.sample(tex("wall"), g.world_uv(2.0, "yz"))
+    wall_b = g.sample(tex("wall"), g.world_uv(2.0, "xz"))
+    base = vc
+    if wall_a and wall_b:
+        wall = g.lerp(wall_b, wall_a, ax)
+        base = g.mul(vc, g.luminance_detail(wall_a, 0.55))
+    MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    wall_n = g.sample(tex("wall_n"), g.world_uv(2.0, "xz"), normal=True)
+    if wall_n:
+        soft = g.lerp(wall_n, g.node(unreal.MaterialExpressionConstant3Vector, -900, constant=unreal.LinearColor(0, 0, 1, 0)), g.const(0.5))
+        MEL.connect_material_property(soft, "", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(g.const(0.82), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(g.const(0.4), "", unreal.MaterialProperty.MP_SPECULAR)
+    return finish(m)
+
+
+def build_water_material():
+    """The realm's shallow-to-deep colour, glossy, with two layers of ripples drifting across each other."""
+    m = load_or_create(unreal.Material, "M_AtlasWater", unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_nanite", True)
+    g = Graph(m)
+    vc = g.node(unreal.MaterialExpressionVertexColor, -1600)
+    MEL.connect_material_property(g.mul(vc, g.const(0.85)), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    water_n = tex("water_n")
+    if water_n:
+        layers = []
+        for metres, sx, sy in ((7.0, 0.012, 0.007), (17.0, -0.006, 0.01)):
+            pan = g.node(unreal.MaterialExpressionPanner, -1100, speed_x=sx, speed_y=sy)
+            g.link(g.world_uv(metres), pan, "Coordinate")
+            layers.append(g.sample(water_n, pan, normal=True))
+        ripples = g.add(layers[0], layers[1])
+        calm = g.lerp(ripples, g.node(unreal.MaterialExpressionConstant3Vector, -900, constant=unreal.LinearColor(0, 0, 2, 0)), g.const(0.55))
+        MEL.connect_material_property(calm, "", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(g.const(0.04), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(g.const(0.6), "", unreal.MaterialProperty.MP_SPECULAR)
+    return finish(m)
+
+
+def realistic_looks(looks):
+    """Re-parent the land, building and water instances onto the realistic materials (same names, same slots)."""
+    for look, builder in (("land", build_land_material), ("building", build_building_material), ("water", build_water_material)):
+        try:
+            parent = builder()
+        except Exception as error:  # noqa: BLE001 - a material that fails to build leaves the plain vertex look
+            unreal.log_warning(f"AtlasEarth: {look} material not built ({error}); keeping the vertex-colour look")
+            continue
+        mi = looks[look]
+        MEL.set_material_instance_parent(mi, parent)
+        MEL.update_material_instance(mi)
+        save(mi)
+        unreal.log(f"AtlasEarth: {look} uses {parent.get_name()}")
+    return looks
+
+
 def import_mesh(path, name):
     """A generated .glb as a static mesh in the plugin's AtlasEarth folder (Interchange; Nanite per project)."""
     task = unreal.AssetImportTask()
@@ -593,8 +832,11 @@ def build_lighting():
     for k, v in {
         "dynamic_global_illumination_method": unreal.DynamicGlobalIlluminationMethod.LUMEN,
         "reflection_method": unreal.ReflectionMethod.LUMEN,
-        "auto_exposure_min_brightness": 1.0,
-        "auto_exposure_max_brightness": 1.0,
+        # Let the eye adapt within a narrow range, as a camera would: with Lumen's real bounce light the fixed
+        # exposure of the old flat look left shaded ground almost black.
+        "auto_exposure_min_brightness": 0.35,
+        "auto_exposure_max_brightness": 1.6,
+        "auto_exposure_bias": 0.6,
         "vignette_intensity": 0.35,
         "bloom_intensity": 0.5,
     }.items():
@@ -837,7 +1079,7 @@ def build():
     if snapshot.get("version") not in (1, 2):
         raise RuntimeError(f"unsupported Atlas Earth snapshot version {snapshot.get('version')}")
     surfaces = build_surfaces(build_surface_material())
-    looks = build_vertex_material()
+    looks = realistic_looks(build_vertex_material())
     effects = build_effect_materials()
     open_map()
     center = realm_center(snapshot)
@@ -858,7 +1100,8 @@ def build():
     # What the map shows, kept beside its generated meshes: the living stream's --built, so atlas_earth_growth.py
     # can tell what the world builds afterwards and Atlas live mode can add it without a rebuild.
     built = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "AtlasEarth", "built.snapshot.json")
-    shutil.copyfile(SNAPSHOT, built)
+    if not (os.path.exists(built) and os.path.samefile(SNAPSHOT, built)):  # rebuilt from the kept copy itself
+        shutil.copyfile(SNAPSHOT, built)
     unreal.log(f"AtlasEarth: built {MAP} from {SNAPSHOT}: {stats['trees_planted']} trees, {stats['buildings_built']} buildings, "
                f"{decks} bridge spans, {len(snapshot['settlements'])} settlements, {len(movers)} moving actors")
 
