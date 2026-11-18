@@ -17,6 +17,9 @@
 #include "Life/PrimordiaCreatureActor.h"
 #include "Life/PrimordiaWanderComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Async/Async.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Misc/FileHelper.h"
 #include "ProceduralMeshComponent.h"
 #include "Serialization/JsonReader.h"
@@ -24,6 +27,10 @@
 #include "Serialization/JsonWriter.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
 #include "WebSocketsModule.h"
+#if WITH_EDITOR
+#include "Editor.h"
+#include "LevelEditorViewport.h"
+#endif
 
 DEFINE_LOG_CATEGORY_STATIC(LogAtlasLive, Log, All);
 
@@ -41,6 +48,9 @@ static FAutoConsoleCommandWithWorldAndArgs CmdAtlasAct(TEXT("atlas.Act"),
 		}
 		Live->Act(Args[0], Args[1], Args.Num() > 2 ? FCString::Atoi(*Args[2]) : 0);
 	}));
+
+static TAutoConsoleVariable<float> CVarAtlasGrowthRadius(TEXT("atlas.GrowthRadius"), 700.f,
+	TEXT("Metres from the viewer within which the world's growth tiles are loaded (they unload 150 m further out)."));
 
 static TAutoConsoleVariable<int32> CVarAtlasLive(TEXT("atlas.Live"), 1,
 	TEXT("1: in an Atlas Earth map, connect to the living stream and show it. 0: play the map as built."));
@@ -164,6 +174,7 @@ void UPrimordiaAtlasLiveSubsystem::Tick(float DeltaTime)
 	{
 		Handle(Text);
 	}
+	StreamGrowth();
 }
 
 void UPrimordiaAtlasLiveSubsystem::Handle(const FString& Text)
@@ -423,44 +434,18 @@ namespace
 	}
 }
 
-AActor* UPrimordiaAtlasLiveSubsystem::SpawnGrowthPart(const FString& Name, const FString& File, const FString& LookName, bool bCollide)
+int32 UPrimordiaAtlasLiveSubsystem::NumGrowthPartsLoaded() const
 {
-	TArray<FVector> Positions, Normals;
-	TArray<FColor> Colors;
-	TArray<int32> Indices;
-	if (!ReadAtlasMesh(File, Positions, Normals, Colors, Indices))
+	int32 Loaded = 0;
+	for (const TPair<FString, FGrowthTile>& Entry : Tiles)
 	{
-		UE_LOG(LogAtlasLive, Warning, TEXT("Atlas growth: could not read %s"), *File);
-		return nullptr;
+		Loaded += Entry.Value.Actor.IsValid() ? 1 : 0;
 	}
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AActor* Actor = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
-	if (!Actor)
-	{
-		return nullptr;
-	}
-	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Actor, *FString::Printf(TEXT("Growth_%s"), *Name));
-	Mesh->bUseAsyncCooking = true;
-	Actor->SetRootComponent(Mesh);
-	Mesh->RegisterComponent();
-	Mesh->CreateMeshSection(0, Positions, Indices, Normals, {}, Colors, {}, bCollide);
-	Mesh->SetCollisionEnabled(bCollide ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
-	Mesh->SetCastShadow(LookName != TEXT("water"));
-	const FString LookPath = FString::Printf(TEXT("/PrimordiaOSRealmBridge/AtlasEarth/MI_AtlasVertex_%s.MI_AtlasVertex_%s"), *LookName, *LookName);
-	if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *LookPath))
-	{
-		Mesh->SetMaterial(0, Material);
-	}
-	Actor->Tags.Add(FName(TEXT("AtlasGrowth")));
-#if WITH_EDITOR
-	Actor->SetActorLabel(FString::Printf(TEXT("AtlasGrowth_%s"), *Name));
-#endif
-	UE_LOG(LogAtlasLive, Log, TEXT("Atlas growth: %s, %d vertices"), *Name, Positions.Num());
-	return Actor;
+	return Loaded;
 }
 
-// What the world built since the map was: replace the previous growth with this one.
+// What the world built since the map was: the new set of tile parts. Parts whose key is unchanged stay as they are
+// (loaded or not); the rest go, and StreamGrowth loads the new ones that are near.
 void UPrimordiaAtlasLiveSubsystem::ApplyGrowth(const TSharedPtr<FJsonObject>& Payload)
 {
 	const FString Key = Payload->GetStringField(TEXT("key"));
@@ -469,50 +454,227 @@ void UPrimordiaAtlasLiveSubsystem::ApplyGrowth(const TSharedPtr<FJsonObject>& Pa
 		return;
 	}
 	GrowthKey = Key;
-	for (const TWeakObjectPtr<AActor>& Old : GrowthActors)
-	{
-		if (AActor* Actor = Old.Get())
-		{
-			Actor->Destroy();
-		}
-	}
-	GrowthActors.Reset();
-	GrowthGrounds.Reset();
+	TMap<FString, FGrowthTile> Next;
 	const TArray<TSharedPtr<FJsonValue>>* Parts = nullptr;
 	if (Payload->TryGetArrayField(TEXT("parts"), Parts))
 	{
 		for (const TSharedPtr<FJsonValue>& Value : *Parts)
 		{
 			const TSharedPtr<FJsonObject> Part = Value->AsObject();
-			if (!Part.IsValid())
+			const TArray<TSharedPtr<FJsonValue>>* Region = nullptr;
+			if (!Part.IsValid() || !Part->TryGetArrayField(TEXT("region"), Region) || Region->Num() != 4)
 			{
 				continue;
 			}
-			const bool bCollide = Part->HasField(TEXT("collide")) && Part->GetBoolField(TEXT("collide"));
-			if (AActor* Actor = SpawnGrowthPart(Part->GetStringField(TEXT("name")), Part->GetStringField(TEXT("file")), Part->GetStringField(TEXT("look")), bCollide))
+			const FString PartKey = Part->HasField(TEXT("key")) ? Part->GetStringField(TEXT("key")) : Part->GetStringField(TEXT("file"));
+			if (FGrowthTile* Kept = Tiles.Find(PartKey))
 			{
-				GrowthActors.Add(Actor);
-				if (bCollide)
-				{
-					GrowthGrounds.Add(Actor);
-				}
+				Next.Add(PartKey, MoveTemp(*Kept));
+				Tiles.Remove(PartKey);
+				continue;
 			}
+			FGrowthTile Tile;
+			Tile.Name = Part->GetStringField(TEXT("name"));
+			Tile.File = Part->GetStringField(TEXT("file"));
+			Tile.Look = Part->GetStringField(TEXT("look"));
+			Tile.bCollide = Part->HasField(TEXT("collide")) && Part->GetBoolField(TEXT("collide"));
+			Tile.Bounds = FBox2D(FVector2D((*Region)[0]->AsNumber(), (*Region)[1]->AsNumber()) * 100.0,
+				FVector2D((*Region)[2]->AsNumber(), (*Region)[3]->AsNumber()) * 100.0);
+			Next.Add(PartKey, MoveTemp(Tile));
 		}
 	}
+	for (TPair<FString, FGrowthTile>& Gone : Tiles)
+	{
+		if (AActor* Actor = Gone.Value.Actor.Get())
+		{
+			Actor->Destroy();
+		}
+	}
+	Tiles = MoveTemp(Next);
+	RefreshGrounds();
+	NextStream = 0.0;
 	const TArray<TSharedPtr<FJsonValue>>* Towns = nullptr;
 	GrownTowns = Payload->TryGetArrayField(TEXT("towns"), Towns) ? Towns->Num() : 0;
+	const int32 Buildings = Payload->HasField(TEXT("buildings")) ? static_cast<int32>(Payload->GetNumberField(TEXT("buildings"))) : 0;
+	UE_LOG(LogAtlasLive, Log, TEXT("Atlas growth %s: %d tile parts, %d new town(s), %d new building(s)"), *Key, Tiles.Num(), GrownTowns, Buildings);
+	if (Tiles.Num() && GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(150, 230, 170),
+			FString::Printf(TEXT("The world has grown: %d new town(s), %d new building(s) since this map was built."), GrownTowns, Buildings));
+	}
+}
+
+// Where the world is being watched from: the player's camera in Play, the editor viewport in Simulate.
+bool UPrimordiaAtlasLiveSubsystem::ViewerLocation(FVector& Out) const
+{
+#if WITH_EDITOR
+	// Simulate still has a player controller, but its camera is not the one being looked through.
+	if (GEditor && GEditor->bIsSimulatingInEditor && GCurrentLevelEditingViewportClient)
+	{
+		Out = GCurrentLevelEditingViewportClient->GetViewLocation();
+		return true;
+	}
+#endif
+	if (const APlayerController* Player = GetWorld()->GetFirstPlayerController())
+	{
+		if (Player->PlayerCameraManager)
+		{
+			Out = Player->PlayerCameraManager->GetCameraLocation();
+			return true;
+		}
+	}
+#if WITH_EDITOR
+	if (GCurrentLevelEditingViewportClient)
+	{
+		Out = GCurrentLevelEditingViewportClient->GetViewLocation();
+		return true;
+	}
+#endif
+	return false;
+}
+
+// Load the tile parts near the viewer (read on a worker thread, built one per tick), unload the far ones.
+void UPrimordiaAtlasLiveSubsystem::StreamGrowth()
+{
+	{
+		TSharedPtr<FReadTile, ESPMode::ThreadSafe> Ready;
+		{
+			FScopeLock Lock(&ReadLock);
+			if (ReadTiles.Num())
+			{
+				Ready = ReadTiles[0];
+				ReadTiles.RemoveAt(0);
+			}
+		}
+		if (Ready.IsValid())
+		{
+			BuildTile(*Ready);
+		}
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (Tiles.IsEmpty() || Now < NextStream)
+	{
+		return;
+	}
+	NextStream = Now + 0.25;
+	FVector Viewer;
+	if (!ViewerLocation(Viewer))
+	{
+		return;
+	}
+	const double Load = FMath::Max(CVarAtlasGrowthRadius.GetValueOnGameThread(), 50.f) * 100.0;
+	const double Unload = Load + 15000.0;  // 150 m of slack, so tiles at the edge do not flicker in and out
+	const FVector2D At(Viewer.X, Viewer.Y);
+	int32 Reading = 0;
+	for (const TPair<FString, FGrowthTile>& Entry : Tiles)
+	{
+		Reading += Entry.Value.bLoading ? 1 : 0;
+	}
+	bool bGroundsChanged = false;
+	for (TPair<FString, FGrowthTile>& Entry : Tiles)
+	{
+		FGrowthTile& Tile = Entry.Value;
+		const double Distance = FMath::Sqrt(Tile.Bounds.ComputeSquaredDistanceToPoint(At));
+		if (AActor* Actor = Tile.Actor.Get())
+		{
+			if (Distance > Unload)
+			{
+				Actor->Destroy();
+				Tile.Actor.Reset();
+				bGroundsChanged |= Tile.bCollide;
+				UE_LOG(LogAtlasLive, Log, TEXT("Atlas growth: unloaded %s at (%.0f, %.0f) m"), *Tile.Name, Tile.Bounds.Min.X / 100.0, Tile.Bounds.Min.Y / 100.0);
+			}
+		}
+		else if (!Tile.bLoading && Distance < Load && Reading < 2)
+		{
+			Tile.bLoading = true;
+			++Reading;
+			TSharedPtr<FReadTile, ESPMode::ThreadSafe> Read = MakeShared<FReadTile, ESPMode::ThreadSafe>();
+			Read->Key = Entry.Key;
+			TWeakObjectPtr<UPrimordiaAtlasLiveSubsystem> Self(this);
+			Async(EAsyncExecution::ThreadPool, [Self, Read, File = Tile.File]()
+			{
+				Read->bOk = ReadAtlasMesh(File, Read->Positions, Read->Normals, Read->Colors, Read->Indices);
+				AsyncTask(ENamedThreads::GameThread, [Self, Read]()
+				{
+					if (UPrimordiaAtlasLiveSubsystem* Live = Self.Get())
+					{
+						FScopeLock Lock(&Live->ReadLock);
+						Live->ReadTiles.Add(Read);
+					}
+				});
+			});
+		}
+	}
+	if (bGroundsChanged)
+	{
+		RefreshGrounds();
+	}
+}
+
+void UPrimordiaAtlasLiveSubsystem::BuildTile(FReadTile& Read)
+{
+	FGrowthTile* Tile = Tiles.Find(Read.Key);
+	if (!Tile)
+	{
+		return;  // replaced by a newer growth while it was being read
+	}
+	Tile->bLoading = false;
+	if (!Read.bOk)
+	{
+		UE_LOG(LogAtlasLive, Warning, TEXT("Atlas growth: could not read %s"), *Tile->File);
+		Tile->Bounds = FBox2D(FVector2D(1e12, 1e12), FVector2D(1e12, 1e12));  // never try it again
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Actor = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	if (!Actor)
+	{
+		return;
+	}
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Actor, *FString::Printf(TEXT("Growth_%s"), *Tile->Name));
+	Mesh->bUseAsyncCooking = true;
+	Actor->SetRootComponent(Mesh);
+	Mesh->RegisterComponent();
+	Mesh->CreateMeshSection(0, Read.Positions, Read.Indices, Read.Normals, {}, Read.Colors, {}, Tile->bCollide);
+	Mesh->SetCollisionEnabled(Tile->bCollide ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(Tile->Look != TEXT("water"));
+	const FString LookPath = FString::Printf(TEXT("/PrimordiaOSRealmBridge/AtlasEarth/MI_AtlasVertex_%s.MI_AtlasVertex_%s"), *Tile->Look, *Tile->Look);
+	if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *LookPath))
+	{
+		Mesh->SetMaterial(0, Material);
+	}
+	Actor->Tags.Add(FName(TEXT("AtlasGrowth")));
+#if WITH_EDITOR
+	Actor->SetActorLabel(FString::Printf(TEXT("AtlasGrowth_%s_%s"), *Tile->Name, *Read.Key.Left(8)));
+#endif
+	Tile->Actor = Actor;
+	UE_LOG(LogAtlasLive, Log, TEXT("Atlas growth: loaded %s at (%.0f, %.0f) m, %d vertices"), *Tile->Name,
+		Tile->Bounds.Min.X / 100.0, Tile->Bounds.Min.Y / 100.0, Read.Positions.Num());
+	if (Tile->bCollide)
+	{
+		RefreshGrounds();
+	}
+}
+
+// Creatures walk on whichever growth terrain is loaded.
+void UPrimordiaAtlasLiveSubsystem::RefreshGrounds()
+{
+	GrowthGrounds.Reset();
+	for (const TPair<FString, FGrowthTile>& Entry : Tiles)
+	{
+		if (Entry.Value.bCollide && Entry.Value.Actor.IsValid())
+		{
+			GrowthGrounds.Add(Entry.Value.Actor.Get());
+		}
+	}
 	for (const TPair<FString, TWeakObjectPtr<APrimordiaCreatureActor>>& Entry : Entities)
 	{
 		if (APrimordiaCreatureActor* Actor = Entry.Value.Get())
 		{
 			Actor->Wander->ExtraGrounds = GrowthGrounds;
 		}
-	}
-	const int32 Buildings = Payload->HasField(TEXT("buildings")) ? static_cast<int32>(Payload->GetNumberField(TEXT("buildings"))) : 0;
-	if (GrowthActors.Num() && GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(150, 230, 170),
-			FString::Printf(TEXT("The world has grown: %d new town(s), %d new building(s) since this map was built."), GrownTowns, Buildings));
 	}
 }
 

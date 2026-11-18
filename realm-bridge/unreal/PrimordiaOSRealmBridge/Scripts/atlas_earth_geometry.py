@@ -497,9 +497,10 @@ def broadleaf(mesh, x, y, z, rng, autumn=False):
              crown * 0.65, crown * 0.65, crown * 0.6, tuple(ch * rng.uniform(0.9, 1.1) for ch in green), rng)
 
 
-def build_trees(snapshot, ground, road, pads, seed):
+def build_trees(snapshot, ground, road, pads, seed, salt=None):
+    """`salt` gives a separately grown patch (atlas_earth_growth.py's region tiles) its own luck, so tiles differ."""
     mesh = Mesh()
-    rng = random.Random(f"{seed}-trees")
+    rng = random.Random(f"{seed}-trees" if salt is None else f"{seed}-trees-{salt}")
     planted = 0
     density = {"forest": (4, 1.0), "hills": (1, 0.22), "plains": (1, 0.06), "mountain": (1, 0.15)}
     for region in snapshot["terrain"]:

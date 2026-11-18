@@ -1,4 +1,4 @@
-"""What Atlas Earth has grown since its map was built, as meshes Unreal adds while it plays.
+"""What Atlas Earth has grown since its map was built, as region tiles Unreal streams in while it plays.
 
 Pure Python (no Unreal), next to atlas_earth_geometry.py and built from the very same generators, so a new town
 looks as it will after the next full rebuild of the map:
@@ -8,20 +8,22 @@ looks as it will after the next full rebuild of the map:
 `built` is the snapshot the map was built from (build_atlas_earth.py keeps a copy in Saved/AtlasEarth), `current`
 the world now. Prints one JSON line:
 
-    {"key": "...", "parts": [{"name": "terrain", "file": "<abs path>.atlasmesh", "look": "land", "collide": true,
-                              "vertices": n, "triangles": n}, ...], "towns": [5], "buildings": 17}
+    {"key": "...", "towns": [5], "buildings": 17, "generated": 3, "reused": 9,
+     "parts": [{"name": "terrain", "region": [x0, y0, x1, y1], "key": "...", "file": "<abs>.atlasmesh",
+                "look": "land", "collide": true}, ...]}
 
-and writes each part as a small binary .atlasmesh file (layout below) that UPrimordiaAtlasLiveSubsystem reads into
-a procedural mesh. The parts:
+The growth is cut into tiles, one per realm region (128 m), so a renderer loads only the tiles near the viewer and
+the world can grow without the map growing with it (UPrimordiaAtlasLiveSubsystem streams them by distance). A tile
+is generated for:
 
-  terrain    every patch of ground that differs from the built map: the new towns' regions, the shore the built
-             map had left as open sea next to them, level plots under new buildings and new roads painted into old
-             land. Lifted LIFT metres so it sits just over the built terrain it replaces.
-  water      the shallows' colour over new land's coast (the built map's sea is one colour beyond its own coast)
-  trees      trees on the new regions
-  buildings  every building the built map lacks, in new towns and old ones alike
+  every new region     its terrain, the shallows' colour over its coast, its trees and its buildings
+  every old region     that the world changed: new buildings or roads in it, or a new region beside it (the built
+                       map ends in open sea there). Only the ground that differs from the built map, plus the new
+                       buildings.
 
-The key names this growth (a hash of the new buildings and regions): the same key always means the same files.
+Each tile is generated from the region and its eight neighbours, so neighbouring tiles meet exactly. Terrain over the
+built map is lifted LIFT metres so it sits just above what it replaces. A tile's key hashes everything that shapes
+it: an unchanged tile keeps its key and its file, and is neither regenerated nor reloaded.
 
 .atlasmesh, little-endian: b"ATM1", uint32 vertex count V, uint32 index count I, float32[V*3] positions in Unreal
 centimetres, float32[V*3] normals, uint8[V*4] linear RGBA colours, uint32[I] indices. Triangles are wound the way
@@ -29,7 +31,6 @@ Unreal wants them for a front face (clockwise about the normal, seen from outsid
 """
 import hashlib
 import json
-import math
 import os
 import struct
 import sys
@@ -37,7 +38,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import atlas_earth_geometry as geo  # noqa: E402
 
-LIFT = 0.02  # metres the terrain patch sits above the built terrain where both exist
+VERSION = 2  # bump when the generated meshes change, so cached tiles are remade
+LIFT = 0.02  # metres the terrain sits above the built terrain where both exist
 HEIGHT_EPS = 0.01
 COLOUR_EPS = 0.004  # linear colour difference that counts as changed
 
@@ -51,30 +53,53 @@ def region_key(region):
     return (round(region["origin"]["x"]), round(region["origin"]["y"]))
 
 
+def extent(region):
+    return region["size"] * geo.TILE
+
+
+def rect(region):
+    ox, oy = region["origin"]["x"], region["origin"]["y"]
+    return (ox, oy, ox + extent(region), oy + extent(region))
+
+
+def inside(r, x, y, closed=True):
+    x0, y0, x1, y1 = r
+    return x0 <= x <= x1 and y0 <= y <= y1 if closed else x0 <= x < x1 and y0 <= y < y1
+
+
 def building_key(town, building):
     return (town["index"], building.get("id"), round(building["x"], 2), round(building["y"], 2))
 
 
-def growth(built, current):
-    """The new regions and the buildings the built map lacks."""
-    old_regions = {region_key(r) for r in built["terrain"]}
-    new_regions = [r for r in current["terrain"] if region_key(r) not in old_regions]
-    old_buildings = {building_key(t, b) for t in built["settlements"] for b in t["buildings"]}
-    new_towns, buildings = [], 0
-    old_towns = {t["index"] for t in built["settlements"]}
+def road_key(road):
+    return json.dumps([road.get("id"), [(round(p["x"], 2), round(p["y"], 2)) for p in road.get("points", [])]])
+
+
+def neighbourhood(snapshot, region):
+    """The snapshot cut down to a region and its eight neighbours: enough to generate the region exactly."""
+    ext = extent(region)
+    ox, oy = region["origin"]["x"], region["origin"]["y"]
+    near = (ox - ext - 1, oy - ext - 1, ox + 2 * ext + 1, oy + 2 * ext + 1)
+    terrain = [r for r in snapshot["terrain"] if inside(near, r["origin"]["x"], r["origin"]["y"])]
     settlements = []
-    for town in current["settlements"]:
-        fresh = [b for b in town["buildings"] if building_key(town, b) not in old_buildings]
-        if town["index"] not in old_towns:
-            new_towns.append(town["index"])
-        if fresh:
-            settlements.append({**town, "buildings": fresh})
-            buildings += len(fresh)
-    return new_regions, settlements, new_towns, buildings
+    for town in snapshot["settlements"]:
+        kept = [b for b in town["buildings"] if inside(near, b["x"], b["y"])]
+        if kept:
+            settlements.append({**town, "buildings": kept})
+    return {**snapshot, "terrain": terrain, "settlements": settlements}
+
+
+def shape_of(cut):
+    """What a cut snapshot's meshes depend on, for the tile key."""
+    return {
+        "seed": cut.get("seed"),
+        "terrain": [[region_key(r), r["size"], r["tiles"]] for r in cut["terrain"]],
+        "buildings": sorted(str(building_key(t, b)) + b["type"] for t in cut["settlements"] for b in t["buildings"]),
+        "roads": sorted(road_key(r) for r in cut.get("roads", [])),
+    }
 
 
 def terrain_grids(snapshot):
-    """The ground and the finished terrain mesh (a full grid, one vertex per grid point) for a snapshot."""
     seed = seed_of(snapshot)
     ground, colors, pads = geo.build_ground(snapshot, seed)
     road, lot = geo.paint_masks(snapshot, ground)
@@ -89,72 +114,65 @@ def grid_index(ground, x, y):
     return None
 
 
-def changed_vertices(new_ground, new_mesh, old_ground, old_mesh, new_regions):
-    """Per new grid vertex: does the built map show something different here?"""
-    inside = []
-    for r in new_regions:
-        ox, oy, ext = r["origin"]["x"], r["origin"]["y"], r["size"] * geo.TILE
-        inside.append((ox, oy, ox + ext, oy + ext))
-    changed = [False] * len(new_mesh.p)
-    for n, (x, y, z) in enumerate(new_mesh.p):
-        if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in inside):
-            changed[n] = True
-            continue
-        k = grid_index(old_ground, x, y)
+def terrain_tile(ground, mesh, area, old=None):
+    """The grid quads inside `area`; over an old region only those touching ground that differs from the built map
+    (`old` = its (ground, mesh)). Lifted a little, as their own mesh."""
+    nx, ny = ground.nx, ground.ny
+
+    def changed(n):
+        if old is None:
+            return True
+        x, y, z = mesh.p[n]
+        k = grid_index(old[0], x, y)
         if k is None:
-            changed[n] = True
-            continue
-        oz = old_mesh.p[k][2]
-        oc = old_mesh.c[k]
-        nc = new_mesh.c[n]
-        if abs(z - oz) > HEIGHT_EPS or max(abs(a - b) for a, b in zip(nc, oc)) > COLOUR_EPS:
-            changed[n] = True
-    return changed
+            return True
+        oz, oc = old[1].p[k][2], old[1].c[k]
+        return abs(z - oz) > HEIGHT_EPS or max(abs(a - b) for a, b in zip(mesh.c[n], oc)) > COLOUR_EPS
+    flags = {}
 
-
-def terrain_patch(new_ground, new_mesh, changed):
-    """The grid quads that touch a changed vertex, lifted a little, as their own mesh."""
-    nx, ny = new_ground.nx, new_ground.ny
-    patch = geo.Mesh()
+    def flag(n):
+        if n not in flags:
+            flags[n] = changed(n)
+        return flags[n]
+    tile = geo.Mesh()
     remap = {}
 
     def take(n):
         if n not in remap:
-            x, y, z = new_mesh.p[n]
-            remap[n] = patch.vert((x, y, z + LIFT), new_mesh.n[n], new_mesh.c[n])
+            x, y, z = mesh.p[n]
+            remap[n] = tile.vert((x, y, z + LIFT), mesh.n[n], mesh.c[n])
         return remap[n]
-    for j in range(ny - 1):
-        for i in range(nx - 1):
+    x0, y0, x1, y1 = area
+    i0, i1 = max(0, round((x0 - ground.x0) / geo.STEP)), min(nx - 1, round((x1 - ground.x0) / geo.STEP))
+    j0, j1 = max(0, round((y0 - ground.y0) / geo.STEP)), min(ny - 1, round((y1 - ground.y0) / geo.STEP))
+    for j in range(j0, j1):
+        for i in range(i0, i1):
             a, b = j * nx + i, j * nx + i + 1
             c, d = (j + 1) * nx + i, (j + 1) * nx + i + 1
-            if changed[a] or changed[b] or changed[c] or changed[d]:
-                patch.i += [take(a), take(b), take(d), take(a), take(d), take(c)]
-    return patch
+            if flag(a) or flag(b) or flag(c) or flag(d):
+                tile.i += [take(a), take(b), take(d), take(a), take(d), take(c)]
+    return tile
 
 
-def water_patch(new_ground, old_ground, new_regions):
-    """The sea's shallows over the new regions (and the open sea the built map ended in next to them)."""
-    full = geo.build_water_mesh(new_ground)
-    boxes = []
-    for r in new_regions:
-        ox, oy, ext = r["origin"]["x"], r["origin"]["y"], r["size"] * geo.TILE
-        boxes.append((ox - 8.0, oy - 8.0, ox + ext + 8.0, oy + ext + 8.0))
-    patch = geo.Mesh()
+def water_tile(ground, area):
+    """The sea's colour (shallow to deep) inside `area`, just above the built map's sea."""
+    full = geo.build_water_mesh(ground)
+    tile = geo.Mesh()
     remap = {}
     for t in range(0, len(full.i), 3):
         tri = full.i[t:t + 3]
-        if not any(any(x0 <= full.p[v][0] <= x1 and y0 <= full.p[v][1] <= y1 for x0, y0, x1, y1 in boxes) for v in tri):
+        if not all(inside(area, full.p[v][0], full.p[v][1]) for v in tri):
             continue
         for v in tri:
             if v not in remap:
                 x, y, _ = full.p[v]
-                remap[v] = patch.vert((x, y, LIFT / 2), full.n[v], full.c[v])
-            patch.i.append(remap[v])
-    return patch
+                remap[v] = tile.vert((x, y, LIFT / 2), full.n[v], full.c[v])
+            tile.i.append(remap[v])
+    return tile
 
 
 def write_atlasmesh(path, mesh):
-    """See the module docstring. Returns (vertices, triangles)."""
+    """See the module docstring."""
     idx = list(mesh.i)
     for t in range(0, len(idx), 3):
         a, b, c = idx[t], idx[t + 1], idx[t + 2]
@@ -180,36 +198,82 @@ def write_atlasmesh(path, mesh):
         f.write(bytes(col))
         f.write(struct.pack(f"<{len(idx)}I", *idx))
     os.replace(tmp, path)
-    return count, len(idx) // 3
+
+
+PARTS = (("terrain", "land", True), ("water", "water", False), ("trees", "foliage", False), ("buildings", "building", False))
+
+
+def generate_tile(region, is_new, current, built, new_buildings):
+    """{part name: Mesh} for one region tile."""
+    cut = neighbourhood(current, region)
+    ground, mesh, road, pads, seed = terrain_grids(cut)
+    area = rect(region)
+    old = None
+    if not is_new:
+        old_cut = neighbourhood(built, region)
+        old_ground, old_mesh, _, _, _ = terrain_grids(old_cut)
+        old = (old_ground, old_mesh)
+    meshes = {"terrain": terrain_tile(ground, mesh, area, old)}
+    if is_new:
+        meshes["water"] = water_tile(ground, area)
+        meshes["trees"], _ = geo.build_trees({**cut, "terrain": [region]}, ground, road, pads, seed, salt=region_key(region))
+    here = [{**t, "buildings": [b for b in t["buildings"] if inside(area, b["x"], b["y"], closed=False)]} for t in new_buildings]
+    here = [t for t in here if t["buildings"]]
+    if here:
+        meshes["buildings"], _ = geo.build_buildings({**cut, "settlements": here}, ground, seed)
+    return meshes
 
 
 def build_growth(built, current, out_dir):
-    new_regions, settlements, new_towns, buildings = growth(built, current)
-    ident = json.dumps([[region_key(r) for r in new_regions],
-                        sorted(str(building_key(t, b)) for t in settlements for b in t["buildings"])])
-    key = hashlib.sha1(ident.encode()).hexdigest()[:16]
-    result = {"key": key, "parts": [], "towns": new_towns, "buildings": buildings}
-    if not new_regions and not settlements:
-        return result
-    os.makedirs(out_dir, exist_ok=True)
-    new_ground, new_mesh, road, pads, seed = terrain_grids(current)
-    old_ground, old_mesh, _, _, _ = terrain_grids(built)
-    meshes = [("terrain", "land", True, terrain_patch(new_ground, new_mesh,
-                                                      changed_vertices(new_ground, new_mesh, old_ground, old_mesh, new_regions)))]
-    if new_regions:
-        meshes.append(("water", "water", False, water_patch(new_ground, old_ground, new_regions)))
-        trees, _ = geo.build_trees({**current, "terrain": new_regions}, new_ground, road, pads, seed)
-        meshes.append(("trees", "foliage", False, trees))
-    if settlements:
-        built_mesh, _ = geo.build_buildings({**current, "settlements": settlements}, new_ground, seed)
-        meshes.append(("buildings", "building", False, built_mesh))
-    for name, look, collide, mesh in meshes:
-        if not mesh.i:
-            continue
-        path = os.path.abspath(os.path.join(out_dir, f"growth-{key}-{name}.atlasmesh"))
-        vertices, triangles = write_atlasmesh(path, mesh)
-        result["parts"].append({"name": name, "file": path, "look": look, "collide": collide,
-                                "vertices": vertices, "triangles": triangles})
+    old_regions = {region_key(r) for r in built["terrain"]}
+    old_buildings = {building_key(t, b) for t in built["settlements"] for b in t["buildings"]}
+    old_roads = {road_key(r) for r in built.get("roads", [])}
+    old_towns = {t["index"] for t in built["settlements"]}
+    new_buildings = []
+    for town in current["settlements"]:
+        fresh = [b for b in town["buildings"] if building_key(town, b) not in old_buildings]
+        if fresh:
+            new_buildings.append({**town, "buildings": fresh})
+    new_roads = [r for r in current.get("roads", []) if road_key(r) not in old_roads]
+    new_regions = [r for r in current["terrain"] if region_key(r) not in old_regions]
+    new_rects = [rect(r) for r in new_regions]
+
+    def touched(region):
+        """An old region the world changed: new buildings or road in it, or a new region beside it."""
+        x0, y0, x1, y1 = rect(region)
+        if any(inside((x0, y0, x1, y1), b["x"], b["y"]) for t in new_buildings for b in t["buildings"]):
+            return True
+        if any(inside((x0, y0, x1, y1), p["x"], p["y"]) for r in new_roads for p in r.get("points", [])):
+            return True
+        return any(nx0 <= x1 and nx1 >= x0 and ny0 <= y1 and ny1 >= y0 for nx0, ny0, nx1, ny1 in new_rects)
+
+    tiles = [(r, True) for r in new_regions] + [(r, False) for r in current["terrain"] if region_key(r) in old_regions and touched(r)]
+    result = {"towns": [t["index"] for t in current["settlements"] if t["index"] not in old_towns],
+              "buildings": sum(len(t["buildings"]) for t in new_buildings), "generated": 0, "reused": 0, "parts": []}
+    if tiles:
+        os.makedirs(out_dir, exist_ok=True)
+    for region, is_new in tiles:
+        x0, y0, x1, y1 = rect(region)
+        here = sorted(str(building_key(t, b)) for t in new_buildings for b in t["buildings"] if inside((x0, y0, x1, y1), b["x"], b["y"], closed=False))
+        shape = {"v": VERSION, "region": region_key(region), "new": is_new, "now": shape_of(neighbourhood(current, region)),
+                 "built": None if is_new else shape_of(neighbourhood(built, region)), "here": here}
+        key = hashlib.sha1(json.dumps(shape, sort_keys=True).encode()).hexdigest()[:16]
+        name_of = lambda part: os.path.abspath(os.path.join(out_dir, f"tile-{key}-{part}.atlasmesh"))  # noqa: E731
+        done = os.path.join(out_dir, f"tile-{key}.done")
+        if os.path.exists(done):
+            result["reused"] += 1
+        else:
+            for part, mesh in generate_tile(region, is_new, current, built, new_buildings).items():
+                if mesh.i:
+                    write_atlasmesh(name_of(part), mesh)
+            with open(done, "w", encoding="utf-8") as f:
+                f.write("\n")
+            result["generated"] += 1
+        for part, look, collide in PARTS:
+            if os.path.exists(name_of(part)):
+                result["parts"].append({"name": part, "region": [x0, y0, x1, y1], "key": f"{key}-{part}",
+                                        "file": name_of(part), "look": look, "collide": collide})
+    result["key"] = hashlib.sha1("|".join(p["key"] for p in result["parts"]).encode()).hexdigest()[:16]
     return result
 
 
