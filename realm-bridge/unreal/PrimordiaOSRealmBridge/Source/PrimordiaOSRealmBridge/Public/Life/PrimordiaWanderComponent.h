@@ -121,6 +121,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Wander")
 	void SnapToGround();
 
+	/** Has it found ground under it (or water, for floaters)? Until then it hangs where it was spawned. */
+	bool IsGrounded() const { return bGrounded; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -140,5 +143,6 @@ private:
 	float IdleLeft = 0.f;
 	float GroundCheck = 0.f;
 	float GroundZ = 0.f;
+	bool bGrounded = false;
 	int32 Stuck = 0;
 };

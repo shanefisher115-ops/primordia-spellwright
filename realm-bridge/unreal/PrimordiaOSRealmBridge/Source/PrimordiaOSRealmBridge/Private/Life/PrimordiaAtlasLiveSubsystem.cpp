@@ -175,6 +175,11 @@ void UPrimordiaAtlasLiveSubsystem::Tick(float DeltaTime)
 		Handle(Text);
 	}
 	StreamGrowth();
+	if (FPlatformTime::Seconds() >= NextGround)
+	{
+		NextGround = FPlatformTime::Seconds() + 0.5;
+		RegroundEntities();
+	}
 	// Where the viewer is, once a second, in Atlas's metres: the stream lives the towns near it in full.
 	FVector Viewer;
 	if (Socket.IsValid() && Socket->IsConnected() && FPlatformTime::Seconds() >= NextView && ViewerLocation(Viewer))
@@ -351,6 +356,7 @@ void UPrimordiaAtlasLiveSubsystem::ApplyEntity(const FString& Id, const TSharedP
 			Actor->Destroy();
 		}
 		Entities.Remove(Id);
+		Indoors.Remove(Id);
 		return;
 	}
 	FVector2D Where;
@@ -390,8 +396,12 @@ void UPrimordiaAtlasLiveSubsystem::ApplyEntity(const FString& Id, const TSharedP
 		Wander->SnapToGround();
 		Entities.Add(Id, Actor);
 	}
-	Actor->SetActorHiddenInGame(Payload->HasField(TEXT("indoors")) && Payload->GetBoolField(TEXT("indoors")));
+	const bool bIndoors = Payload->HasField(TEXT("indoors")) && Payload->GetBoolField(TEXT("indoors"));
+	if (bIndoors) Indoors.Add(Id); else Indoors.Remove(Id);
 	Actor->Wander->DriveTo(Target, Speed);
+	// Shown only once it stands on something: with no ground under it yet (its land not streamed in, or beyond the
+	// map) it would hang in the air where it was spawned.
+	Actor->SetActorHiddenInGame(bIndoors || !Actor->Wander->IsGrounded());
 }
 
 namespace
@@ -662,6 +672,24 @@ void UPrimordiaAtlasLiveSubsystem::BuildTile(FReadTile& Read)
 	if (Tile->bCollide)
 	{
 		RefreshGrounds();
+	}
+}
+
+// Creatures still without ground look again (their land may have streamed in since), and appear once they find it.
+void UPrimordiaAtlasLiveSubsystem::RegroundEntities()
+{
+	for (const TPair<FString, TWeakObjectPtr<APrimordiaCreatureActor>>& Entry : Entities)
+	{
+		APrimordiaCreatureActor* Actor = Entry.Value.Get();
+		if (!Actor || Actor->Wander->IsGrounded())
+		{
+			continue;
+		}
+		Actor->Wander->SnapToGround();
+		if (Actor->Wander->IsGrounded())
+		{
+			Actor->SetActorHiddenInGame(Indoors.Contains(Entry.Key));
+		}
 	}
 }
 

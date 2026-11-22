@@ -135,6 +135,9 @@ private:
 	FCriticalSection ReadLock;
 	double NextStream = 0.0;
 	double NextView = 0.0;  // when to tell the stream where the viewer is next (level of detail)
+	double NextGround = 0.0;  // when to look again for ground under creatures that have none yet
+	TSet<FString> Indoors;  // entities Atlas says are indoors (hidden)
+	void RegroundEntities();
 	void BuildTile(FReadTile& Read);
 
 	TSharedPtr<IWebSocket> Socket;

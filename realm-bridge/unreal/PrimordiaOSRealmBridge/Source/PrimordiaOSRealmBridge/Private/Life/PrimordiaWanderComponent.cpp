@@ -151,7 +151,8 @@ void UPrimordiaWanderComponent::SnapToGround()
 {
 	AActor* Owner = GetOwner();
 	FVector Point, Normal;
-	if (Owner && GroundAt(Owner->GetActorLocation(), Point, Normal))
+	bGrounded = Owner && GroundAt(Owner->GetActorLocation(), Point, Normal);
+	if (bGrounded)
 	{
 		GroundZ = Point.Z;
 		Owner->SetActorLocation(FVector(Owner->GetActorLocation().X, Owner->GetActorLocation().Y, Point.Z));
@@ -191,6 +192,11 @@ void UPrimordiaWanderComponent::TickDriven(float DeltaTime)
 		if (GroundAt(Loc, Point, Normal))
 		{
 			GroundZ = Point.Z;
+			if (!bGrounded)
+			{
+				bGrounded = true;
+				Loc.Z = GroundZ;  // first ground under it (its land just streamed in): be on it, not falling to it
+			}
 		}
 		GroundCheck = 0.15f;
 	}
@@ -255,6 +261,11 @@ void UPrimordiaWanderComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		if (GroundAt(Loc, Point, Normal))
 		{
 			GroundZ = Point.Z;
+			if (!bGrounded)
+			{
+				bGrounded = true;
+				Loc.Z = GroundZ;  // first ground under it (its land just streamed in): be on it, not falling to it
+			}
 		}
 		GroundCheck = 0.15f;
 	}
