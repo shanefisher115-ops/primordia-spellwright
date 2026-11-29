@@ -20,6 +20,9 @@ export const PACKET_TYPES = [
   'pong',
   'voice',
   'gpu_telemetry',
+  'sovereign_cycle',
+  'species',
+  'world_manifest',
 ];
 
 export const envelopeSchema = {
@@ -79,6 +82,73 @@ const gpuTelemetry = {
 
 export const payloadSchemas = {
   gpu_telemetry: gpuTelemetry,
+
+  // The archipelago (docs/ARCHIPELAGO.md): every island with its position and full PRS-1 realm
+  // (the home island streams as the live realm_manifest instead), and the sky-bridges between them.
+  world_manifest: {
+    type: 'object',
+    required: ['world_id', 'islands', 'bridges'],
+    properties: {
+      world_id: { type: 'string' },
+      name: { type: 'string' },
+      seed: { type: 'integer', minimum: 0 },
+      islands: {
+        type: 'array',
+        items: { type: 'object', required: ['id', 'home', 'realm_id', 'name', 'position', 'radius'],
+          properties: { id: { type: 'string' }, home: { type: 'boolean' }, realm_id: { type: 'string' }, name: { type: 'string' },
+            biome: { type: 'string' }, position: vec3, radius: num(1), hue: unit, manifest: { type: 'object' } } },
+      },
+      bridges: { type: 'array', items: { type: 'object', required: ['a', 'b'], properties: { a: { type: 'string' }, b: { type: 'string' } } } },
+    },
+  },
+
+  // A living species of the Sovereign's chronicle, incarnated in the realm (id "species:<slug>";
+  // src/sovereign/incarnation.js). 1 Hz while the Sovereign is awake; retired when it dies out.
+  species: {
+    type: 'object',
+    required: ['name', 'archetype', 'manifestation', 'population', 'bodies', 'position', 'range', 'color', 'glow', 'size', 'speed', 'seed'],
+    properties: {
+      name: { type: 'string' },
+      archetype: { type: 'string' },
+      manifestation: { type: 'string', enum: ['rooted', 'individual', 'swarm', 'floating', 'abyssal'] },
+      population: { type: 'integer', minimum: 0 },
+      bodies: { type: 'integer', minimum: 0, maximum: 400 },
+      position: vec3, // home centre, realm-local metres
+      range: num(0), // how far it roams from home, metres
+      color: rgb,
+      glow: num(0, 16),
+      size: num(0), // body height, metres
+      speed: num(0), // m/s
+      seed: { type: 'integer', minimum: 0 },
+      traits: { type: 'array', items: { type: 'string' } },
+      look: { type: 'string' },
+      mesh: { type: 'string' }, // a creature asset path; absent = engine shapes
+      island: { type: 'string' }, // archipelago island it lives on (absent = the live realm)
+      born_cycle: { type: 'integer', minimum: 0 },
+      cycle: { type: 'integer', minimum: 0 },
+    },
+  },
+
+  // One cycle of the Primordia Sovereign, the realm's world-mind (docs/SOVEREIGN.md). Opt-in.
+  sovereign_cycle: {
+    type: 'object',
+    required: ['cycle', 'title', 'narration', 'species', 'ecology', 'realm_events', 'lore', 'fab_assets'],
+    properties: {
+      cycle: { type: 'integer', minimum: 1 },
+      realm: { type: 'string' },
+      title: { type: 'string' },
+      narration: { type: 'string' },
+      metaphysics: { type: 'array', items: { type: 'object', required: ['key', 'value'] } },
+      evolve: { type: 'boolean' },
+      changes: { type: 'array', items: { type: 'string' } },
+      evolution: { type: 'array', items: { type: 'object', required: ['name', 'population', 'change', 'status'] } },
+      species: { type: 'array', items: { type: 'object', required: ['name', 'archetype', 'population'] } },
+      ecology: { type: 'object', required: ['total_population', 'diversity', 'stability'] },
+      realm_events: { type: 'array', items: { type: 'object', required: ['name', 'kind', 'description'] } },
+      lore: { type: 'array', items: { type: 'object', required: ['title', 'text'] } },
+      fab_assets: { type: 'array', items: { type: 'string' } },
+    },
+  },
 
   hello: {
     type: 'object',
@@ -229,6 +299,7 @@ export const payloadSchemas = {
       pcm: { type: 'string' }, // base64
       final: { type: 'boolean' },
       position: vec3,
+      spatial: { type: 'boolean' }, // false: a narrator heard everywhere (default true)
     },
   },
 

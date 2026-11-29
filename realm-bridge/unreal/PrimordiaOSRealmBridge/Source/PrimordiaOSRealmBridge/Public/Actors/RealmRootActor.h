@@ -29,6 +29,8 @@ struct PRIMORDIAOSREALMBRIDGE_API FPrimordiaTierRuntime
 	FPrimordiaTierCandidates Candidates;
 	/** Candidate indices dealt to each variant, ascending. */
 	TArray<TArray<int32>> VariantCandidates;
+	/** Per variant: maps the mesh into the tier's 100 cm box (identity unless the tier art fits its meshes). */
+	TArray<FMatrix> VariantFit;
 	int32 ShownCount = -1;
 };
 
@@ -94,6 +96,13 @@ public:
 	 * (PrimordiaRealmAtmosphere.h). The fog stands down when the level already has one.
 	 */
 	void ApplyAtmosphere(const FPrimordiaMetaphysics& Metaphysics);
+
+	/**
+	 * Only one realm drives the scene's atmosphere (fog, colour grade, the global metaphysics
+	 * collection): the live one. Archipelago islands render their own layers and leave it alone.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "PrimordiaOS|Realm")
+	bool bDrivesAtmosphere = true;
 
 	/** Raised after each (re)generation. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "PrimordiaOS|Realm")

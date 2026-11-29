@@ -68,7 +68,7 @@ test('wavFile writes a valid 16-bit mono header', () => {
   assert.equal(wav.length, 44 + 48000);
 });
 
-test('a Sovereign cycle speaks as a narrator, changes the realm and keeps a chronicle', { todo: 'needs the archipelago/sovereign wiring in src/server.js, removed in the Nov 3 purge' }, async () => {
+test('a Sovereign cycle speaks as a narrator, changes the realm and keeps a chronicle', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sovereign-'));
   const fake = await fakeOllama(CYCLE, { delayMs: 5 });
   const bridge = await createBridge({
@@ -124,7 +124,7 @@ test('a Sovereign cycle speaks as a narrator, changes the realm and keeps a chro
   }
 });
 
-test('a new bridge continues the chronicle from disk', { todo: 'needs the archipelago/sovereign wiring in src/server.js, removed in the Nov 3 purge' }, async () => {
+test('a new bridge continues the chronicle from disk', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sovereign-'));
   fs.writeFileSync(path.join(dir, 'chronicle.json'), JSON.stringify({ cycle: 41, species: [{ name: 'Cloudgrazer', archetype: 'Photosynthetic', population: 320, traits: ['membrane sails'], look: '' }], events: [], lore: [] }));
   const fake = await fakeOllama(CYCLE);
@@ -171,7 +171,7 @@ test('species incarnate deterministically, by archetype, with bodies that follow
   assert.deepEqual(inc.retireAll().map((p) => [p.id, p.op]), [['species:echo-swarm', 'retire']]);
 });
 
-test('after a cycle the bridge streams each species as a valid entity', { todo: 'needs the archipelago/sovereign wiring in src/server.js, removed in the Nov 3 purge' }, async () => {
+test('after a cycle the bridge streams each species as a valid entity', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sovereign-'));
   const fake = await fakeOllama(CYCLE);
   const bridge = await createBridge({ port: 0, log: quiet, evolveSeconds: 0, validate: true, ollamaUrl: fake.url, sovereignDir: dir, ttsFactory: fakeTtsFactory });

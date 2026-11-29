@@ -28,7 +28,13 @@ public:
 
 	virtual void ApplyPayload(const TSharedPtr<FJsonObject>& Payload) override;
 	virtual void Tick(float DeltaSeconds) override;
-	virtual bool IsBusy() const override { return bAudioQueued; }
+	/**
+	 * Busy while audio is queued, and while an utterance is still arriving: between two
+	 * sentences the queue can run dry for longer than the entity timeout while Kokoro
+	 * synthesizes the next one. A stream that stops without its final chunk frees the
+	 * actor after UtteranceStallSeconds.
+	 */
+	virtual bool IsBusy() const override;
 
 	/** Stops speaking and drops queued audio. */
 	UFUNCTION(BlueprintCallable, Category = "PrimordiaOS|Voice")
@@ -55,6 +61,8 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "PrimordiaOS|Voice") FString CurrentSentence;
 	UPROPERTY(BlueprintReadOnly, Category = "PrimordiaOS|Voice") int32 CurrentUtterance = 0;
+	/** False while the speaker is a narrator heard everywhere (voice packets with "spatial": false). */
+	UPROPERTY(BlueprintReadOnly, Category = "PrimordiaOS|Voice") bool bSpatial = true;
 
 protected:
 	virtual void BeginPlay() override;
@@ -71,6 +79,8 @@ private:
 	void ApplyAttenuation();
 
 	int32 WaveSampleRate = 0;
+	double LastChunkTime = 0.0;
+	static constexpr double UtteranceStallSeconds = 30.0;
 	bool bAudioQueued = false;
 	bool bUtteranceEnded = true;
 	bool bFinishedBroadcast = true;

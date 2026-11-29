@@ -42,7 +42,7 @@ test('sky-bridges: a spanning tree plus the shortest extra links', () => {
   assert.deepEqual(skyBridges(pts, 0).length, 3);
 });
 
-test('the bridge sends the world on connect and streams island species', { todo: 'needs the archipelago/sovereign wiring in src/server.js, removed in the Nov 3 purge' }, async () => {
+test('the bridge sends the world on connect and streams island species', async () => {
   const bridge = await createBridge({ port: 0, log: () => {}, evolveSeconds: 0, validate: true, sovereignDir: null, archipelagoIslands: 5 });
   try {
     let world = null;
