@@ -94,6 +94,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tag.evidence { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .receipt { font-size: 12.5px; font-weight: 600; }
 .receipt.ok { color: var(--ok); } .receipt.bad { color: var(--ember); }
+/* A receipt's story, opened under its achievement row. */
+.story { grid-column: 1 / -1; margin-top: 8px; padding: 12px 14px; background: var(--sunk); border-radius: 8px; font-size: 13.5px; }
+.story dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0 0 10px; }
+.story dt { color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding-top: 2px; }
+.story dd { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.story ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.story .when, .story .mono { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.story .cond { background: var(--surface); width: fit-content; }
+.story p { margin: 0; }
+@media (max-width: 560px) { .story dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .story dd { margin-bottom: 8px; } }
 main {
   min-width: 0; outline: none;
   padding: 28px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, 3vw);
@@ -403,6 +413,12 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .tag.bank-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .tag.bank-req { color: var(--brass); background: color-mix(in srgb, var(--brass) 16%, transparent); }
 .tag.note-req { color: var(--accent); background: var(--accent-soft); }
+.tag.with-req { color: var(--ember); background: color-mix(in srgb, var(--ember) 14%, transparent); }
+.referrals h3 { font-size: 14px; margin: 16px 0 6px; }
+.ref-link { display: flex; gap: 8px; margin: 10px 0; }
+.ref-link input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12.5px; }
+.referrals .ledger li { gap: 10px; }
+.referrals .actions { display: flex; gap: 6px; flex-shrink: 0; }
 .note-editor { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 10px; }
 .note-editor textarea { width: 100%; min-height: 96px; resize: vertical; font: inherit; }
 .note-editor .field span { font-size: 13.5px; }

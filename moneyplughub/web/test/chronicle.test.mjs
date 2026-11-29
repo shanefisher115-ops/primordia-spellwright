@@ -82,6 +82,12 @@ check("what caused it: both evidence records, from the bank", shape(s.causedBy) 
 check("that deposit also confirmed the earlier task", about(g, done1.ev).approvals.some(e => e.type === "task.bank-verified" && e.actor === "bank:provider"));
 check("so the first receipt now has a bank approval behind it", tell(g, FIRST).approvedBy.some(e => e.type === "task.bank-verified"));
 
+// ---------- a task done with a partner
+const JOINT = c.progression.jointProof.tasks[0];
+check("a partner task completes when the partner confirms", g.completeWith(JOINT, { userRef: "uh_partner00000001", displayName: "Pat" }).ok === true);
+st = about(g, completion(g, JOINT).ev);
+check("who approved it: the partner", shape(st.approvals) === "task.partner-confirmed by partner" && st.approvals[0].actor === "partner:uh_partner00000001", shape(st.approvals));
+
 // ---------- tampering
 chainEvents(g.state);
 check("the whole log audits", auditEvents(g.state).intact === true && auditEvents(g.state).length === g.state.events.length);

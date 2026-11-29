@@ -86,6 +86,24 @@ CREATE TABLE IF NOT EXISTS bank_seen (      -- ids of transactions/streams alrea
   ref TEXT NOT NULL,
   PRIMARY KEY (item_id, ref)
 );
+CREATE TABLE IF NOT EXISTS referrals (      -- who invited whom: one referrer per account, claimed once
+  referred_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  referrer_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS referrals_referrer ON referrals(referrer_id);
+CREATE TABLE IF NOT EXISTS joint_tasks (    -- "with someone" tasks waiting for the partner to confirm
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  from_user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,                      -- pending | confirmed | declined
+  created_at INTEGER NOT NULL,
+  responded_at INTEGER,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS joint_tasks_to ON joint_tasks(to_user, status);
+CREATE INDEX IF NOT EXISTS joint_tasks_from ON joint_tasks(from_user, status);
 CREATE TABLE IF NOT EXISTS oauth_states (   -- pending "Continue with Google" round trips (single use, 10 minutes)
   state TEXT PRIMARY KEY,
   browser_hash TEXT NOT NULL,                -- hash of the mph_oauth cookie that ties the round trip to one browser
@@ -108,3 +126,14 @@ export function recoveryCode() {
 }
 export const normalizeCode = c => String(c || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
 
+
+// Rows from the referral queries, the same shape from both stores.
+export const personRow = r => ({ id: r.id, userRef: r.user_ref, displayName: r.display_name, createdAt: r.created_at, since: r.since });
+export const jointRow = r => r && ({
+  id: r.id, taskId: r.task_id, fromUser: r.from_user, toUser: r.to_user, status: r.status,
+  createdAt: r.created_at, respondedAt: r.responded_at, expiresAt: r.expires_at,
+  ...(r.from_ref ? { from: { userRef: r.from_ref, displayName: r.from_name } } : {}),
+  ...(r.to_ref ? { to: { userRef: r.to_ref, displayName: r.to_name } } : {}),
+});
+export const JOINT_SELECT = `SELECT j.*, f.user_ref AS from_ref, f.display_name AS from_name, t.user_ref AS to_ref, t.display_name AS to_name
+  FROM joint_tasks j JOIN users f ON f.id = j.from_user JOIN users t ON t.id = j.to_user`;

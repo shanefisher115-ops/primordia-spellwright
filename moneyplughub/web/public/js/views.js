@@ -4,6 +4,7 @@ import { glyph } from "./glyph.js";
 import { esc, fmt, money, cap, famStyle, timeAgo, chipGroup, toast, copyText } from "./ui.js";
 import { accountPanel } from "./authviews.js";
 import { bankPanel } from "./bankview.js";
+import { referralPanel, openPartnerPicker } from "./referralview.js";
 export { auth, recoveryCodes } from "./authviews.js";
 
 const CATS = ["micro", "daily", "weekly", "monthly", "structural", "lifestyle"];
@@ -36,6 +37,7 @@ function availText(game, t) {
   return mins < 90 ? `Again in ${mins} min` : mins < 60 * 36 ? `Again in ${Math.round(mins / 60)} h` : `Again in ${Math.round(mins / 1440)} days`;
 }
 function rewardHint(game, t) {
+  if (game.needsPartner?.(t.id)) return `<span class="tag with-req" title="Counts when someone you invited, or who invited you, confirms you did it together.">with someone</span>`;
   const note = game.noteRule?.(t.id);
   if (note) return `<span class="tag note-req" title="This one counts when you write it in the app: at least ${note.minWords} words of your own.">write it</span>`;
   if (game.bankRequired?.(t.id)) return `<span class="tag bank-req" title="Only your linked bank can confirm this one. Completing it starts a ${game.claimDays}-day wait for the matching account data; the XP is paid when it shows up.">needs your bank</span>`;
@@ -49,6 +51,7 @@ function completeButton(game, t, label = "Complete") {
   if (game.pendingClaim?.(t.id)) return `<button class="btn sm" data-complete="${t.id}" disabled title="Your bank hasn't shown this yet. It's checked on every sync.">Waiting for your bank</button>`;
   const blocked = game.repeatIndex(t) >= 3;
   if (!blocked && game.noteRule?.(t.id) && label === "Complete") label = "Write note";
+  if (!blocked && game.needsPartner?.(t.id) && label === "Complete") label = "Do it together";
   return `<button class="btn ${blocked ? "" : "primary"} sm" data-complete="${t.id}" ${blocked ? "disabled" : ""}>${blocked ? "Done" : label}</button>`;
 }
 // The writing box for a note-proven task: the note is the proof, so it's checked as you type.
@@ -83,6 +86,7 @@ function bindComplete(root, game) {
     const b = e.target.closest("[data-complete]");
     if (!b) return;
     const t = game.content.taskById[b.dataset.complete];
+    if (game.needsPartner?.(t.id)) { openPartnerPicker(game, t, b.closest(".task-card, .row, li") || b.parentElement); return; }
     if (game.noteRule?.(t.id)) {
       const host = b.closest(".task-card, .row, li") || b.parentElement;
       if (!host.querySelector(`[data-note-for="${t.id}"]`)) {
@@ -451,13 +455,67 @@ function receiptLine(game, a, check) {
   if (!game.state.achievements[a.id]) return "";
   const rc = game.state.receipts?.[a.id];
   if (!game.remote || !rc) return `<span class="tag" title="Earned in the offline demo">unverified</span>`;
-  if (!check) return `<button class="btn sm" data-receipt="${a.id}" title="Receipt ${esc(rc.payload.receiptId)}">Check receipt</button>`;
+  const trace = `<button class="btn sm" data-story="${a.id}" aria-expanded="${Boolean(stories[a.id])}">${stories[a.id] ? "Hide" : "Where it came from"}</button>`;
+  if (!check) return `<button class="btn sm" data-receipt="${a.id}" title="Receipt ${esc(rc.payload.receiptId)}">Check receipt</button>${trace}`;
   const bind = Object.entries(rc.payload.bindings).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(", ");
-  return `<span class="receipt ${check.valid ? "ok" : "bad"}">${check.valid ? `✓ Signed receipt valid${check.productionValid ? "" : " (development)"}` : `✕ ${esc((check.failures || []).join(" "))}`}</span>
+  return `<span class="receipt ${check.valid ? "ok" : "bad"}">${check.valid ? `✓ Signed receipt valid${check.productionValid ? "" : " (development)"}` : `✕ ${esc((check.failures || []).join(" "))}`}</span>${trace}
     ${check.valid ? `<span class="muted mono" style="font-size:11.5px;overflow-wrap:anywhere">${esc(rc.payload.receiptId)} · ${esc(bind)}</span>` : ""}`;
 }
 
-const checks = {};
+// ---------- a receipt's story: who issued it, why, what caused it, who approved it, what it became
+const EVIDENCE_KINDS = { "savings-deposit": "a savings deposit", income: "income", "debt-cleared": "a debt paid off", "debt-balance": "a debt balance", "subscription-cancelled": "a cancelled subscription", automation: "an automatic transfer", "monthly-expenses": "monthly expenses", "emergency-balance": "an emergency fund balance" };
+function storyActor(actor, s) {
+  const [kind, id = ""] = String(actor || "").split(/:(.*)/s);
+  if (kind === "player") return actor === s.who.issuedTo ? "You" : "A player";
+  if (kind === "bank") return id === "plaid" ? "Your bank (Plaid)" : id === "dev-simulated" ? "The simulated bank" : "Your bank";
+  if (kind === "server") return "This server";
+  if (kind === "partner") return "Your partner";
+  return actor || "Unknown";
+}
+function storyEvent(game, e) {
+  const C = game.content, task = `“${esc(C.taskById[e.id]?.title || e.id)}”`;
+  switch (e.type) {
+    case "task.completed": return `completed ${task}`;
+    case "task.claimed": return `said ${task} was done`;
+    case "task.bank-verified": case "task.partner-confirmed": return `confirmed ${task}`;
+    case "evidence.recorded": return `reported ${esc(EVIDENCE_KINDS[e.kind] || e.kind)}`;
+    case "profile.created": return "created the profile";
+    case "savings.updated": return `logged ${money(e.amount)} (${esc(SAVINGS_KINDS[e.kind] || e.kind)})`;
+    case "achievement.unlocked": return `unlocked “${esc(C.achById[e.id]?.title || e.id)}”`;
+    case "receipt.issued": return "signed the receipt";
+    case "sigil.acquired": return `earned the sigil <a href="#/sigils/${esc(e.id)}">${esc(game.sigil(e.id)?.name || e.id)}</a>`;
+    case "sigil.forged": return `forged the sigil ${esc(game.sigil(e.id)?.name || e.id)}`;
+    case "sigil.evolved": return `evolved the sigil ${esc(game.sigil(e.id)?.name || e.id)}`;
+    case "sigil.invoked": return `invoked the sigil ${esc(game.sigil(e.id)?.name || e.id)}`;
+    case "sigil.verified": return `verified the sigil ${esc(game.sigil(e.id)?.name || e.id)}`;
+    case "level.up": return `reached level ${e.level}`;
+    case "streak.extended": return `reached a ${e.length}-day streak`;
+    case "ritual.completed": return "completed the weekly ritual";
+    default: return esc(e.type);
+  }
+}
+function storyPanel(game, s) {
+  if (!s) return "";
+  if (s.loading) return `<div class="story"><p class="muted">Reading your event log…</p></div>`;
+  if (s.error) return `<div class="story"><p class="receipt bad">${esc(s.error)}</p></div>`;
+  const lines = (list, empty) => list.length
+    ? `<ul>${list.map(e => `<li><b>${storyActor(e.actor, s)}</b> ${storyEvent(game, e)} <span class="when">${timeAgo(e.at, game.now())}</span></li>`).join("")}</ul>`
+    : `<span class="muted">${empty}</span>`;
+  const read = Object.entries(s.why.read || {}).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(", ");
+  const old = "This was earned before the log kept causes, so only who and why are known.";
+  return `<div class="story">
+    <dl>
+      <dt>Issued by</dt><dd><span><b>${storyActor(s.who.issuedBy, s)}</b> signed it for you on ${new Date(s.who.at).toLocaleDateString()}</span><span class="muted mono">${esc(s.who.issuedBy.split(":")[1] || "")}</span></dd>
+      <dt>Why</dt><dd><code class="cond">${esc(s.why.condition)}</code>${read ? `<span class="muted mono">${esc(read)}</span>` : ""}</dd>
+      <dt>Caused by</dt><dd>${lines(s.causedBy, s.recorded ? "Nothing earlier led to it." : old)}</dd>
+      <dt>Approved by</dt><dd>${lines(s.approvedBy, s.recorded ? "Nobody yet." : old)}</dd>
+      <dt>It became</dt><dd>${lines(s.became, s.recorded ? "Nothing has followed from it yet." : old)}</dd>
+    </dl>
+    <p class="receipt ${s.chain.intact ? "ok" : "bad"}">${s.chain.intact ? `✓ Read from an intact event log (${fmt(s.chain.length)} events)` : "✕ Your event log has been changed since these events were recorded."}</p>
+  </div>`;
+}
+
+const checks = {}, stories = {};
 export const achievements = game => {
   let root; const f = { show: "all", type: "all", limit: 60 };
   return {
@@ -471,6 +529,15 @@ export const achievements = game => {
       root.querySelector("#atype").addEventListener("click", e => { const b = e.target.closest("[data-chip]"); if (b) { f.type = b.dataset.chip; f.limit = 60; this.update(); } });
       root.addEventListener("click", async e => {
         if (e.target.id === "amore") { f.limit += 60; this.update(); return; }
+        const t = e.target.closest("[data-story]");
+        if (t) {
+          const id = t.dataset.story;
+          if (stories[id]) { delete stories[id]; this.update(); return; }
+          stories[id] = { loading: true }; this.update();
+          const told = await game.receiptStory(id);
+          if (stories[id]) { stories[id] = told; this.update(); }
+          return;
+        }
         const b = e.target.closest("[data-receipt]"); if (!b) return;
         b.disabled = true; b.textContent = "Checking…";
         checks[b.dataset.receipt] = await game.verifyReceipt(b.dataset.receipt);
@@ -497,6 +564,7 @@ export const achievements = game => {
           <span class="d">${esc(a.description)}</span>
           <div class="meta"><span class="pill r-${a.rarity}">${a.rarity}</span><span class="tag">${a.type}</span>${a.evidence === "verified" ? `<span class="tag evidence" title="Needs data from a linked account. Self-reported amounts don't count.">verified data</span>` : ""}${s ? `<a class="reward-hint" href="#/sigils/${s.id}" style="${famStyle(s)}">${glyph(s, { locked: !game.owned(s.id) })}${esc(s.name)}</a>` : ""}${receiptLine(game, a, checks[a.id])}</div>
           ${done ? "" : `<code class="cond" style="grid-column:1/-1">${esc(a.unlockCondition)}</code>`}
+          ${storyPanel(game, stories[a.id])}
         </div>`;
       }).join("") || `<p class="empty">Nothing here yet.</p>`) + (list.length > f.limit ? `<button class="btn more" id="amore">Show more</button>` : "");
     },
@@ -509,8 +577,9 @@ export const profile = game => {
   return {
     mount(r) {
       root = r;
-      root.innerHTML = `<div class="page" id="pf"></div>${game.remote && game.bank?.enabled ? `<div class="page" id="bank-host" style="margin-top:24px"></div>` : ""}${game.remote ? `<div class="page" id="acct-host" style="margin-top:24px"></div>` : ""}`;
+      root.innerHTML = `<div class="page" id="pf"></div>${game.remote && game.bank?.enabled ? `<div class="page" id="bank-host" style="margin-top:24px"></div>` : ""}${game.remote ? `<div class="page" id="ref-host" style="margin-top:24px"></div><div class="page" id="acct-host" style="margin-top:24px"></div>` : ""}`;
       if (game.remote && game.bank?.enabled) bankPanel(game).mount(root.querySelector("#bank-host"));
+      if (game.remote) referralPanel(game).mount(root.querySelector("#ref-host"));
       if (game.remote) accountPanel(game).mount(root.querySelector("#acct-host"));
       root.addEventListener("submit", async e => {
         e.preventDefault();

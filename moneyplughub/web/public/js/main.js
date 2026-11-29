@@ -7,12 +7,15 @@ import { authApi, AUTH_ERRORS, LEGACY_TOKEN_KEY } from "./auth.js";
 import * as V from "./views.js";
 import { forge as forgeView } from "./forgeview.js";
 import { esc, fmt, toast } from "./ui.js";
+import { rememberRef, claimRememberedRef } from "./referralview.js";
 
 // Results of the Google redirect arrive as ?authError=…, ?welcome=google, ?linked=google or ?claimed=1.
 // Read them once and strip them from the address bar.
 const redirect = (() => {
   const q = new URLSearchParams(location.search);
   const out = { error: AUTH_ERRORS[q.get("authError")] || (q.get("authError") ? "Sign-in didn't complete. Try again." : ""), welcome: q.get("welcome") === "google", linked: q.get("linked") === "google", claimed: q.get("claimed") === "1" };
+  // An invite link (?ref=<userRef>) is kept until the visitor has signed in, then claimed once.
+  rememberRef(q.get("ref"));
   if ([...q.keys()].length) history.replaceState(null, "", location.pathname + location.hash);
   if (out.claimed) { try { localStorage.removeItem(LEGACY_TOKEN_KEY); } catch { /* ignore */ } }
   return out;
@@ -144,6 +147,7 @@ async function start() {
   if (redirect.claimed) notes.push({ kind: "info", text: "Your earlier progress is now tied to your Google sign-in." });
   if (redirect.error && game.remote) notes.push({ kind: "info", text: redirect.error });
   if (notes.length) setTimeout(() => toast(notes, game), 300);
+  if (game.remote) claimRememberedRef(game);
   game.subscribe(() => {
     if (!game.state.profile || currentKey.startsWith("onboarding")) { currentKey = ""; route(); return; }
     current?.update();

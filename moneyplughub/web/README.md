@@ -125,6 +125,19 @@ Completing one records a **claim** that pays nothing. When matching bank data ar
 
 The server checks every note; the browser's live word count is only a guide. Notes are kept with the account and listed under Profile → Your notes, visible only to the player. The prompts and minimums are in `progression.json#noteProof`, and `web/test/notes.test.mjs` covers them.
 
+### Invite links and "with someone" tasks
+
+Every player has an invite link, `https://moneyplughub.com/?ref=<their userRef>`, under Profile → Invite friends. The app keeps the code until the visitor has signed in, then claims it.
+- **Claiming:** an account joins through one invite only, within 24 hours of being created. Self-invites and invite loops are refused.
+
+Eight tasks are done with another person, tagged **with someone**: share a money win, teach a money skill, money buddy, family money meeting, potluck, free outing, clothing swap and group savings.
+- **Asking:** "Do it together" asks a partner to confirm. The partner must be someone you invited or who invited you, have a profile, and have an account at least 3 days old.
+- **Requests:** only one request can be open per task and pair, and it lapses after 14 days.
+- **Confirming:** the task counts for both of you, each completion tagged with the other person. Declining counts for nobody. A tap never completes these tasks.
+- **Privacy:** internal account ids never leave the server; people are identified by their userRef.
+
+Routes are `GET /api/referrals`, `POST /api/referrals/claim`, `POST /api/referrals/joint` and `POST /api/referrals/joint/respond` (`server/referrals.mjs`). The rules are in `progression.json#jointProof`, and `web/test/referrals.test.mjs` covers them.
+
 **What's stored:**
 - the access key from Plaid, encrypted with AES-256-GCM using `MPH_BANK_KEY`
 - per-account name, mask, type, the role you chose, and the last balance (for detecting a paid-off card)
@@ -219,6 +232,7 @@ From the `moneyplughub` folder, `npm test` runs everything. `npm run test:web` r
 | `web/test/balance.test.mjs` | XP pacing: rewards, per-action cap, reserve, ladders, a simulated year of play |
 | `web/test/bankrules.test.mjs` | tasks only the bank can confirm: claims, confirmation, the $1,000 balance rule, all-of rules, standing facts, expiry |
 | `web/test/notes.test.mjs` | note-proven tasks: missing, short, filler, mashed and copied notes are refused; real notes count and are saved |
+| `web/test/referrals.test.mjs` | invite links and claims (once, soon after sign-up, no self-invites or loops), with-someone tasks: partner rules, one open request, confirm credits both, decline, no internal ids leaked |
 | `web/test/server.test.mjs` | passkeys (with a software authenticator), sessions, CSRF, recovery codes, legacy migration, achievement tamper checks |
 | `web/test/forge.test.mjs`, `forge.server.test.mjs` | Sigil Forge rules (validation, rarity, realm, soul, digests), then forging over a session, real seals, the public verify endpoint and tampering |
 | `web/test/bank.test.mjs` | bank connection against a fake Plaid (`fakeplaid.mjs`): what counts as evidence, encryption at rest, no raw transactions stored, dedupe on re-sync, detecting cancelled subscriptions and paid-off cards, account roles, isolation between users, disconnecting |
@@ -244,6 +258,7 @@ web/
     store-d1.mjs        the same store on Cloudflare D1 (Worker)
     store-common.mjs    tables and helpers shared by both stores
     content.mjs         loads content/data, reloads on change
+    referrals.mjs       invite links, who invited whom, with-someone tasks confirmed by a partner
   worker/               Cloudflare Worker host (index.mjs, http.mjs, build.mjs, wrangler.toml)
   public/
     js/game.js          the rules (modes: local, authority, mirror)

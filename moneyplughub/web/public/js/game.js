@@ -573,6 +573,13 @@ export function createGame(content, opts = {}) {
     return null;
   }
 
+  // ---------- "with someone" tasks (progression.json#jointProof)
+  // On a server these count only when a partner confirms (server/referrals.mjs calls completeWith).
+  // The offline demo has no partners, so they complete like any other task there.
+  const JOINT = C.progression.jointProof || { tasks: [] };
+  const jointTask = taskId => JOINT.tasks.includes(taskId);
+  const needsPartner = taskId => mode !== "local" && jointTask(taskId);
+
   // ---------- weekly ritual (progression.json#weeklyRitual)
   // Weeks run Monday to Sunday on streak days (which roll over at 04:00).
   const RITUAL = C.progression.weeklyRitual;
@@ -628,7 +635,7 @@ export function createGame(content, opts = {}) {
     content: C,
     get state() { return state; },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    ritualStatus, bankVerifiable, bankRequired, pendingClaim, claimDays: CLAIM_DAYS, noteRule, noteProblem, now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
+    ritualStatus, bankVerifiable, bankRequired, pendingClaim, claimDays: CLAIM_DAYS, noteRule, noteProblem, jointTask, needsPartner, now, today, levelInfo, level, classInfo, classes, mastery, xpPreview, repeatIndex, nextAvailableAt, todaysXp,
     owned, slots, evolution, displayName, sigil, allSigils: () => [...C.sigils, ...Object.values(state.forged)], unlockLevel, tierOf, board, countsByCategory, FAMILY_TAGS,
     identityPath() {
       const totals = {};
@@ -657,6 +664,7 @@ export function createGame(content, opts = {}) {
       const task = C.taskById[taskId];
       if (!task) return { ok: false, reason: "Unknown task." };
       if (repeatIndex(task) >= 3) return { ok: false, reason: task.category === "structural" ? "Structural tasks count once." : "You've done this as often as it pays for now. It refreshes later." };
+      if (needsPartner(taskId)) return { ok: false, reason: "Do this one together with someone you invited, or who invited you. Choose \u201cDo it together\u201d, and it counts when they confirm." };
       if (noteRule(taskId)) {
         const problem = noteProblem(taskId, input.note);
         if (problem) return { ok: false, reason: problem };
@@ -683,6 +691,20 @@ export function createGame(content, opts = {}) {
         const r = recordCompletion(task, notices);
         verifyClaims(notices);
         verifyCompletions(notices);
+        return { ok: true, ...r };
+      });
+    },
+
+    // Server only: a partner confirmed a "with someone" task. partner: { userRef, displayName }.
+    completeWith(taskId, partner) {
+      const task = C.taskById[taskId];
+      if (!task || !jointTask(taskId)) return { ok: false, reason: "That task isn't one you do with a partner." };
+      if (repeatIndex(task) >= 3) return { ok: false, reason: "You've done this as often as it pays for now. It refreshes later." };
+      return withLevelCheck(notices => {
+        const r = recordCompletion(task, notices, { with: partner.userRef });
+        logEvent("task.partner-confirmed", { id: taskId }, { actor: "partner:" + partner.userRef, approves: r.seq });
+        verifyClaims(notices);
+        notices.push({ kind: "info", text: `Done together with ${partner.displayName}.` });
         return { ok: true, ...r };
       });
     },

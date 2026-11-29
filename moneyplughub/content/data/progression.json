@@ -255,6 +255,22 @@
       }
     }
   },
+  "jointProof": {
+    "description": "Tasks done with another person. They count only when someone you invited, or who invited you, confirms in their own account; then both of you get the task. The partner needs a profile and an account at least partnerMinAccountDays old. Requests lapse after requestDays. An invite link counts only if claimed within claimWindowHours of creating the account.",
+    "partnerMinAccountDays": 3,
+    "requestDays": 14,
+    "claimWindowHours": 24,
+    "tasks": [
+      "task_micro_040",
+      "task_weekly_009",
+      "task_weekly_012",
+      "task_weekly_036",
+      "task_lifestyle_011",
+      "task_lifestyle_024",
+      "task_lifestyle_031",
+      "task_lifestyle_035"
+    ]
+  },
   "streakSystem": {
     "definition": "A streak day is any local calendar day with at least one completed task. The day boundary is 04:00 in the user's timezone, so late-night completions count for the previous day.",
     "rewards": [

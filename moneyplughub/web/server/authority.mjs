@@ -137,6 +137,21 @@ export function createAuthority({ store, keys, loadContent, dev }) {
       });
     },
 
+    // A "with someone" task, after the partner confirmed it (server/referrals.mjs). With check: true it
+    // only reports whether this player could still be paid for the task, without changing anything.
+    async withPartner(userId, taskId, partner, { check = false } = {}) {
+      return store.withUser(userId, async () => {
+        const user = await store.load(userId);
+        const game = await open(user);
+        if (!game.state.profile) throw new HttpError(409, "Create a profile first.");
+        const task = game.content.taskById[taskId];
+        if (check) return { ok: Boolean(task) && game.repeatIndex(task) < 3 };
+        const result = game.completeWith(taskId, partner);
+        if (result.ok) await commit(user, game);
+        return { result, state: game.state };
+      });
+    },
+
     // From a linked-account provider (or the dev simulator). The client can never call this path
     // with source "provider": it requires the provider token.
     async evidence(userId, records, source) {

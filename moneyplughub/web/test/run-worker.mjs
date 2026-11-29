@@ -90,6 +90,7 @@ try {
     failed += await run("google.test.mjs", [BASE, fake.base, CLIENT_ID]) ? 1 : 0;
     failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
     failed += await run("bank.test.mjs", [BASE, plaid.base, dbPath]) ? 1 : 0;
+    failed += await run("referrals.test.mjs", [BASE, dbPath]) ? 1 : 0;
     if (failed && process.env.MPH_TEST_LOG) console.log(log);
   }
 } finally {

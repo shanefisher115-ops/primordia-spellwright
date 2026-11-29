@@ -6,7 +6,7 @@
 // two requests can't both take the same challenge or use the same recovery code.
 import { createHmac, randomBytes } from "node:crypto";
 import { ConflictError } from "./errors.mjs";
-import { TABLES_SQL, sha256, recoveryCode, normalizeCode } from "./store-common.mjs";
+import { TABLES_SQL, sha256, recoveryCode, normalizeCode, personRow, jointRow, JOINT_SELECT } from "./store-common.mjs";
 
 export { ConflictError };
 
@@ -58,7 +58,12 @@ export async function openD1Store(db, { sessionTtlMs = 30 * 86400e3 } = {}) {
   const store = {
     userRefFor,
     async revokedSet() { return new Set((await all("SELECT receipt_id FROM revoked_receipts")).map(r => r.receipt_id)); },
-    async sweep() { await db.batch(["challenges", "sessions", "oauth_states"].map(t => q(`DELETE FROM ${t} WHERE expires_at < ?`, now()))); },
+    async sweep() {
+      await db.batch([
+        ...["challenges", "sessions", "oauth_states"].map(t => q(`DELETE FROM ${t} WHERE expires_at < ?`, now())),
+        q("UPDATE joint_tasks SET status = 'expired' WHERE status = 'pending' AND expires_at < ?", now()),
+      ]);
+    },
 
     // ---------- users and game state
     load: loadUser,
@@ -184,6 +189,34 @@ export async function openD1Store(db, { sessionTtlMs = 30 * 86400e3 } = {}) {
 
     async backup() { throw new Error("D1 keeps its own point-in-time history (Time Travel); there is no file backup."); },
     async renameUser(userId, displayName) { await run("UPDATE users SET display_name = ? WHERE id = ?", displayName, userId); },
+
+    // ---------- referrals and "with someone" tasks
+    async addReferral(referredId, referrerId) {
+      return (await run("INSERT OR IGNORE INTO referrals (referred_id, referrer_id, created_at) VALUES (?, ?, ?)", referredId, referrerId, now())).changes === 1;
+    },
+    async referrerOf(userId) {
+      const r = await first("SELECT u.id, u.user_ref, u.display_name, u.created_at, r.created_at AS since FROM referrals r JOIN users u ON u.id = r.referrer_id WHERE r.referred_id = ?", userId);
+      return r ? personRow(r) : null;
+    },
+    async referredBy(userId) {
+      return (await all("SELECT u.id, u.user_ref, u.display_name, u.created_at, r.created_at AS since FROM referrals r JOIN users u ON u.id = r.referred_id WHERE r.referrer_id = ? ORDER BY r.created_at", userId)).map(personRow);
+    },
+    async createJoint({ taskId, fromUser, toUser, ttlMs }) {
+      const id = "jt_" + randomBytes(10).toString("hex");
+      await run("INSERT INTO joint_tasks (id, task_id, from_user, to_user, status, created_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)", id, taskId, fromUser, toUser, now(), now() + ttlMs);
+      return jointRow(await first(`${JOINT_SELECT} WHERE j.id = ?`, id));
+    },
+    async jointTask(id) { return jointRow(await first(`${JOINT_SELECT} WHERE j.id = ?`, String(id || ""))); },
+    async pendingJoint(taskId, fromUser, toUser) {
+      return jointRow(await first(`${JOINT_SELECT} WHERE j.task_id = ? AND j.from_user = ? AND j.to_user = ? AND j.status = 'pending' AND j.expires_at >= ?`, taskId, fromUser, toUser, now()));
+    },
+    async jointsFor(userId) {
+      return (await all(`${JOINT_SELECT} WHERE (j.from_user = ? OR j.to_user = ?) AND j.status = 'pending' AND j.expires_at >= ? ORDER BY j.created_at DESC`, userId, userId, now())).map(jointRow);
+    },
+    // Single use: only a pending, unexpired request addressed to this user changes, once.
+    async respondJoint(id, toUser, status) {
+      return (await run("UPDATE joint_tasks SET status = ?, responded_at = ? WHERE id = ? AND to_user = ? AND status = 'pending' AND expires_at >= ?", status, now(), String(id || ""), toUser, now())).changes === 1;
+    },
 
     // ---------- external identities (Google)
     async createOAuthState({ browserHash, codeVerifier, nonce, mode, userId = null, legacyUserId = null, inviteOk = false }) {

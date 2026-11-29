@@ -79,6 +79,7 @@ try {
     failed += await run("google.test.mjs", [BASE, fake.base, CLIENT_ID]) ? 1 : 0;
     failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
     failed += await run("bank.test.mjs", [BASE, plaid.base, data]) ? 1 : 0;
+    failed += await run("referrals.test.mjs", [BASE, data]) ? 1 : 0;
   }
 } finally {
   await main.stop();
