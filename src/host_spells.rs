@@ -20,7 +20,10 @@ pub fn cast(ritual: &Ritual, call: &HostCall) -> Vec<u8> {
 }
 
 fn list_devices(ritual: &Ritual) -> String {
-    let instance = &ritual.instance;
+    list_devices_on(&ritual.instance, ritual.physical)
+}
+
+pub fn list_devices_on(instance: &ash::Instance, hosting: vk::PhysicalDevice) -> String {
     let devices = match unsafe { instance.enumerate_physical_devices() } {
         Ok(d) => d,
         Err(e) => return format!("vkEnumeratePhysicalDevices failed: {e}"),
@@ -47,7 +50,7 @@ fn list_devices(ritual: &Ritual) -> String {
             vk::api_version_major(v),
             vk::api_version_minor(v),
             vk::api_version_patch(v),
-            if pd == ritual.physical { " <- hosting the MCP glyphs" } else { "" }
+            if pd == hosting { " <- hosting the MCP glyphs" } else { "" }
         ));
     }
     lines.join("\n")

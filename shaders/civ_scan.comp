@@ -1,0 +1,26 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Two-level exclusive prefix sum over inbox counts (256 x 256 = up to 65536 agents).
+// mode 0: one group per 256 agents; mode 1: one group over the group totals.
+layout(local_size_x = 256) in;
+#include "civ_common.glsl"
+shared uint sv[2][SCAN];
+void main() {
+    uint l = gl_LocalInvocationID.x, g = gl_WorkGroupID.x;
+    uint v = pc.mode == 0u ? ix[g * SCAN + l] : ix[3u * N + l];
+    sv[0][l] = v;
+    uint src = 0u;
+    barrier();
+    for (uint d = 1u; d < SCAN; d <<= 1) {
+        sv[1u - src][l] = sv[src][l] + (l >= d ? sv[src][l - d] : 0u);
+        barrier();
+        src = 1u - src;
+    }
+    uint inclusive = sv[src][l];
+    if (pc.mode == 0u) {
+        ix[2u * N + g * SCAN + l] = inclusive - v;
+        if (l == SCAN - 1u) ix[3u * N + g] = inclusive;
+    } else {
+        ix[3u * N + SCAN + l] = inclusive - v;
+    }
+}

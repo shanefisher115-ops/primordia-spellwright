@@ -200,6 +200,61 @@ is far slower than a CPU core on serial work: one block alone takes about
 Direct reads ran at 0.23 GB/s here; warm buffered reads come from RAM, so the
 two are not a like-for-like disk comparison.
 
+## Synthetic Civilization
+
+4096 agents that live, message, remember and act entirely in GPU memory.
+`src/civ_gpu.rs` runs `shaders/civ_*.comp`; `src/civ.rs` is a CPU twin with the
+same rules, used as the oracle and the baseline. The GPU seeds the agents, writes
+their requests, parses and routes them, runs the tools, writes the replies, and
+the agents read them. A batch of ticks is one pre-recorded command buffer. All
+state is in device-local memory the CPU cannot map; snapshots are copied out.
+
+```bash
+cargo run --release --example civ_bench
+```
+
+Every run below except the profile ended in exactly the CPU twin's state, with no lost
+messages. AMD Radeon integrated GPU + Ryzen 3 4300U, 24-33% background CPU load,
+2026-11-30. 1000 ticks, 20 ticks per submit, median of 3. CPU % is of one core.
+
+| Workload | Wire | GPU µs/tick | M requests/s | GPU busy | CPU | vs 1 CPU thread | vs 4 threads |
+|---|---|---:|---:|---:|---:|---:|---:|
+| L1 observe, remember, plan, message | JSON | 1481 | 11.1 | 99.7% | 0.43% | 3.5× | 1.4× |
+| L2 four messages | JSON | 1541 | 10.6 | 99.7% | 0.37% | 3.7× | 1.9× |
+| L3 8 reads + 2 writes | JSON | 4057 | 10.1 | 99.8% | 0.22% | 3.8× | 2.1× |
+| NPC observe, feel, remember, decide, act | JSON | 1670 | 12.3 | 99.7% | 0.34% | 3.6× | 1.8× |
+| L1 | packets | 264 | 62.0 | 99.3% | 2.1% | 2.9× | 1.9× |
+| L2 | packets | 174 | 94.2 | 99.2% | 2.6% | 3.1× | 2.4× |
+| L3 | packets | 370 | 110.8 | 99.4% | 2.0% | 3.2× | 1.7× |
+| NPC | packets | 280 | 73.1 | 99.4% | 2.1% | 2.6× | 1.4× |
+
+- 60 ticks/s with a snapshot every tick (1.23 M msg/s): JSON uses 12% of the GPU,
+  packets 3%, both under 1% of a core. 0-2 of 1200 deadlines missed per 20 s run.
+- Snapshot every 60 ticks: 12.2 M msg/s JSON, 69.8 M packets. Every tick: 9.9 M
+  and 47.1 M, because the CPU then waits for every tick.
+- JSON costs 6-11× more than packets. Parsing (requests, then replies) is most of
+  a JSON tick.
+- The GPU needs about 1000 agents to beat 4 threads on JSON, and more on packets.
+  At 256 agents 4 threads win (on packets, still at 1024). The 4-thread times vary a lot with background load.
+
+Host calls (1% of L1 requests, about 163 per tick):
+
+| Wire | Scheduling | µs/tick, no host calls | 1%, cached answers | 1%, live driver calls |
+|---|---|---:|---:|---:|
+| JSON | 1 tick per submit, CPU waits | 1767 | 2054 | 138708 |
+| JSON | 20 ticks per submit, 2 in flight | 1455 | 1464 | 133171 |
+| packets | 1 tick per submit, CPU waits | 359 | 753 | 134195 |
+| packets | 20 ticks per submit, 2 in flight | 265 | 275 | 132758 |
+
+Each live `listDevices` took about 1.6 ms in the driver, which swamps everything else.
+With cached answers, two batches in flight hide the host round trip almost
+completely, but answering uses 13% (JSON) to 78% (packets) of a core. Answers
+then arrive a batch or two later, so they must not steer the same tick.
+
+Limits: the agents are small state machines, not language models. JSON lines sit in
+fixed 96-byte slots, so `frame.comp`'s newline search is not part of this test.
+The CPU twin is straightforward scalar code, not hand-vectorized.
+
 ## Limits
 
 - 1 MiB of input, 4096 messages and 4 MiB of replies per tick; on overflow the

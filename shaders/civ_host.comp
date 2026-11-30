@@ -1,0 +1,19 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Delivers the CPU's answers: each agent hashes the bytes it was sent.
+// Accumulated commutatively, so delivery timing cannot change the result.
+layout(local_size_x = 64) in;
+#include "civ_common.glsl"
+layout(std430, set = 0, binding = 2) buffer MindWords { uint mind_w[]; };
+void main() {
+    uint q = gl_GlobalInvocationID.x;
+    if (q >= min(hq[2u + pc.parity], HOST_CAP)) return;
+    uint at = 8u + (pc.parity * HOST_CAP + q) * 4u;
+    uint base = (pc.parity * HOST_CAP + q) * HOST_REPLY_WORDS;
+    uint len = hr[base], h = 2166136261u;
+    for (uint p = 0u; p < len; p++) {
+        h ^= (hr[base + 1u + (p >> 2)] >> ((p & 3u) * 8u)) & 0xFFu;
+        h *= 16777619u;
+    }
+    atomicAdd(mind_w[hq[at + 2u] * 4u + 2u], rnd(hq[at], hq[at + 1u], h));
+}

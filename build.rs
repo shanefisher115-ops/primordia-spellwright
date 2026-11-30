@@ -3,7 +3,7 @@
 
 use std::{env, path::PathBuf, process::Command};
 
-const GLYPHS: &[&str] = &["frame", "parse", "respond", "lz4_decode"];
+const GLYPHS: &[&str] = &["frame", "parse", "respond", "lz4_decode", "render_sdf", "civ_init", "civ_tick", "civ_occupy", "civ_emit", "civ_parse", "civ_scan", "civ_tools", "civ_apply", "civ_host"];
 
 fn glslc() -> PathBuf {
     if let Ok(p) = env::var("GLSLC") {

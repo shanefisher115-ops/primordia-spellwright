@@ -1,0 +1,38 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// One threadling per request: the agent writes its request into GPU memory.
+layout(local_size_x = 64) in;
+#include "civ_common.glsl"
+#define STORE(w, v) req[w] = (v)
+#include "civ_write.glsl"
+void main() {
+    uint slot = gl_GlobalInvocationID.x;
+    if (slot >= K * N) return;
+    uint i = slot % N, k = slot / N, t = tick();
+    uint sp, a = 0u, b = 0u, np = 0u;
+    if (WORKLOAD == WL_SYNTH) sp = k + 1u;
+    else if (WORKLOAD == WL_MESSAGES) sp = SP_MESSAGE;
+    else if (WORKLOAD == WL_MEMORY) sp = k < 8u ? SP_REMEMBER : SP_STORE;
+    else sp = k == 0u ? SP_OBSERVE : k == 1u ? SP_FEEL : k == 2u ? SP_REMEMBER : k == 3u ? SP_DECIDE : SP_ACT;
+    if (HOST_PERMILLE > 0u && rnd(t, slot, 13u) % 1000u < HOST_PERMILLE) sp = SP_HOST_BASE + (rnd(t, slot, 14u) & 1u);
+
+    if (sp == SP_REMEMBER) {
+        np = 1u;
+        a = WORKLOAD == WL_MEMORY ? rnd(t, slot, 11u) % (N * MEM_PER_AGENT) : agents[i].memory_slot;
+    } else if (sp == SP_MESSAGE) {
+        np = 2u; a = rnd(t, slot, 11u) % N; b = rnd(t, slot, 12u) & 0xFFFFFFu;
+    } else if (sp == SP_STORE) {
+        np = 2u; a = i * MEM_PER_AGENT + (rnd(t, slot, 11u) & 31u); b = rnd(t, slot, 12u) & 0xFFFFFFFu;
+    }
+    if (WIRE == 0u) {
+        req[slot * 4u] = i; req[slot * 4u + 1u] = sp; req[slot * 4u + 2u] = a; req[slot * 4u + 3u] = b;
+        return;
+    }
+    w_begin(slot);
+    put_frag(0u); put_uint(i);
+    put_frag(1u); put_frag(sp >= SP_HOST_BASE ? 25u + sp - SP_HOST_BASE : 16u + sp); put_frag(2u);
+    if (np > 0u) { put_frag(3u); put_uint(a); }
+    if (np > 1u) { put_frag(4u); put_uint(b); }
+    put_frag(np > 0u ? 9u : 10u);
+    w_end();
+}

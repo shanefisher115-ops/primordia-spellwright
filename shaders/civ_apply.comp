@@ -1,0 +1,78 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// One threadling per agent: read every reply, fold the inbox, update the agent.
+// Inbox order is not fixed, so the fold is commutative.
+layout(local_size_x = 64) in;
+#include "civ_common.glsl"
+uint rb(uint p) { return (rep[p >> 2] >> ((p & 3u) * 8u)) & 0xFFu; }
+#include "json.glsl"
+uint f_id, f_kind, f_v0, f_v1;
+bool on_member(uint h, uint s, uint e) {
+    uint v = 0u;
+    if (rb(s) == 34u) {
+        uint nh = fnv(s + 1u, e - 1u);
+        bool hit = false;
+        for (uint k = 0u; k < 16u; k++) if (gr.names[k].x == nh) { v = gr.names[k].y; hit = true; break; }
+        if (!hit) return false;
+    } else if (!parse_uint(s, e, v)) return false;
+    if (h == gr.keys[0]) f_id = v;
+    else if (h == gr.keys[6]) f_v1 = v;
+    else { f_kind = lookup(16u, 16u, h); f_v0 = v; }
+    return f_kind != NOT_FOUND || h == gr.keys[0] || h == gr.keys[6];
+}
+#include "civ_walk.glsl"
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    bool live = i < N;
+    uint bad = 0u, got = 0u;
+    if (live) {
+        Agent ag = agents[i];
+        uvec4 mind = minds[i];
+        uint h = mind.x, t = tick();
+        uint plan = NOT_FOUND, act = NOT_FOUND, moved = 0u;
+        for (uint k = 0u; k < K; k++) {
+            uint slot = k * N + i;
+            if (WIRE == 0u) {
+                f_id = rep[slot * 4u]; f_kind = rep[slot * 4u + 1u]; f_v0 = rep[slot * 4u + 2u]; f_v1 = rep[slot * 4u + 3u];
+            } else {
+                f_id = NOT_FOUND; f_kind = NOT_FOUND; f_v0 = 0u; f_v1 = 0u;
+                if (!walk(slot * SLOT_WORDS * 4u, SLOT_WORDS * 4u, gr.keys[5])) f_id = NOT_FOUND;
+            }
+            if (f_id != i) { bad++; continue; }
+            h = mixh(mixh(mixh(h, f_kind), f_v0), f_v1);
+            if (f_kind == SP_PLAN) plan = f_v0;
+            else if (f_kind == SP_ACT) { moved = f_v0; act = f_v1; }
+        }
+        if (WORKLOAD == WL_SYNTH || WORKLOAD == WL_MESSAGES) {
+            uint base = inbox_base(i), fold = 0u;
+            got = ix[i];
+            for (uint m = 0u; m < got; m++) { uvec2 e = inbox[base + m]; fold += rnd(e.x, e.y, 21u); }
+            h = mixh(mixh(h, got), fold);
+            mind.y += got;
+        }
+        uint e = energy(ag), l = loc(ag), g = goal(ag);
+        uint action = WORKLOAD == WL_NPC ? act : plan;
+        if (action != NOT_FOUND) {
+            if (action == 0u) { l = WORKLOAD == WL_NPC ? moved : step_to(l, g); e -= min(e, 16u); }
+            else if (action == 1u) e = min(e + 512u, 60000u);
+            else if (action == 2u) {
+                e = min(e + 1024u, 60000u);
+                memories[ag.memory_slot] = 1u | (l << 3);
+                ag.memory_slot = i * MEM_PER_AGENT + ((ag.memory_slot + 1u) & 31u);
+                g = rnd(t, i, 77u) & 0xFFFFu;
+            } else { l = WORKLOAD == WL_NPC ? moved : dir_step(l, rnd(t, i, 78u)); e -= min(e, 16u); }
+            if (WORKLOAD == WL_NPC && l == g) g = rnd(t, i, 79u) & 0xFFFFu;
+            mind.w = action;
+        }
+        mind.x = h;
+        ag.energy_loc = e | (l << 16);
+        ag.target_pad = g;
+        agents[i] = ag;
+        minds[i] = mind;
+    }
+    uvec2 s = subgroupAdd(uvec2(bad, got));
+    if (subgroupElect()) {
+        if (s.x > 0u) atomicAdd(ctl.errors, s.x);
+        if (s.y > 0u) atomicAdd(ctl.received, s.y);
+    }
+}

@@ -11,6 +11,8 @@ pub mod reliquary;
 pub mod ritual;
 pub mod storage;
 pub mod chunk_cache;
+pub mod civ;
+pub mod civ_gpu;
 pub mod dispatcher;
 pub mod ring_buffer;
 pub mod daemon;

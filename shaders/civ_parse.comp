@@ -1,0 +1,47 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// One threadling per request: parse it, look the method up by hash, check its
+// arguments, and count messages per recipient for routing.
+layout(local_size_x = 64) in;
+#include "civ_common.glsl"
+uint rb(uint p) { return (req[p >> 2] >> ((p & 3u) * 8u)) & 0xFFu; }
+#include "json.glsl"
+uint f_id = NOT_FOUND, f_sp = NOT_FOUND, f_a = NOT_FOUND, f_b = NOT_FOUND;
+bool on_member(uint h, uint s, uint e) {
+    if (h == gr.keys[1]) {
+        if (rb(s) != 34u) return false;
+        f_sp = lookup(0u, 16u, fnv(s + 1u, e - 1u));
+        return true;
+    }
+    uint v;
+    if (!parse_uint(s, e, v)) return false;
+    if (h == gr.keys[0]) f_id = v;
+    else if (h == gr.keys[3]) f_a = v;
+    else if (h == gr.keys[4]) f_b = v;
+    return true;
+}
+#include "civ_walk.glsl"
+void main() {
+    uint slot = gl_GlobalInvocationID.x;
+    bool live = slot < K * N;
+    bool ok = false;
+    if (live) {
+        if (WIRE == 0u) {
+            f_id = req[slot * 4u]; f_sp = req[slot * 4u + 1u]; f_a = req[slot * 4u + 2u]; f_b = req[slot * 4u + 3u];
+            ok = true;
+        } else {
+            ok = walk(slot * SLOT_WORDS * 4u, SLOT_WORDS * 4u, gr.keys[2]);
+        }
+        ok = ok && f_id < N && f_sp != NOT_FOUND;
+        if (f_sp == SP_MESSAGE) ok = ok && f_a < N && f_b != NOT_FOUND;
+        else if (f_sp == SP_REMEMBER || f_sp == SP_STORE) ok = ok && f_a < N * MEM_PER_AGENT;
+        recs[slot] = ok ? uvec4(f_sp, f_id, f_a, f_b) : uvec4(SP_NONE, 0u, 0u, 0u);
+        if (ok && f_sp == SP_MESSAGE) atomicAdd(ix[f_a], 1u);
+    }
+    uint good = subgroupAdd(live && ok ? 1u : 0u);
+    uint bad = subgroupAdd(live && !ok ? 1u : 0u);
+    if (subgroupElect()) {
+        if (good > 0u) atomicAdd(ctl.requests, good);
+        if (bad > 0u) atomicAdd(ctl.errors, bad);
+    }
+}

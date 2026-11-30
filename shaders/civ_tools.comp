@@ -1,0 +1,96 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// One threadling per request: run the tool, then write the reply.
+// Host methods are queued for the CPU and answered later.
+layout(local_size_x = 64) in;
+#include "civ_common.glsl"
+#define STORE(w, v) rep[w] = (v)
+#include "civ_write.glsl"
+void main() {
+    uint gid = gl_GlobalInvocationID.x;
+    uint slot = pc.slot_begin * N + gid;
+    bool live = gid < pc.slot_count * N;
+    uint n_routed = 0u, n_read = 0u, n_write = 0u;
+    uvec4 r = live ? recs[slot] : uvec4(0u);
+    uint sp = r.x, i = r.y;
+    bool host = sp >= SP_HOST_BASE;
+    uint v0 = 0u, v1 = 0u;
+    if (live) {
+        Agent ag = agents[i];
+        uint l = loc(ag);
+        if (sp == SP_OBSERVE) {
+            uint x = l & 255u, y = l >> 8, c = 0u;
+            for (uint dy = 0u; dy < 11u; dy++)
+                for (uint dx = 0u; dx < 11u; dx++)
+                    c += occ[((x + dx - 5u) & 255u) | (((y + dy - 5u) & 255u) << 8)];
+            v0 = c - 1u;
+        } else if (sp == SP_REMEMBER) {
+            uint m = memories[r.z];
+            v0 = m & 7u; v1 = m >> 3;
+            n_read = 1u;
+        } else if (sp == SP_STORE) {
+            memories[r.z] = r.w;
+            v0 = r.z;
+            n_write = 1u;
+        } else if (sp == SP_MESSAGE) {
+            inbox[inbox_base(r.z) + atomicAdd(ix[N + r.z], 1u)] = uvec2(i, r.w);
+            v0 = r.z;
+            n_routed = 1u;
+        } else if (sp == SP_PLAN) {
+            uint c = results[i].x, kind = results[N + i].x;
+            if (energy(ag) < 8000u) v0 = 1u;
+            else if (c > 12u) v0 = 3u;
+            else if (l == goal(ag) || (kind == 1u && is_res(l))) v0 = 2u;
+        } else if (sp == SP_FEEL) {
+            uint c = results[i].x;
+            v0 = energy(ag) < 12000u ? 1u : c > 12u ? 2u : c < 3u ? 3u : 0u;
+        } else if (sp == SP_DECIDE) {
+            uint f = results[N + i].x;
+            uvec2 m = results[2u * N + i];
+            v0 = 0u; v1 = goal(ag);
+            if (f == 1u) {
+                if (is_res(l)) { v0 = 2u; v1 = l; }
+                else if (m.x == 1u) v1 = m.y & 0xFFFFu;
+                else { v0 = 1u; v1 = l; }
+            } else if (f == 2u) { v0 = 3u; v1 = l; }
+        } else if (sp == SP_ACT) {
+            uvec2 d = results[3u * N + i];
+            v1 = d.x;
+            v0 = d.x == 0u ? step_to(l, d.y) : d.x == 3u ? dir_step(l, rnd(tick(), i, 78u)) : l;
+        }
+        results[slot] = uvec2(v0, v1);
+
+        uint rk = host ? SP_NONE : sp;
+        if (WIRE == 0u) {
+            rep[slot * 4u] = i; rep[slot * 4u + 1u] = rk; rep[slot * 4u + 2u] = v0; rep[slot * 4u + 3u] = v1;
+        } else {
+            w_begin(slot);
+            put_frag(0u); put_uint(i); put_frag(6u); put_frag(32u + rk); put_frag(7u);
+            uint name = rk == SP_REMEMBER ? 48u : (rk == SP_PLAN || rk == SP_DECIDE) ? 56u : rk == SP_FEEL ? 60u : 0u;
+            if (name != 0u) { put_frag(2u); put_frag(name + v0); put_frag(2u); } else put_uint(v0);
+            if (rk == SP_REMEMBER || rk == SP_DECIDE || rk == SP_ACT) { put_frag(8u); put_uint(v1); }
+            put_frag(9u);
+            w_end();
+        }
+    }
+    if (HOST_PERMILLE > 0u) {
+        uint total = subgroupAdd(host ? 1u : 0u), off = subgroupExclusiveAdd(host ? 1u : 0u), first = 0u;
+        if (total > 0u) {
+            if (subgroupElect()) { first = atomicAdd(hq[pc.parity], total); atomicAdd(ctl.host_total, total); }
+            first = subgroupMax(first);
+        }
+        if (host) {
+            uint q = first + off;
+            if (q < HOST_CAP) {
+                uint at = 8u + (pc.parity * HOST_CAP + q) * 4u;
+                hq[at] = tick(); hq[at + 1u] = slot; hq[at + 2u] = i; hq[at + 3u] = sp;
+            } else atomicOr(hq[4], 1u);
+        }
+    }
+    uvec3 sums = subgroupAdd(uvec3(n_routed, n_read, n_write));
+    if (subgroupElect()) {
+        if (sums.x > 0u) atomicAdd(ctl.routed, sums.x);
+        if (sums.y > 0u) atomicAdd(ctl.reads, sums.y);
+        if (sums.z > 0u) atomicAdd(ctl.writes, sums.z);
+    }
+}

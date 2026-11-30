@@ -1,0 +1,6 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Advances the GPU-resident clock at the end of a batch (tick_off = ticks in the batch).
+layout(local_size_x = 1) in;
+#include "civ_common.glsl"
+void main() { ctl.base_tick += pc.tick_off; }
