@@ -66,6 +66,11 @@ export async function createRemoteGame(content, health, me) {
       const { data } = await request("POST", "/api/receipts/verify", { receipt });
       return data;
     },
+    // Where a receipt came from, read from the server's event log (server/receipts.mjs#receiptStory).
+    async receiptStory(achievementId) {
+      const { status, data } = await request("GET", "/api/receipts/story?achievement=" + encodeURIComponent(achievementId));
+      return status === 200 ? data : { error: data.error || "The server couldn't trace this receipt." };
+    },
   });
   return g;
 }
