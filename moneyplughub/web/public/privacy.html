@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Privacy · MoneyPlugHub</title><link rel="stylesheet" href="/styles.css">
+<style>body{overflow:auto}.legal{max-width:720px;margin:0 auto;padding:32px 16px 80px;line-height:1.6}.legal h2{margin:28px 0 8px}.legal li{margin:6px 0}.draft{border:1px solid var(--ember);padding:12px;border-radius:8px}</style></head>
+<body><main class="legal">
+<p><a href="/">← MoneyPlugHub</a></p>
+<h1>Privacy</h1>
+<p class="draft"><b>Draft.</b> This page hasn't been reviewed by a lawyer, and the [[bracketed]] parts still need filling in.</p>
+<p>MoneyPlugHub is run by [[operator name and country]]. Contact: [[contact email]]. Effective [[date]].</p>
+
+<h2>What we store</h2>
+<ul>
+<li><b>Account:</b> your name, a random account ID and when you joined.</li>
+<li><b>Sign-in:</b> passkey public keys and nicknames. If you use Google: your Google account ID and verified email. Recovery codes and session tokens are stored only as hashes. Sessions also keep your browser's user agent and times.</li>
+<li><b>Game progress:</b> tasks, XP, sigils, achievements, receipts, an activity log, amounts you enter, and the notes you write. Notes aren't separately encrypted, so whoever runs the database could technically read them.</li>
+<li><b>Bank link (optional):</b> an encrypted access key, your bank's name, account names, types and last digits, debt, emergency-fund and monthly-cost totals, whether recurring payments are active, and transaction IDs already counted. Matching deposits and side income are kept as evidence with their amount, date and transaction ID. We read your other transactions to find matches but don't save them. We never see your bank password.</li>
+<li><b>Invites:</b> who invited you, who you invited, and "with someone" requests. The people you're connected to this way can see your name.</li>
+</ul>
+
+<h2>What we use it for</h2>
+<p>To run your account and the game, to check tasks and achievements, and to keep the service secure. We don't sell your data, and we don't use bank data to choose offers.</p>
+
+<h2>Who else is involved</h2>
+<ul>
+<li><b>Cloudflare</b> hosts the site and database and processes every request, including your IP address. We also use IP addresses briefly, in memory, to limit abuse.</li>
+<li><b>Google</b> handles sign-in if you choose it. The site's fonts also load from Google Fonts, so Google receives your IP address when you visit.</li>
+<li><b>Plaid</b> connects your bank if you choose to link one, under <a href="https://plaid.com/legal/" rel="noopener">Plaid's own terms and privacy policy</a>.</li>
+<li><b>Affiliate networks and advertisers:</b> some tasks show paid links. If you click one, our link service records the task and the click, and the network gets a random click ID. We don't send it your name, email, account or bank data. The site you land on sees your IP address and follows its own privacy policy.</li>
+</ul>
+
+<h2>Cookies and browser storage</h2>
+<p>We use one cookie to keep you signed in, and a short-lived one during Google sign-in. Your browser's storage holds preferences, an invite code until it's used, and the offline demo's progress. We don't use advertising or analytics cookies.</p>
+
+<h2>How long we keep it, and your choices</h2>
+<ul>
+<li>We keep your data until you delete your account. Sign-in sessions expire after 30 days without use.</li>
+<li><b>Download it:</b> Profile → Account → Download my data.</li>
+<li><b>Delete it:</b> Profile → Account → Delete my account. This disconnects your banks at Plaid, deletes your data from the live database and revokes your receipts.</li>
+<li>After deletion, two things remain. We keep the random IDs of revoked receipts so old copies fail checks. Anyone you did a "with someone" task with keeps your random account ID in their own history.</li>
+<li>Database recovery history can still hold deleted data for up to 7 days [[confirm for your hosting plan]].</li>
+<li>Copies of receipts or sigils you shared yourself are outside our control.</li>
+</ul>
+
+<h2>Age</h2>
+<p>MoneyPlugHub is for people aged [[18]] and over.</p>
+
+<h2>Changes</h2>
+<p>We'll update this page when our practices change, and tell you in the app before any significant change [[confirm how you'll notify people]].</p>
+</main></body></html>

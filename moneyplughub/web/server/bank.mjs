@@ -202,5 +202,24 @@ export function createBank({ store, authority, plaid, box, HttpError, auth }) {
     for (const item of await store.bankItems()) if (!item.lastSyncAt || Date.now() - item.lastSyncAt > 24 * 3600e3) await sync(item.itemId);
   }
 
-  return { enabled, env: plaid?.env || null, routes, sync, syncDue };
+  // Before an account is deleted: end Plaid's access to every linked bank. Throws (so nothing is
+  // deleted) unless each one is revoked or Plaid says it no longer exists.
+  async function revokeAll(userId) {
+    for (const { itemId } of await store.bankItems(userId)) await locked(itemId, async () => {
+      const item = await store.bankItem(itemId);
+      if (!item) return;
+      try {
+        if (!enabled) throw new Error("bank connections are off");
+        await plaid.remove(tokenOf(item));
+      } catch (err) {
+        if (!["ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN"].includes(err.code)) {
+          console.error("Bank access couldn't be revoked:", err.message);
+          throw new HttpError(502, "We couldn't disconnect your bank just now, so nothing was deleted. Try again in a few minutes.");
+        }
+      }
+      await store.removeBankItem(itemId);
+    });
+  }
+
+  return { enabled, env: plaid?.env || null, routes, sync, syncDue, revokeAll };
 }

@@ -82,6 +82,7 @@ try {
     failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
     failed += await run("bank.test.mjs", [BASE, plaid.base, data]) ? 1 : 0;
     failed += await run("referrals.test.mjs", [BASE, data]) ? 1 : 0;
+    failed += await run("account.test.mjs", [BASE, plaid.base, data]) ? 1 : 0;
     failed += await run("offers.test.mjs", [BASE, growth.base]) ? 1 : 0;
   }
 } finally {

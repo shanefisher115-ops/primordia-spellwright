@@ -10,7 +10,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createHmac, randomBytes } from "node:crypto";
 import { ConflictError } from "./errors.mjs";
-import { TABLES_SQL, sha256, recoveryCode, normalizeCode, personRow, jointRow, JOINT_SELECT } from "./store-common.mjs";
+import { TABLES_SQL, sha256, recoveryCode, normalizeCode, personRow, jointRow, JOINT_SELECT, DELETE_USER_SQL, SESSIONS_SQL, JOINT_EXPORT_SQL } from "./store-common.mjs";
 
 export { ConflictError };
 
@@ -29,6 +29,8 @@ export async function openStore(dataDir, { sessionTtlMs = 30 * 86400e3 } = {}) {
   const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
   if (!hasColumn("oauth_states", "invite_ok")) db.exec("ALTER TABLE oauth_states ADD COLUMN invite_ok INTEGER NOT NULL DEFAULT 0");
   const q = sql => db.prepare(sql);
+  // node:sqlite takes plain "?" only; this expands the ?1, ?2 in SQL shared with D1.
+  const numbered = (sql, ...args) => { const list = []; const st = q(sql.replace(/\?(\d+)/g, (_, n) => { list.push(args[n - 1]); return "?"; })); return { run: () => st.run(...list), all: () => st.all(...list) }; };
   const tx = fn => { db.exec("BEGIN IMMEDIATE"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } };
 
   // Server-wide salt for userRef. Reuse the old salt.txt so refs stay stable after migration.
@@ -195,6 +197,15 @@ export async function openStore(dataDir, { sessionTtlMs = 30 * 86400e3 } = {}) {
     // Consistent snapshot of the whole database into one file (safe while the server runs).
     async backup(destFile) { db.exec(`VACUUM INTO '${String(destFile).replace(/'/g, "''")}'`); },
     async renameUser(userId, displayName) { q("UPDATE users SET display_name = ? WHERE id = ?").run(displayName, userId); },
+
+    // ---------- your data (account.mjs)
+    async sessionStartedAt(token) { return q("SELECT created_at FROM sessions WHERE id_hash = ?").get(sha256(token || ""))?.created_at ?? null; },
+    async accountRecords(userId) { return { sessions: q(SESSIONS_SQL).all(userId), joint: numbered(JOINT_EXPORT_SQL, userId).all() }; },
+    async deleteUser(userId) {
+      const at = now();
+      tx(() => { for (const sql of DELETE_USER_SQL) numbered(sql, userId, at).run(); });
+      for (const r of q("SELECT receipt_id FROM revoked_receipts").all()) revoked.add(r.receipt_id);
+    },
 
     // ---------- referrals and "with someone" tasks
     async addReferral(referredId, referrerId) {

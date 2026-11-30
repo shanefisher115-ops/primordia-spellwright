@@ -5,6 +5,14 @@ import { authApi, passkeysSupported, legacyToken } from "./auth.js";
 const G_ICON = `<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-16.7z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>`;
 import { esc, copyText } from "./ui.js";
 
+const LEGAL = `<a href="/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="/terms.html" target="_blank" rel="noopener">Terms</a>`;
+async function accountCall(method, path, body) {
+  const res = await fetch(path, { method, credentials: "same-origin", headers: { "content-type": "application/json", "x-mph-request": "1" }, body: body && JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
+  return data;
+}
+
 const dateText = ts => (ts ? new Date(ts).toLocaleDateString() : "never");
 
 export const auth = ({ health, onDone, error = "" }) => {
@@ -56,6 +64,7 @@ export const auth = ({ health, onDone, error = "" }) => {
             </div>
           </div>
           <p class="muted" style="font-size:13.5px">Just looking? <button class="linkish" data-switch-mode="local">Try the offline demo</button>. It's unverified and nothing is signed.</p>
+          <p class="muted" style="font-size:13.5px">${LEGAL}</p>
         </div>`;
 
       root.querySelector("#signup").addEventListener("submit", async e => {
@@ -114,7 +123,7 @@ export const recoveryCodes = ({ codes, intro, onContinue }) => ({
 });
 
 export const accountPanel = game => {
-  let root, me = game.account, newCodes = null, error = "", confirmAll = false;
+  let root, me = game.account, newCodes = null, error = "", confirmAll = false, confirmDelete = false;
   const refresh = async () => { try { me = await authApi.me(); } catch { /* keep the last copy */ } render(); };
   function render() {
     if (!me?.signedIn) { root.innerHTML = ""; return; }
@@ -142,6 +151,14 @@ export const accountPanel = game => {
             <div class="actions"><button class="btn" data-acct="logout">Sign out</button>${confirmAll ? `<span class="confirm" style="padding:6px 10px">Sign out on every device?<button class="btn danger sm" data-acct="logout-all">Sign out everywhere</button><button class="btn sm" data-acct="cancel">Cancel</button></span>` : `<button class="btn" data-acct="ask-all">Sign out everywhere</button>`}</div>
           </div>
         </div>
+        <div style="display:grid;gap:10px;margin-top:16px">
+          <span class="eyebrow">Your data</span>
+          <div class="actions"><button class="btn" data-acct="export">Download my data</button>${confirmDelete ? "" : `<button class="btn danger" data-acct="ask-delete">Delete my account</button>`}</div>
+          ${confirmDelete ? `<div class="confirm" style="display:grid;gap:8px"><span>This permanently deletes your account, progress, notes and bank links, and revokes your receipts. It can't be undone.</span>
+            <label class="field">Type DELETE to confirm<input type="text" id="delete-confirm" autocomplete="off" spellcheck="false"></label>
+            <div class="actions"><button class="btn danger sm" data-acct="delete">Delete forever</button><button class="btn sm" data-acct="cancel">Keep my account</button></div></div>` : ""}
+          <p class="muted" style="font-size:13px">${LEGAL}</p>
+        </div>
         ${error ? `<p class="err">${esc(error)}</p>` : ""}
       </div>`;
   }
@@ -162,7 +179,15 @@ export const accountPanel = game => {
           if (what === "codes") { newCodes = (await authApi.newRecoveryCodes()).recoveryCodes; await refresh(); return; }
           if (what === "copy-codes") { copyText(newCodes.join("\n"), b); return; }
           if (what === "ask-all") confirmAll = true;
-          if (what === "cancel") confirmAll = false;
+          if (what === "cancel") { confirmAll = false; confirmDelete = false; }
+          if (what === "ask-delete") confirmDelete = true;
+          if (what === "export") {
+            const url = URL.createObjectURL(new Blob([JSON.stringify(await accountCall("GET", "/api/account/export"), null, 2)], { type: "application/json" }));
+            Object.assign(document.createElement("a"), { href: url, download: "moneyplughub-my-data.json" }).click();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+            return;
+          }
+          if (what === "delete") { await accountCall("POST", "/api/account/delete", { confirm: root.querySelector("#delete-confirm").value.trim() }); location.hash = ""; location.reload(); return; }
           if (what === "logout") { await authApi.logout(); location.hash = ""; location.reload(); return; }
           if (what === "logout-all") { await authApi.logoutAll(); location.hash = ""; location.reload(); return; }
         } catch (err) { error = err.message; }

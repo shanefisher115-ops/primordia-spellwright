@@ -78,6 +78,12 @@ Google sign-in is in [`server/google.mjs`](server/google.mjs). It uses OpenID Co
 
 Before real users can sign in, publish the consent screen. Google asks for a privacy policy URL, a home page, and an authorized domain, and may review the app. The redirect URI must match `MPH_ORIGIN` exactly.
 
+### Your data
+
+Profile → Account has **Download my data** (`GET /api/account/export`) and **Delete my account** (`POST /api/account/delete`). Deletion needs `DELETE` typed and a sign-in from the last 15 minutes. It revokes Plaid access first and stops if that fails, then deletes the account and revokes its receipts in one transaction. Tested by `web/test/account.test.mjs`.
+
+`public/privacy.html` and `public/terms.html` are drafts. Fill in the `[[blanks]]` and have them reviewed before going public; the Worker build warns while any remain. A new table, or a new company that receives data, means updating the export, the deletion and the privacy page.
+
 ## Sigil Forge
 
 From level 5, players can forge their own sigils on the **Forge** screen. A forge charge is earned every 5 levels, and a player can keep up to 10 forged sigils.

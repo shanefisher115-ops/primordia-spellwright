@@ -137,3 +137,17 @@ export const jointRow = r => r && ({
 });
 export const JOINT_SELECT = `SELECT j.*, f.user_ref AS from_ref, f.display_name AS from_name, t.user_ref AS to_ref, t.display_name AS to_name
   FROM joint_tasks j JOIN users f ON f.id = j.from_user JOIN users t ON t.id = j.to_user`;
+
+// Deletes one account. Receipts are revoked from the stored state in the same transaction, so none
+// issued a moment earlier can slip through; everything else goes by explicit delete or cascade.
+export const DELETE_USER_SQL = [
+  `INSERT OR IGNORE INTO revoked_receipts (receipt_id, revoked_at)
+     SELECT json_extract(r.value, '$.payload.receiptId'), ?2 FROM users u, json_each(u.state_json, '$.receipts') r
+     WHERE u.id = ?1 AND json_extract(r.value, '$.payload.receiptId') IS NOT NULL`,
+  "DELETE FROM challenges WHERE ?2 > 0 AND (user_id = ?1 OR pending_user_id = ?1)",
+  "DELETE FROM oauth_states WHERE ?2 > 0 AND (user_id = ?1 OR legacy_user_id = ?1)",
+  "DELETE FROM users WHERE ?2 > 0 AND id = ?1",
+];
+export const SESSIONS_SQL = "SELECT created_at AS createdAt, last_seen_at AS lastSeenAt, expires_at AS expiresAt, user_agent AS userAgent FROM sessions WHERE user_id = ?";
+export const JOINT_EXPORT_SQL = `SELECT j.task_id AS taskId, j.status, j.created_at AS createdAt, j.responded_at AS respondedAt,
+  f.user_ref AS fromRef, t.user_ref AS toRef FROM joint_tasks j JOIN users f ON f.id = j.from_user JOIN users t ON t.id = j.to_user WHERE j.from_user = ?1 OR j.to_user = ?1`;

@@ -16,6 +16,7 @@ import { secretBox } from "./secretbox.mjs";
 import { createBank } from "./bank.mjs";
 import { createReferrals } from "./referrals.mjs";
 import { createOffers } from "./offers.mjs";
+import { createAccount } from "./account.mjs";
 import { verifyReceipt, auditEvents, receiptStory } from "./receipts.mjs";
 
 const MAX_BODY = 64 * 1024;
@@ -85,6 +86,7 @@ export function createApp({ config, store, keys, loadContent }) {
   const bankBox = secretBox(config.bankKey);
   const bank = createBank({ store, authority, plaid, box: bankBox, HttpError, auth });
   const referrals = createReferrals({ store, authority, auth, HttpError, loadContent, origin: origins[0] });
+  const account = createAccount({ store, auth, bank, HttpError, secureCookies: secure });
   const offers = createOffers({ growthUrl: config.growthUrl, growthToken: config.growthToken });
   const headers = securityHeaders({ secure, bankEnabled: bank.enabled });
 
@@ -176,7 +178,7 @@ export function createApp({ config, store, keys, loadContent }) {
     if (method !== "GET") checkCsrf(req);
 
     if (route === "POST /api/bank/sync") rateLimit("banksync:" + ip(req), 6);
-    const authRoute = auth.routes[route] || google.routes[route] || bank.routes[route] || referrals.routes[route];
+    const authRoute = auth.routes[route] || google.routes[route] || bank.routes[route] || referrals.routes[route] || account.routes[route];
     if (authRoute) {
       if (route.endsWith("/recover")) rateLimit("recover:" + ip(req), limits.recover);
       else rateLimit("auth:" + ip(req), limits.auth);

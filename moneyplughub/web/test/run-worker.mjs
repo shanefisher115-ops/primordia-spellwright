@@ -94,6 +94,7 @@ try {
     failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
     failed += await run("bank.test.mjs", [BASE, plaid.base, dbPath]) ? 1 : 0;
     failed += await run("referrals.test.mjs", [BASE, dbPath]) ? 1 : 0;
+    failed += await run("account.test.mjs", [BASE, plaid.base, dbPath]) ? 1 : 0;
     failed += await run("offers.test.mjs", [BASE, growth.base]) ? 1 : 0;
     if (failed && process.env.MPH_TEST_LOG) console.log(log);
   }

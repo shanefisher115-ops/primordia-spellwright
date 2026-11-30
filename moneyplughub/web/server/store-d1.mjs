@@ -6,7 +6,7 @@
 // two requests can't both take the same challenge or use the same recovery code.
 import { createHmac, randomBytes } from "node:crypto";
 import { ConflictError } from "./errors.mjs";
-import { TABLES_SQL, sha256, recoveryCode, normalizeCode, personRow, jointRow, JOINT_SELECT } from "./store-common.mjs";
+import { TABLES_SQL, sha256, recoveryCode, normalizeCode, personRow, jointRow, JOINT_SELECT, DELETE_USER_SQL, SESSIONS_SQL, JOINT_EXPORT_SQL } from "./store-common.mjs";
 
 export { ConflictError };
 
@@ -189,6 +189,11 @@ export async function openD1Store(db, { sessionTtlMs = 30 * 86400e3 } = {}) {
 
     async backup() { throw new Error("D1 keeps its own point-in-time history (Time Travel); there is no file backup."); },
     async renameUser(userId, displayName) { await run("UPDATE users SET display_name = ? WHERE id = ?", displayName, userId); },
+
+    // ---------- your data (account.mjs)
+    async sessionStartedAt(token) { return (await first("SELECT created_at FROM sessions WHERE id_hash = ?", sha256(token || "")))?.created_at ?? null; },
+    async accountRecords(userId) { return { sessions: await all(SESSIONS_SQL, userId), joint: await all(JOINT_EXPORT_SQL, userId) }; },
+    async deleteUser(userId) { const at = now(); await db.batch(DELETE_USER_SQL.map(sql => q(sql, userId, at))); },
 
     // ---------- referrals and "with someone" tasks
     async addReferral(referredId, referrerId) {
