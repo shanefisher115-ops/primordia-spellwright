@@ -429,3 +429,9 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .note-text { white-space: pre-wrap; margin: 8px 0 0; font-size: 14px; }
 /* The confirm note under a structural task: a sentence, not a short label, so it wraps across the card. */
 [data-structural-note] { white-space: normal; grid-column: 1 / -1; margin: 4px 0 0; }
+
+/* Recommended offer under a task: the link, with its disclosure in full beside it. */
+.offer-line { margin: 6px 0 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.offer-line a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.offer-line a:hover { text-decoration: underline; }
+.offer-line .muted { font-size: 12px; }

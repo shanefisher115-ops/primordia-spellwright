@@ -5,6 +5,7 @@ import { esc, fmt, money, cap, famStyle, timeAgo, chipGroup, toast, copyText } f
 import { accountPanel } from "./authviews.js";
 import { bankPanel } from "./bankview.js";
 import { referralPanel, openPartnerPicker } from "./referralview.js";
+import { offerLink } from "./offerview.js";
 export { auth, recoveryCodes } from "./authviews.js";
 
 const CATS = ["micro", "daily", "weekly", "monthly", "structural", "lifestyle"];
@@ -221,7 +222,7 @@ export const today = game => {
         <article class="task-card cat-${t.category} ${game.repeatIndex(t) >= 3 ? "done" : ""}" data-card="${t.id}">
           <div class="top"><span class="pill cat-${t.category}">${t.category}</span>${taskXpLabel(game, t)}</div>
           <span class="t">${esc(t.title)}</span>
-          <p class="d">${esc(t.description)}</p>
+          <p class="d">${esc(t.description)}</p>${offerLink(game, t)}
           <div class="foot">${rewardHint(game, t) || `<span class="tag">${esc(t.tags[0])}</span>`}${completeButton(game, t)}</div>
         </article>`).join("") || `<p class="empty">You've cleared the board. Browse the <a href="#/tasks">task library</a> for more.</p>`;
       const extra = doneToday.filter(t => !tasks.includes(t));
@@ -294,7 +295,7 @@ export const tasks = game => {
         <div class="row cat-${t.category}" data-card="${t.id}">
           <span class="t">${esc(t.title)}</span>
           <div class="act">${taskXpLabel(game, t)}${completeButton(game, t)}</div>
-          <span class="d">${esc(t.description)}</span>
+          <span class="d">${esc(t.description)}${offerLink(game, t)}</span>
           <div class="meta"><span class="pill cat-${t.category}">${t.category}</span>${t.tags.map(x => `<span class="tag">${esc(x)}</span>`).join("")}${rewardHint(game, t)}</div>
         </div>`).join("") || `<p class="empty">No tasks match these filters.</p>`) +
         (list.length > f.limit ? `<button class="btn more" id="tmore">Show more</button>` : "");

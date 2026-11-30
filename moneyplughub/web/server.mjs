@@ -119,7 +119,7 @@ createServer(async (req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname); }
   catch { res.writeHead(400).end("Bad request"); return; }
-  if (pathname.startsWith("/api/") || pathname.startsWith("/.well-known/")) return app.handle(req, res, pathname);
+  if (pathname.startsWith("/api/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/go/")) return app.handle(req, res, pathname);
   try { await staticFile(res, pathname); }
   catch (err) { console.error(err); if (!res.headersSent) res.writeHead(500).end("Server error"); }
 }).listen(PORT, HOST, () => {

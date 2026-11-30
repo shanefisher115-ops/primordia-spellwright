@@ -8,6 +8,7 @@ import * as V from "./views.js";
 import { forge as forgeView } from "./forgeview.js";
 import { esc, fmt, toast } from "./ui.js";
 import { rememberRef, claimRememberedRef } from "./referralview.js";
+import { loadOffers } from "./offerview.js";
 
 // Results of the Google redirect arrive as ?authError=…, ?welcome=google, ?linked=google or ?claimed=1.
 // Read them once and strip them from the address bar.
@@ -131,6 +132,7 @@ async function start() {
       const me = await authApi.me();
       if (!me.signedIn) { showAuth(health); return; }
       game = await createRemoteGame(content, health, me);
+      if (health.offers?.enabled) game.offers = await loadOffers();
     } else {
       game = createGame(content, { mode: "local" });
     }

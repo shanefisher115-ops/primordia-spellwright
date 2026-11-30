@@ -1,0 +1,29 @@
+{
+  "name": "moneyplughub-growth",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lead intake, consent-based email funnel and weekly engineering-log syndication for Manufactor / MoneyPlugHub",
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "intake": "node src/autonomousIntake.ts",
+    "funnel": "node src/funnelOrchestrator.mjs",
+    "blog": "node src/blogSyndicateWorker.ts",
+    "blog:once": "node src/blogSyndicateWorker.ts --once",
+    "genkey": "node scripts/genkey.mjs",
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc -p . --noEmit",
+    "panel:demo": "node scripts/panel-demo.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "express": "^4.21.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  }
+}

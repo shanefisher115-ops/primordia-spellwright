@@ -15,6 +15,7 @@ import { plaidClient } from "./plaid.mjs";
 import { secretBox } from "./secretbox.mjs";
 import { createBank } from "./bank.mjs";
 import { createReferrals } from "./referrals.mjs";
+import { createOffers } from "./offers.mjs";
 import { verifyReceipt, auditEvents, receiptStory } from "./receipts.mjs";
 
 const MAX_BODY = 64 * 1024;
@@ -44,6 +45,9 @@ export function configFromEnv(env, { port = 5179, dev = false } = {}) {
     },
     plaid: { clientId: env.MPH_PLAID_CLIENT_ID, secret: env.MPH_PLAID_SECRET, env: env.MPH_PLAID_ENV || "sandbox", baseUrl: env.MPH_PLAID_URL },
     bankKey: env.MPH_BANK_KEY,
+    // Recommended offers come from the growth service (growth/); off unless both are set.
+    growthUrl: env.MPH_GROWTH_URL ? env.MPH_GROWTH_URL.replace(/\/+$/, "") : undefined,
+    growthToken: env.MPH_GROWTH_TOKEN,
     inviteEnv: { MPH_INVITE_CODES: env.MPH_INVITE_CODES, MPH_ALLOWED_EMAILS: env.MPH_ALLOWED_EMAILS },
   };
 }
@@ -81,6 +85,7 @@ export function createApp({ config, store, keys, loadContent }) {
   const bankBox = secretBox(config.bankKey);
   const bank = createBank({ store, authority, plaid, box: bankBox, HttpError, auth });
   const referrals = createReferrals({ store, authority, auth, HttpError, loadContent, origin: origins[0] });
+  const offers = createOffers({ growthUrl: config.growthUrl, growthToken: config.growthToken });
   const headers = securityHeaders({ secure, bankEnabled: bank.enabled });
 
   // ---------- helpers
@@ -129,7 +134,7 @@ export function createApp({ config, store, keys, loadContent }) {
     const route = `${method} ${pathname}`;
 
     if (route === "GET /api/health") {
-      return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: dev, rpId, googleSignIn: google.enabled, bank: { enabled: bank.enabled, env: bank.env }, invite: { codes: invites.usesCodes, emails: invites.usesEmails } });
+      return send(res, 200, { ok: true, mode: "server", environment: authority.environment, keyId: keys.keyId, devTools: dev, rpId, googleSignIn: google.enabled, bank: { enabled: bank.enabled, env: bank.env }, invite: { codes: invites.usesCodes, emails: invites.usesEmails }, offers: { enabled: offers.enabled } });
     }
     if (route === "GET /.well-known/mph-receipt-keys.json") {
       return send(res, 200, { keys: [{ keyId: keys.keyId, alg: "Ed25519", use: "achievement-receipts", createdAt: keys.createdAt, jwk: keys.publicJwk }] });
@@ -162,6 +167,12 @@ export function createApp({ config, store, keys, loadContent }) {
     }
 
     // Everything below is called by the app in a browser.
+    // A recommended offer: a top-level link the player opens, so no CSRF header (it changes nothing here).
+    if (route === "GET /go/offer") {
+      rateLimit("go:" + ip(req), 30);
+      return offers.go(req, res);
+    }
+
     if (method !== "GET") checkCsrf(req);
 
     if (route === "POST /api/bank/sync") rateLimit("banksync:" + ip(req), 6);
@@ -176,6 +187,7 @@ export function createApp({ config, store, keys, loadContent }) {
     const userId = await auth.requireUser(req);
     rateLimit("user:" + userId, limits.user);
     if (route === "GET /api/state") return send(res, 200, { ...(await authority.state(userId)), environment: authority.environment });
+    if (route === "GET /api/offers") return send(res, 200, { offers: await offers.list() });
     if (route === "POST /api/events") return send(res, 200, await authority.event(userId, await readBody(req)));
     if (route === "GET /api/receipts") {
       const { state } = await authority.state(userId);

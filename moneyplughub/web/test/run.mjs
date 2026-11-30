@@ -16,6 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startFakeGoogle } from "./fakegoogle.mjs";
 import { startFakePlaid } from "./fakeplaid.mjs";
+import { startFakeGrowth } from "./fakegrowth.mjs";
 import { randomBytes } from "node:crypto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -27,7 +28,7 @@ const CLIENT_ID = "test-client.apps.googleusercontent.com";
 
 const run = (file, args = [], env = {}) => new Promise(resolve => {
   const p = spawn(process.execPath, ["--no-warnings", path.join(here, file), ...args], { stdio: "inherit", env: { ...process.env, ...env } });
-  p.on("exit", code => resolve(code ?? 1));
+  p.on("exit", (code, signal) => { if (code !== 0) console.log(`${file} exited with ${code ?? signal}`); resolve(code ?? 1); });
 });
 
 // Starts a server and waits for /api/health. Returns a stop function and the captured log.
@@ -70,8 +71,9 @@ await writeFile(path.join(data, "index.json"), JSON.stringify({
 
 const fake = await startFakeGoogle({ clientId: CLIENT_ID, clientSecret: "test-secret", redirectUri: `${BASE}/api/auth/google/callback` });
 const plaid = await startFakePlaid({ clientId: "test-plaid-client", secret: "test-plaid-secret" });
+const growth = await startFakeGrowth({ token: "test-growth-token" });
 const plaidEnv = { MPH_PLAID_CLIENT_ID: "test-plaid-client", MPH_PLAID_SECRET: "test-plaid-secret", MPH_PLAID_ENV: "sandbox", MPH_PLAID_URL: plaid.base, MPH_BANK_KEY: randomBytes(32).toString("base64") };
-const main = await startServer(PORT, { MPH_DATA_DIR: data, MPH_PROVIDER_TOKEN: PROVIDER, MPH_RATE_AUTH: "1000", ...googleEnv(fake), ...plaidEnv });
+const main = await startServer(PORT, { MPH_DATA_DIR: data, MPH_PROVIDER_TOKEN: PROVIDER, MPH_RATE_AUTH: "1000", ...googleEnv(fake), ...plaidEnv, MPH_GROWTH_URL: growth.base, MPH_GROWTH_TOKEN: "test-growth-token" });
 try {
   if (!main.up) { console.log("Server didn't start:\n" + main.log); failed++; }
   else {
@@ -80,11 +82,13 @@ try {
     failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
     failed += await run("bank.test.mjs", [BASE, plaid.base, data]) ? 1 : 0;
     failed += await run("referrals.test.mjs", [BASE, data]) ? 1 : 0;
+    failed += await run("offers.test.mjs", [BASE, growth.base]) ? 1 : 0;
   }
 } finally {
   await main.stop();
   await fake.close();
   await plaid.close();
+  await growth.close();
   await rm(data, { recursive: true, force: true });
 }
 

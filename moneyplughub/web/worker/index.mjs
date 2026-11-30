@@ -42,7 +42,7 @@ export default {
     const url = new URL(request.url);
     let pathname;
     try { pathname = decodeURIComponent(url.pathname); } catch { return new Response("Bad request", { status: 400 }); }
-    if (!pathname.startsWith("/api/") && !pathname.startsWith("/.well-known/")) return env.ASSETS.fetch(request);
+    if (!pathname.startsWith("/api/") && !pathname.startsWith("/.well-known/") && !pathname.startsWith("/go/")) return env.ASSETS.fetch(request);
 
     let app;
     try { ({ app } = await boot(env)); }

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { startFakeGoogle } from "./fakegoogle.mjs";
 import { startFakePlaid } from "./fakeplaid.mjs";
+import { startFakeGrowth } from "./fakegrowth.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const workerDir = path.resolve(here, "../worker");
@@ -22,7 +23,7 @@ const CLIENT_ID = "test-client.apps.googleusercontent.com";
 
 const run = (file, args = []) => new Promise(resolve => {
   const p = spawn(process.execPath, ["--no-warnings", path.join(here, file), ...args], { stdio: "inherit" });
-  p.on("exit", code => resolve(code ?? 1));
+  p.on("exit", (code, signal) => { if (code !== 0) console.log(`${file} exited with ${code ?? signal}`); resolve(code ?? 1); });
 });
 // Wrangler keeps several SQLite files in its state folder; the D1 one has the app's tables.
 async function findSqlite(dir) {
@@ -42,6 +43,7 @@ async function findSqlite(dir) {
 const tmp = await mkdtemp(path.join(os.tmpdir(), "mph-worker-"));
 const fake = await startFakeGoogle({ clientId: CLIENT_ID, clientSecret: "test-secret", redirectUri: `${BASE}/api/auth/google/callback` });
 const plaid = await startFakePlaid({ clientId: "test-plaid-client", secret: "test-plaid-secret" });
+const growth = await startFakeGrowth({ token: "test-growth-token" });
 const vars = {
   MPH_ORIGIN: BASE, MPH_PROVIDER_TOKEN: PROVIDER, MPH_RATE_AUTH: "1000",
   MPH_RECEIPT_KEY: Buffer.from(generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" })).toString("base64"),
@@ -49,6 +51,7 @@ const vars = {
   MPH_GOOGLE_AUTH_URL: `${fake.base}/auth`, MPH_GOOGLE_TOKEN_URL: `${fake.base}/token`, MPH_GOOGLE_JWKS_URL: `${fake.base}/certs`,
   MPH_PLAID_CLIENT_ID: "test-plaid-client", MPH_PLAID_SECRET: "test-plaid-secret", MPH_PLAID_ENV: "sandbox", MPH_PLAID_URL: plaid.base,
   MPH_BANK_KEY: randomBytes(32).toString("base64"),
+  MPH_GROWTH_URL: growth.base, MPH_GROWTH_TOKEN: "test-growth-token",
 };
 const envFile = path.join(tmp, "test.vars");
 await writeFile(envFile, Object.entries(vars).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
@@ -91,6 +94,7 @@ try {
     failed += await run("forge.server.test.mjs", [BASE]) ? 1 : 0;
     failed += await run("bank.test.mjs", [BASE, plaid.base, dbPath]) ? 1 : 0;
     failed += await run("referrals.test.mjs", [BASE, dbPath]) ? 1 : 0;
+    failed += await run("offers.test.mjs", [BASE, growth.base]) ? 1 : 0;
     if (failed && process.env.MPH_TEST_LOG) console.log(log);
   }
 } finally {
@@ -98,6 +102,7 @@ try {
   await new Promise(r => p.exitCode !== null ? r() : p.on("exit", r));
   await fake.close();
   await plaid.close();
+  await growth.close();
   await rm(tmp, { recursive: true, force: true }).catch(() => {});
 }
 console.log(failed ? `\n${failed} worker suite(s) failed` : "\nAll worker suites passed");

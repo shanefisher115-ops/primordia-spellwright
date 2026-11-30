@@ -1,0 +1,16 @@
+[
+  {
+    "id": "cnc_runs",
+    "label": "Manufacturing runs",
+    "dbPath": "/data/telemetry/manufactor.sqlite",
+    "timeFormat": "iso",
+    "sql": "SELECT 'Runs completed' AS metric, COUNT(*) AS value, 'runs' AS unit FROM runs WHERE status = 'completed' AND finished_at >= :since AND finished_at < :until UNION ALL SELECT 'Mean cycle time', AVG(cycle_seconds), 's' FROM runs WHERE status = 'completed' AND finished_at >= :since AND finished_at < :until"
+  },
+  {
+    "id": "gpu_inference",
+    "label": "GPU model inference",
+    "dbPath": "/data/telemetry/inference.sqlite",
+    "timeFormat": "epoch_ms",
+    "sql": "SELECT 'Inferences' AS metric, COUNT(*) AS value, '' AS unit FROM inferences WHERE ts >= :since AND ts < :until UNION ALL SELECT 'Mean latency', AVG(latency_ms), 'ms' FROM inferences WHERE ts >= :since AND ts < :until"
+  }
+]

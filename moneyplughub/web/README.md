@@ -138,6 +138,16 @@ Eight tasks are done with another person, tagged **with someone**: share a money
 
 Routes are `GET /api/referrals`, `POST /api/referrals/claim`, `POST /api/referrals/joint` and `POST /api/referrals/joint/respond` (`server/referrals.mjs`). The rules are in `progression.json#jointProof`, and `web/test/referrals.test.mjs` covers them.
 
+### Recommended offers
+
+Tasks can show a **Recommended** affiliate offer, with the disclosure in full beside it, for example a high-yield savings account on "Open a high-yield savings account".
+- **Where offers come from:** the growth service (`../growth`), which owns the offer catalog, the link ledger and the affiliate control panel, shared with the email funnel and blog posts. This server only relays.
+- **Showing them:** it caches the offers approved for app traffic for 10 minutes. If growth is down, it shows what it had, or nothing.
+- **Clicking:** `/go/offer` asks growth for a fresh tracked link, sending only the offer and the task, then redirects to it.
+- **Privacy:** the browser never talks to growth, and nothing about the player is sent anywhere.
+
+It's off unless `MPH_GROWTH_URL` (growth's `PUBLIC_BASE_URL`) and `MPH_GROWTH_TOKEN` (growth's `APP_TOKEN`) are set. Setup is in `../growth/AFFILIATES.md`, and `web/test/offers.test.mjs` covers it against a fake growth service.
+
 **What's stored:**
 - the access key from Plaid, encrypted with AES-256-GCM using `MPH_BANK_KEY`
 - per-account name, mask, type, the role you chose, and the last balance (for detecting a paid-off card)
@@ -233,6 +243,7 @@ From the `moneyplughub` folder, `npm test` runs everything. `npm run test:web` r
 | `web/test/bankrules.test.mjs` | tasks only the bank can confirm: claims, confirmation, the $1,000 balance rule, all-of rules, standing facts, expiry |
 | `web/test/notes.test.mjs` | note-proven tasks: missing, short, filler, mashed and copied notes are refused; real notes count and are saved |
 | `web/test/referrals.test.mjs` | invite links and claims (once, soon after sign-up, no self-invites or loops), with-someone tasks: partner rules, one open request, confirm credits both, decline, no internal ids leaked |
+| `web/test/offers.test.mjs` | recommended offers from a fake growth service: cleaning the list, task-only links, nothing about the player forwarded, foreign links refused, cache when growth is down |
 | `web/test/server.test.mjs` | passkeys (with a software authenticator), sessions, CSRF, recovery codes, legacy migration, achievement tamper checks |
 | `web/test/forge.test.mjs`, `forge.server.test.mjs` | Sigil Forge rules (validation, rarity, realm, soul, digests), then forging over a session, real seals, the public verify endpoint and tampering |
 | `web/test/bank.test.mjs` | bank connection against a fake Plaid (`fakeplaid.mjs`): what counts as evidence, encryption at rest, no raw transactions stored, dedupe on re-sync, detecting cancelled subscriptions and paid-off cards, account roles, isolation between users, disconnecting |
@@ -259,6 +270,7 @@ web/
     store-common.mjs    tables and helpers shared by both stores
     content.mjs         loads content/data, reloads on change
     referrals.mjs       invite links, who invited whom, with-someone tasks confirmed by a partner
+    offers.mjs          recommended offers on tasks, relayed from the growth service
   worker/               Cloudflare Worker host (index.mjs, http.mjs, build.mjs, wrangler.toml)
   public/
     js/game.js          the rules (modes: local, authority, mirror)

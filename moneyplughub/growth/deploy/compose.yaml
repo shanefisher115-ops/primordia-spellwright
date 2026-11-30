@@ -1,0 +1,98 @@
+# docker compose --env-file ../.env -f compose.yaml up -d --build
+name: primordia-growth
+
+x-service: &service
+  build: { context: .., dockerfile: deploy/Dockerfile }
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+x-supabase: &supabase
+  SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL in .env}
+  SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY in .env}
+
+x-offers: &offers
+  MPH_ENGINE_DB: /data/engine/moneyplughub.db
+  CPA_EMAIL_ALLOWLIST: ${CPA_EMAIL_ALLOWLIST:-}
+  CPA_CONTENT_ALLOWLIST: ${CPA_CONTENT_ALLOWLIST:-}
+  CPA_SUBID_PARAM: ${CPA_SUBID_PARAM:-s2}
+
+services:
+  intake:
+    <<: *service
+    command: ["node", "src/autonomousIntake.ts"]
+    environment:
+      <<: [*supabase, *offers]
+      HOST: 0.0.0.0                      # inside the container; the host side is pinned to the tailnet address below
+      PORT: 8090
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      MESH_INTAKE_TOKEN: ${MESH_INTAKE_TOKEN:?Set MESH_INTAKE_TOKEN in .env}
+      UNSUB_SECRET: ${UNSUB_SECRET:?Set UNSUB_SECRET in .env}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
+      BRAND_NAME: ${BRAND_NAME:-Manufactor}
+      ALPP_SIGNING_KEY_FILE: /run/secrets/alpp_signing_key
+      # Affiliate control panel (AFFILIATES.md). Each is optional: unset turns that part off.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      POSTBACK_SECRET: ${POSTBACK_SECRET:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      APP_TOKEN: ${APP_TOKEN:-}
+    secrets: [alpp_signing_key]
+    ports:
+      - "${MESH_BIND_IP:-100.71.9.113}:8090:8090"      # tailnet only: not published on the LAN or 0.0.0.0
+    volumes:
+      - ${MPH_ENGINE_DB_HOST_FILE:?Set MPH_ENGINE_DB_HOST_FILE in .env}:/data/engine/moneyplughub.db:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  funnel:
+    <<: *service
+    command: ["node", "src/funnelOrchestrator.mjs"]
+    environment:
+      <<: *supabase
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}
+      UNSUB_SECRET: ${UNSUB_SECRET:?Set UNSUB_SECRET in .env}
+      RESEND_API_KEY: ${RESEND_API_KEY:?Set RESEND_API_KEY in .env}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      MAIL_POSTAL_ADDRESS: ${MAIL_POSTAL_ADDRESS:?Set MAIL_POSTAL_ADDRESS in .env}
+      BRAND_NAME: ${BRAND_NAME:-Manufactor}
+      MANUFACTOR_SESSION_URL: ${MANUFACTOR_SESSION_URL:-}
+      BATCH_OFFER_TEXT: ${BATCH_OFFER_TEXT:-}
+    depends_on:
+      intake: { condition: service_healthy }
+
+  blog:
+    <<: *service
+    command: ["node", "src/blogSyndicateWorker.ts"]
+    environment:
+      <<: [*supabase, *offers]
+      SITE_URL: ${SITE_URL:?Set SITE_URL in .env}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}     # recommendation links go through its /go/
+      TELEMETRY_SOURCES_FILE: /config/telemetry-sources.json
+      BLOG_OUT_DIR: /out
+      SYNDICATE_AUTOPUBLISH: ${SYNDICATE_AUTOPUBLISH:-false}
+      DEVTO_API_KEY: ${DEVTO_API_KEY:-}
+      MEDIUM_TOKEN: ${MEDIUM_TOKEN:-}
+      BLOG_TAGS: ${BLOG_TAGS:-cnc,manufacturing,engineering,devlog}
+      BRAND_NAME: ${BRAND_NAME:-Manufactor}
+      ALPP_SIGNING_KEY_FILE: /run/secrets/alpp_signing_key
+    secrets: [alpp_signing_key]
+    volumes:
+      - ./telemetry-sources.json:/config/telemetry-sources.json:ro
+      - ${TELEMETRY_HOST_DIR:?Set TELEMETRY_HOST_DIR in .env}:/data/telemetry:ro
+      - ${MPH_ENGINE_DB_HOST_FILE:?Set MPH_ENGINE_DB_HOST_FILE in .env}:/data/engine/moneyplughub.db:ro
+      - blog_out:/out
+
+secrets:
+  alpp_signing_key:
+    file: ${ALPP_SIGNING_KEY_HOST_FILE:?Set ALPP_SIGNING_KEY_HOST_FILE in .env}
+
+volumes:
+  blog_out:

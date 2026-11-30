@@ -28,6 +28,7 @@ npm run worker:deploy   # build and deploy to Cloudflare
   - `MPH_GOOGLE_CLIENT_ID`, `MPH_GOOGLE_CLIENT_SECRET`
   - `MPH_PLAID_CLIENT_ID`, `MPH_PLAID_SECRET`, `MPH_BANK_KEY`
   - `MPH_INVITE_CODES`, `MPH_ALLOWED_EMAILS`: change these to open or close sign-ups. No redeploy is needed.
+  - `MPH_GROWTH_URL` (a plain var is fine) and `MPH_GROWTH_TOKEN`: recommended offers from the growth service. See `growth/AFFILIATES.md`.
 - **Limits:** the free plan allows 100,000 requests a day, 10 ms of CPU per request, and a 5 GB D1 database. A typical request uses 1–3 ms of CPU, rising to about 5 ms for a player with a year of history. A player's saved history keeps growing, so trim old events before it gets near the limit.
 
 ## Restoring the database
