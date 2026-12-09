@@ -267,6 +267,10 @@ bool UPrimordiaWorldTickSubsystem::ApplyWakeEntity(const FString& Entity)
 	{
 		if (Comp && Comp->ComponentHasTag(TagEmbers))
 		{
+			if (USceneComponent* Scene = Cast<USceneComponent>(Comp))
+			{
+				Scene->SetVisibility(true, true);
+			}
 			Comp->Activate(true);
 			bWoke = true;
 		}
