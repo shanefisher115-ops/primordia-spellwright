@@ -263,6 +263,12 @@ void UPrimordiaCognitionSubsystem::RegisterHandlers()
 	};
 	Router.RegisterDomain(TEXT("bolt"), Pipeline);
 	Router.RegisterDomain(TEXT("autobuilder"), Pipeline);
+	// Living Tick ops live in the "world" domain but run in the Bolt pipeline;
+	// full-op handlers win over the domain's in-engine handler.
+	Router.RegisterOp(TEXT("world.intent"), Pipeline);
+	Router.RegisterOp(TEXT("world.tick"), Pipeline);
+	Router.RegisterOp(TEXT("world.state"), Pipeline);
+	Router.RegisterOp(TEXT("world.replay"), Pipeline);
 }
 
 void UPrimordiaCognitionSubsystem::Tick(float DeltaTime)

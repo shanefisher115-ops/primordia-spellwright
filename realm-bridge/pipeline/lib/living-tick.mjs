@@ -287,9 +287,13 @@ export class LivingTick {
     if (k) k.alive = false;
   }
 
-  /** Owner intent: queued, becomes a proposal from the owner kernel identity. */
-  intent(kind, payload) {
-    this.pendingIntents.push({ kind, payload });
+  /**
+   * Owner intent: queued, becomes a proposal from the owner kernel identity.
+   * `provenance` (e.g. {spell, caster} from a Spellwright cast) rides the
+   * proposal into the audit record, so the world can prove who caused what.
+   */
+  intent(kind, payload, provenance = null) {
+    this.pendingIntents.push({ kind, payload, provenance });
   }
 
   #record(entry) {
@@ -310,6 +314,7 @@ export class LivingTick {
         outcome: 'rejected',
         kind: proposal?.kind ?? 'unknown',
         proposer: proposal?.proposer ?? 'unknown',
+        provenance: proposal?.provenance ?? null,
         reason: verdict.reason,
         prevHash: this.world.hash,
         newHash: this.world.hash,
@@ -325,6 +330,7 @@ export class LivingTick {
       outcome: 'committed',
       kind: proposal.kind,
       proposer: proposal.proposer,
+      provenance: proposal.provenance ?? null,
       reason: '',
       prevHash: prev.hash,
       newHash: next.hash,
@@ -364,6 +370,7 @@ export class LivingTick {
         expectedVersion: this.world.version,
         idempotencyKey: `owner:${intent.kind}:${this.world.tick}`,
         payload: intent.payload,
+        provenance: intent.provenance ?? null,
       });
       events = events.concat(r.events);
     }
