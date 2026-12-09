@@ -26,3 +26,18 @@ mkdirSync(new URL("../data", import.meta.url), { recursive: true });
 const out = new URL(`../data/settlement-${seed}.json`, import.meta.url);
 writeFileSync(out, JSON.stringify({ report, replayMatch: replay.hash === run.hash }, null, 2));
 console.log(`report written: data/settlement-${seed}.json`);
+
+// World export for the Unreal settlement viewer: final canonical state.
+const w = run.world;
+const worldOut = new URL(`../data/settlement-world-${seed}.json`, import.meta.url);
+writeFileSync(worldOut, JSON.stringify({
+  seed, tick: w.tick, hash: run.hash, grid: 32,
+  agents: w.agents.filter((a) => a.alive).map((a) => ({ sigil: a.sigil, x: a.x, y: a.y, energy: a.energy, stores: a.stores })),
+  structures: w.structures.map((s) => ({ kind: s.kind, x: s.x, y: s.y, stage: s.stage, integrity: s.integrity, builders: s.builders })),
+  cells: Object.entries(w.cells).filter(([, c]) => c.resource && c.amount > 0).map(([k, c]) => {
+    const [x, y] = k.split(",").map(Number);
+    return { x, y, resource: c.resource, amount: c.amount };
+  }),
+  chronicle: w.chronicle.slice(0, 60),
+}, null, 2));
+console.log(`world export written: data/settlement-world-${seed}.json (for the Unreal viewer)`);
