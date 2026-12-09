@@ -6,6 +6,7 @@
     "autobuilder.build",
     "autobuilder.deploy",
     "spell.cast",
-    "world.*"
+    "world.*",
+    "civ.*"
   ]
 }

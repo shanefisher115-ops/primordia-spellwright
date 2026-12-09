@@ -26,6 +26,7 @@ import {
   spellWorker,
 } from './workers.mjs';
 import { worldWorker } from './world-worker.mjs';
+import { civWorker } from './civ-worker.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VERSION = '1.0.0';
@@ -115,6 +116,7 @@ export async function startBolt(config = configFromEnv()) {
       davinciWorker({ dataDir: config.dataDir, python: config.python }),
       autobuilderWorker({ url: config.autobuilderUrl, key: config.autobuilderKey }),
       worldWorker({ dataDir: config.dataDir, broadcast }),
+      civWorker({ broadcast }),
     ],
   });
 
