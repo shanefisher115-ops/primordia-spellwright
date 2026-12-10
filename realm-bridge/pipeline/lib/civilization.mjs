@@ -358,7 +358,7 @@ export function stateHash(world) {
   return hash(JSON.stringify(canon));
 }
 
-export function runCivilization({ seed = 1234, agents = 64, ticks = 1000, learning = true } = {}) {
+export function runCivilization({ seed = 1234, agents = 64, ticks = 1000, learning = true, onTick = null } = {}) {
   const world = genesis(seed, agents);
   world.learning = learning;
   const proposalLog = [];
@@ -386,6 +386,10 @@ export function runCivilization({ seed = 1234, agents = 64, ticks = 1000, learni
       world.stats.refusalsPerWindow.push(Math.round((windowRejections / total) * 1000) / 10);
       windowRejections = 0; windowCommits = 0;
     }
+    // Observational hook: snapshot at end of tick t. Purely additive —
+    // does not alter simulation state, order, or semantics. The callback
+    // receives a live (read-only) world reference; it must not mutate.
+    if (onTick) onTick({ tick: t, world });
   }
   return { world, proposalLog, hash: stateHash(world) };
 }
