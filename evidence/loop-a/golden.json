@@ -1,0 +1,14 @@
+{
+  "canonicalCore": "{\"findings\":[],\"inputSha256\":\"30b2536b3c4b6524c8b3734b5490231d0df62e6cf7483fff81b8f5edfddd93bc\",\"jobId\":\"BENCH-BRACKET-001\",\"verdict\":\"PASS\"}",
+  "core": {
+    "findings": [],
+    "inputSha256": "30b2536b3c4b6524c8b3734b5490231d0df62e6cf7483fff81b8f5edfddd93bc",
+    "jobId": "BENCH-BRACKET-001",
+    "verdict": "PASS"
+  },
+  "fixtureId": "BENCH-BRACKET-001",
+  "inputSha256": "30b2536b3c4b6524c8b3734b5490231d0df62e6cf7483fff81b8f5edfddd93bc",
+  "method": "mcp.manufactor.validate run directly on the parsed fixture: no spell, no kernel, no realms",
+  "rawFileSha256": "e603f2bda5f75eb03c6f0b6be985f15099e4eb2cd6cceac4c93d25899d055a92",
+  "sha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c"
+}

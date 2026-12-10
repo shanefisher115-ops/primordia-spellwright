@@ -1,0 +1,355 @@
+{
+  "schemaVersion": "1.0",
+  "jobId": "BENCH-BRACKET-001",
+  "family": "bracket",
+  "inputs": {
+    "kind": "part",
+    "spec": {
+      "familyId": "bracket",
+      "partNumber": "PART-BENCH-BRACKET-001",
+      "title": "Benchmark bracket PART-BENCH-BRACKET-001",
+      "revision": "A",
+      "materialGrade": "Stainless-304L",
+      "thicknessMm": 3,
+      "stockDimensionsMm": {
+        "widthMm": 100,
+        "heightMm": 80,
+        "thicknessMm": 3
+      },
+      "surfaceFinish": "Ra 3.2 µm max",
+      "generalTolerances": {
+        "linear": "±0.1 mm",
+        "angular": "±0.5°",
+        "holeDiameters": "±0.1 mm",
+        "surfaceRoughness": "Ra 3.2 µm max",
+        "chamfers": "±0.2 mm"
+      },
+      "dimensions": [
+        {
+          "id": "overall-width",
+          "type": "linear-horizontal",
+          "value": 100,
+          "p1": {
+            "x": 0,
+            "y": 0
+          },
+          "p2": {
+            "x": 100,
+            "y": 0
+          },
+          "textPos": {
+            "x": 50,
+            "y": -15
+          },
+          "toleranceText": "±0.1"
+        },
+        {
+          "id": "overall-height",
+          "type": "linear-vertical",
+          "value": 80,
+          "p1": {
+            "x": 0,
+            "y": 0
+          },
+          "p2": {
+            "x": 0,
+            "y": 80
+          },
+          "textPos": {
+            "x": -18,
+            "y": 40
+          },
+          "toleranceText": "±0.1"
+        },
+        {
+          "id": "hole-diameter",
+          "type": "diameter",
+          "value": 8,
+          "p1": {
+            "x": 26,
+            "y": 40
+          },
+          "p2": {
+            "x": 34,
+            "y": 40
+          },
+          "textPos": {
+            "x": 30,
+            "y": 22
+          },
+          "toleranceText": "±0.1",
+          "prefix": "2X Ø "
+        },
+        {
+          "id": "hole-spacing",
+          "type": "linear-horizontal",
+          "value": 25.000000000000007,
+          "p1": {
+            "x": 30,
+            "y": 40
+          },
+          "p2": {
+            "x": 55.00000000000001,
+            "y": 40
+          },
+          "textPos": {
+            "x": 42.5,
+            "y": 12
+          },
+          "toleranceText": "±0.1"
+        }
+      ],
+      "datums": [
+        {
+          "id": "datum-a",
+          "label": "A",
+          "description": "Primary face",
+          "targetFeature": "Primary face",
+          "position": {
+            "x": 50,
+            "y": 40
+          },
+          "normal": {
+            "x": 0,
+            "y": 1
+          }
+        }
+      ],
+      "gdtRequirements": [],
+      "camCapability": {
+        "recommendedLaserPowerWatts": 1500,
+        "recommendedFeedRateMmMin": 1200,
+        "recommendedAssistGas": "Nitrogen_N2",
+        "gasPressureBar": 12,
+        "kerfOffsetMm": 0.1,
+        "pierceDwellSec": 1.2,
+        "estimatedCycleTimeSec": 60,
+        "nestingEfficiencyEstimatePercent": 75
+      },
+      "inspectionChecklist": [
+        "Verify controlling dimensions against the benchmark drawing."
+      ],
+      "manufacturingNotes": [
+        "Benchmark outputs are evaluation artifacts, not approved production documents."
+      ],
+      "finishMachiningMinutes": 5,
+      "style": "L",
+      "flatPatternContourMm": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 100,
+          "y": 0
+        },
+        {
+          "x": 100,
+          "y": 80
+        },
+        {
+          "x": 0,
+          "y": 80
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "bendLines": [
+        {
+          "id": "B1",
+          "start": {
+            "x": 50,
+            "y": 0
+          },
+          "end": {
+            "x": 50,
+            "y": 80
+          },
+          "angleDegrees": 90,
+          "insideRadiusMm": 3,
+          "bendAllowanceMm": 4.71238898038469
+        }
+      ],
+      "holePattern": {
+        "count": 2,
+        "diameterMm": 8,
+        "spacingMm": 25.000000000000007,
+        "axis": "x",
+        "centersMm": [
+          {
+            "x": 30,
+            "y": 40
+          },
+          {
+            "x": 55.00000000000001,
+            "y": 40
+          }
+        ],
+        "depth": "THRU"
+      }
+    },
+    "route": "laser-cnc",
+    "quantity": 5,
+    "rateCard": {
+      "rateCardId": "MANUFACTOR-BUDGETARY-1.0",
+      "source": "Built-in illustrative planning defaults; replace with approved supplier and shop rates.",
+      "currency": "USD",
+      "materialCostPerKgUsd": {
+        "Titanium-Ti6Al4V": 65,
+        "Stainless-316L": 14.5,
+        "Stainless-304L": 13,
+        "Duplex-2205": 18,
+        "Inconel-718": 53.5,
+        "Inconel-625": 55,
+        "Aerograde-Al7075": 12,
+        "Aluminum-6061-T6": 8.5,
+        "Aluminum-5052-H32": 8,
+        "Copper-C110": 11,
+        "Brass-C260": 9,
+        "Hardox-450": 5.5,
+        "MildSteel-A36": 3.2,
+        "Structural-A572-Gr50": 3.5
+      },
+      "materialLeadDays": {
+        "Titanium-Ti6Al4V": 7,
+        "Stainless-316L": 5,
+        "Stainless-304L": 5,
+        "Duplex-2205": 8,
+        "Inconel-718": 10,
+        "Inconel-625": 10,
+        "Aerograde-Al7075": 5,
+        "Aluminum-6061-T6": 3,
+        "Aluminum-5052-H32": 3,
+        "Copper-C110": 5,
+        "Brass-C260": 4,
+        "Hardox-450": 5,
+        "MildSteel-A36": 3,
+        "Structural-A572-Gr50": 4
+      },
+      "laborRateUsdPerHour": 80,
+      "inspectionRateUsdPerHour": 95,
+      "engineeringReviewDays": 2,
+      "workHoursPerDay": 8,
+      "routes": {
+        "laser-cnc": {
+          "profileCutSpeedMmMin": {
+            "Titanium-Ti6Al4V": 480,
+            "Stainless-316L": 1200,
+            "Stainless-304L": 1200,
+            "Duplex-2205": 900,
+            "Inconel-718": 120,
+            "Inconel-625": 120,
+            "Aerograde-Al7075": 3000,
+            "Aluminum-6061-T6": 3000,
+            "Aluminum-5052-H32": 3000,
+            "Copper-C110": 1200,
+            "Brass-C260": 1800,
+            "Hardox-450": 900,
+            "MildSteel-A36": 1800,
+            "Structural-A572-Gr50": 1500
+          },
+          "profileMachineRateUsdPerHour": 180,
+          "finishMachineRateUsdPerHour": 125,
+          "setupCostUsd": 32,
+          "setupMachineMinutes": 30,
+          "setupLaborMinutes": 30,
+          "operatorMinutesPerPart": 3,
+          "inspectionSetupMinutes": 10,
+          "inspectionMinutesPerPart": 3,
+          "finishTimeMultiplier": 1
+        },
+        "waterjet-cnc": {
+          "profileCutSpeedMmMin": {
+            "Titanium-Ti6Al4V": 320,
+            "Stainless-316L": 320,
+            "Stainless-304L": 320,
+            "Duplex-2205": 320,
+            "Inconel-718": 320,
+            "Inconel-625": 320,
+            "Aerograde-Al7075": 320,
+            "Aluminum-6061-T6": 320,
+            "Aluminum-5052-H32": 320,
+            "Copper-C110": 320,
+            "Brass-C260": 320,
+            "Hardox-450": 320,
+            "MildSteel-A36": 320,
+            "Structural-A572-Gr50": 320
+          },
+          "profileMachineRateUsdPerHour": 150,
+          "finishMachineRateUsdPerHour": 125,
+          "setupCostUsd": 20,
+          "setupMachineMinutes": 40,
+          "setupLaborMinutes": 35,
+          "operatorMinutesPerPart": 4,
+          "inspectionSetupMinutes": 10,
+          "inspectionMinutesPerPart": 3,
+          "finishTimeMultiplier": 1.1
+        },
+        "full-cnc": {
+          "profileCutSpeedMmMin": {
+            "Titanium-Ti6Al4V": 160,
+            "Stainless-316L": 160,
+            "Stainless-304L": 160,
+            "Duplex-2205": 160,
+            "Inconel-718": 160,
+            "Inconel-625": 160,
+            "Aerograde-Al7075": 160,
+            "Aluminum-6061-T6": 160,
+            "Aluminum-5052-H32": 160,
+            "Copper-C110": 160,
+            "Brass-C260": 160,
+            "Hardox-450": 160,
+            "MildSteel-A36": 160,
+            "Structural-A572-Gr50": 160
+          },
+          "profileMachineRateUsdPerHour": 125,
+          "finishMachineRateUsdPerHour": 125,
+          "setupCostUsd": 60,
+          "setupMachineMinutes": 60,
+          "setupLaborMinutes": 60,
+          "operatorMinutesPerPart": 8,
+          "inspectionSetupMinutes": 15,
+          "inspectionMinutesPerPart": 4,
+          "finishTimeMultiplier": 2.5
+        }
+      }
+    },
+    "inspectionDate": "2026-06-01",
+    "criticalDimensionIds": [
+      "overall-width",
+      "hole-diameter"
+    ],
+    "instruments": [
+      {
+        "id": "BENCH-CAL-001",
+        "name": "Benchmark digital caliper",
+        "resolution": "0.01 mm",
+        "calibrationDueDate": "2027-01-01"
+      }
+    ]
+  },
+  "expectedArtifacts": [
+    {
+      "type": "blueprint",
+      "required": true
+    },
+    {
+      "type": "quote",
+      "required": true
+    },
+    {
+      "type": "traveler",
+      "required": true
+    },
+    {
+      "type": "release-package",
+      "required": true
+    },
+    {
+      "type": "inspection-plan",
+      "required": true
+    }
+  ]
+}

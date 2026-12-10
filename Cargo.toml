@@ -14,3 +14,17 @@ lz4_flex = { version = "0.14", default-features = false, features = ["std", "saf
 memmap2 = "0.9.11"
 tempfile = "3.27.0"
 tokio = { version = "1.53.3", features = ["full"] }
+# Loop A (src/loop_a): canonical JSON reports and their SHA-256.
+# float_roundtrip: parse floats exactly (correctly rounded), so canonical bytes match any correct parser.
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[features]
+# Test-only checkpoint hook used by tests/loop_a.rs and examples/loop_a_proof.rs to
+# pause a realm between claim and landing. Never enabled in a normal build.
+loop-a-test-hooks = []
+
+[dev-dependencies]
+# Turns on the test-only hook for integration tests and examples (and only for them).
+primordia-spellwright = { path = ".", features = ["loop-a-test-hooks"] }

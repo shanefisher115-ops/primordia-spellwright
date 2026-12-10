@@ -1,0 +1,52 @@
+{
+  "allChecksPassed": true,
+  "directRunSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+  "fixture": {
+    "gitBlobSha": "1691d332b0d2317291e76199a4106c7af76f9a29",
+    "id": "BENCH-BRACKET-001",
+    "rawFileSha256": "e603f2bda5f75eb03c6f0b6be985f15099e4eb2cd6cceac4c93d25899d055a92"
+  },
+  "goldenSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+  "hashesEqual": true,
+  "inputSha256": "30b2536b3c4b6524c8b3734b5490231d0df62e6cf7483fff81b8f5edfddd93bc",
+  "landedSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+  "raceIterations": 50,
+  "replay": [
+    "cargo test --test loop_a",
+    "cargo run --example loop_a_proof"
+  ],
+  "tests": [
+    {
+      "name": "golden_hash_matches",
+      "result": "pass"
+    },
+    {
+      "name": "validator_rejects_bad_inputs",
+      "result": "pass"
+    },
+    {
+      "name": "single_winner",
+      "result": "pass"
+    },
+    {
+      "name": "audit_before_visibility",
+      "result": "pass"
+    },
+    {
+      "name": "kill_switch_no_partial_state",
+      "result": "pass"
+    },
+    {
+      "name": "malformed_spell_rejected",
+      "result": "pass"
+    },
+    {
+      "name": "idempotent_replay_no_double_land",
+      "result": "pass"
+    },
+    {
+      "name": "deterministic_repeat",
+      "result": "pass"
+    }
+  ]
+}
