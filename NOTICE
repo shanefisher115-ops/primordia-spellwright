@@ -1,0 +1,11 @@
+PrimordiaOS
+Copyright 2026 Shane Fisher
+
+This product includes software developed as part of the PrimordiaOS
+governed-mutation kernel project.
+
+License scope: the Apache License 2.0 in LICENSE applies to this
+repository except for the moneyplughub/ directory, which is not
+licensed under Apache-2.0 and remains all rights reserved. The
+PrimordiaOS name and logo are trademarks of the copyright owner and
+are not licensed; see TRADEMARKS.md.
