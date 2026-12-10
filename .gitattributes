@@ -1,0 +1,5 @@
+# Loop A: the pinned fixture and the evidence pack are byte-exact artifacts.
+# Never convert line endings, so the checkout matches the pinned git blob and
+# SHA-256 on every platform (Windows autocrlf included).
+fixtures/** -text
+evidence/** -text

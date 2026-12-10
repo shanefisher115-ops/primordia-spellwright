@@ -1,0 +1,10 @@
+{
+  "sourceRepo": "shanefisher115-ops/Manufactor",
+  "sourceCommit": "1c1b5f2c7ffc07976a0290d28181c3e7fbd73113",
+  "sourcePath": "src/benchmarks/jobs/BENCH-BRACKET-001/job.json",
+  "gitBlobSha": "1691d332b0d2317291e76199a4106c7af76f9a29",
+  "sha256": "e603f2bda5f75eb03c6f0b6be985f15099e4eb2cd6cceac4c93d25899d055a92",
+  "bytes": 9024,
+  "fetchMethod": "git clone at exact commit: git init; git remote add origin https://github.com/shanefisher115-ops/manufactor; git fetch --depth 1 origin 1c1b5f2c7ffc07976a0290d28181c3e7fbd73113; git checkout --detach FETCH_HEAD; then cp of the file (byte-identical, verified with cmp, git hash-object and sha256sum)",
+  "fetchedDate": "2026-12-10"
+}

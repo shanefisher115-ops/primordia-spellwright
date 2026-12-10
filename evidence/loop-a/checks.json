@@ -1,0 +1,777 @@
+{
+  "audit_before_visibility": {
+    "auditCommittedSeq": 5,
+    "auditKinds": [
+      "spell_received",
+      "claim_won",
+      "claim_rejected",
+      "validated",
+      "audit_committed",
+      "landed"
+    ],
+    "pollerFirstSawReportAtAuditHead": 6,
+    "readBeforeAuditCommit": null,
+    "readWhileStaged": null,
+    "readableAtSeq": 6,
+    "unauditedInjectionRead": null
+  },
+  "deterministic_repeat": {
+    "auditKinds": [
+      "spell_received",
+      "claim_won",
+      "claim_rejected",
+      "validated",
+      "audit_committed",
+      "landed"
+    ],
+    "canonicalCore": "{\"findings\":[],\"inputSha256\":\"30b2536b3c4b6524c8b3734b5490231d0df62e6cf7483fff81b8f5edfddd93bc\",\"jobId\":\"BENCH-BRACKET-001\",\"verdict\":\"PASS\"}",
+    "sha256": [
+      "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+      "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c"
+    ]
+  },
+  "golden_hash_matches": {
+    "auditKinds": [
+      "spell_received",
+      "claim_won",
+      "claim_rejected",
+      "validated",
+      "audit_committed",
+      "landed"
+    ],
+    "crlfRenderingInputSha256": "30b2536b3c4b6524c8b3734b5490231d0df62e6cf7483fff81b8f5edfddd93bc",
+    "goldenSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+    "hashesEqual": true,
+    "inputSha256": "30b2536b3c4b6524c8b3734b5490231d0df62e6cf7483fff81b8f5edfddd93bc",
+    "landedEnvelope": {
+      "auditSeq": 5,
+      "core": {
+        "findings": [],
+        "inputSha256": "30b2536b3c4b6524c8b3734b5490231d0df62e6cf7483fff81b8f5edfddd93bc",
+        "jobId": "BENCH-BRACKET-001",
+        "verdict": "PASS"
+      },
+      "sigil": {
+        "agentId": "spellwright.data",
+        "claimGeneration": 1,
+        "inputVersion": 0,
+        "proposer": "direct",
+        "realm": "Data"
+      }
+    },
+    "landedSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+    "rawFileSha256": "e603f2bda5f75eb03c6f0b6be985f15099e4eb2cd6cceac4c93d25899d055a92"
+  },
+  "idempotent_replay_no_double_land": {
+    "auditKinds": [
+      "spell_received",
+      "claim_won",
+      "claim_rejected",
+      "validated",
+      "audit_committed",
+      "landed",
+      "spell_received",
+      "spell_received"
+    ],
+    "executions": 1,
+    "landedAuditEntries": 1,
+    "landedCount": 1,
+    "replays": 2
+  },
+  "kill_switch_no_partial_state": {
+    "runs": [
+      {
+        "audit": [
+          {
+            "detail": {
+              "spell": {
+                "expectedVersion": 0,
+                "fixtureId": "BENCH-BRACKET-001",
+                "idempotencyKey": "kill-1",
+                "proposer": "direct",
+                "spellName": "validate_bracket",
+                "targetEntity": "BENCH-BRACKET-001"
+              }
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "spell_received",
+            "seq": 1
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 1,
+            "detail": {
+              "contenders": 2
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_won",
+            "realm": "Agent",
+            "seq": 2
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "rejection": {
+                "code": "CLAIM_LOST",
+                "winner": "spellwright.agent"
+              }
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_rejected",
+            "realm": "Data",
+            "seq": 3
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 1,
+            "detail": {
+              "claimRevoked": true
+            },
+            "entity": "BENCH-BRACKET-001",
+            "kind": "revoked",
+            "realm": "Agent",
+            "seq": 4
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 1,
+            "detail": {
+              "reason": "claim revoked",
+              "stage": "after_claim"
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "aborted",
+            "realm": "Agent",
+            "seq": 5
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 2,
+            "detail": {
+              "contenders": 1
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_won",
+            "realm": "Data",
+            "seq": 6
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 2,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "findings": 0,
+              "tool": "mcp.manufactor.validate",
+              "verdict": "PASS"
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "validated",
+            "realm": "Data",
+            "seq": 7
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 2,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "inputVersion": 0
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "audit_committed",
+            "realm": "Data",
+            "seq": 8
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 2,
+            "detail": {
+              "auditSeq": 8,
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "entityVersion": 1
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "landed",
+            "realm": "Data",
+            "seq": 9
+          }
+        ],
+        "auditKinds": [
+          "spell_received",
+          "claim_won",
+          "claim_rejected",
+          "revoked",
+          "aborted",
+          "claim_won",
+          "validated",
+          "audit_committed",
+          "landed"
+        ],
+        "landedBy": "spellwright.data",
+        "landedClaimGeneration": 2,
+        "landedReports": 1,
+        "landedSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+        "pausedAt": "after_claim",
+        "revokedAgent": "spellwright.agent",
+        "seq": {
+          "aborted": 5,
+          "claimWon": 2,
+          "reclaimed": 6,
+          "revoked": 4
+        },
+        "stagedDuringPause": "Empty"
+      },
+      {
+        "audit": [
+          {
+            "detail": {
+              "spell": {
+                "expectedVersion": 0,
+                "fixtureId": "BENCH-BRACKET-001",
+                "idempotencyKey": "kill-1",
+                "proposer": "direct",
+                "spellName": "validate_bracket",
+                "targetEntity": "BENCH-BRACKET-001"
+              }
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "spell_received",
+            "seq": 1
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "contenders": 2
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_won",
+            "realm": "Data",
+            "seq": 2
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 1,
+            "detail": {
+              "rejection": {
+                "code": "CLAIM_LOST",
+                "winner": "spellwright.data"
+              }
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_rejected",
+            "realm": "Agent",
+            "seq": 3
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "findings": 0,
+              "tool": "mcp.manufactor.validate",
+              "verdict": "PASS"
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "validated",
+            "realm": "Data",
+            "seq": 4
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "claimRevoked": true
+            },
+            "entity": "BENCH-BRACKET-001",
+            "kind": "revoked",
+            "realm": "Data",
+            "seq": 5
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "reason": "claim revoked",
+              "stage": "after_validate"
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "aborted",
+            "realm": "Data",
+            "seq": 6
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 2,
+            "detail": {
+              "contenders": 1
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_won",
+            "realm": "Agent",
+            "seq": 7
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 2,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "findings": 0,
+              "tool": "mcp.manufactor.validate",
+              "verdict": "PASS"
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "validated",
+            "realm": "Agent",
+            "seq": 8
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 2,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "inputVersion": 0
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "audit_committed",
+            "realm": "Agent",
+            "seq": 9
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 2,
+            "detail": {
+              "auditSeq": 9,
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "entityVersion": 1
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "landed",
+            "realm": "Agent",
+            "seq": 10
+          }
+        ],
+        "auditKinds": [
+          "spell_received",
+          "claim_won",
+          "claim_rejected",
+          "validated",
+          "revoked",
+          "aborted",
+          "claim_won",
+          "validated",
+          "audit_committed",
+          "landed"
+        ],
+        "landedBy": "spellwright.agent",
+        "landedClaimGeneration": 2,
+        "landedReports": 1,
+        "landedSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+        "pausedAt": "after_validate",
+        "revokedAgent": "spellwright.data",
+        "seq": {
+          "aborted": 6,
+          "claimWon": 2,
+          "reclaimed": 7,
+          "revoked": 5
+        },
+        "stagedDuringPause": "Empty"
+      },
+      {
+        "audit": [
+          {
+            "detail": {
+              "spell": {
+                "expectedVersion": 0,
+                "fixtureId": "BENCH-BRACKET-001",
+                "idempotencyKey": "kill-1",
+                "proposer": "direct",
+                "spellName": "validate_bracket",
+                "targetEntity": "BENCH-BRACKET-001"
+              }
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "spell_received",
+            "seq": 1
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "contenders": 2
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_won",
+            "realm": "Data",
+            "seq": 2
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 1,
+            "detail": {
+              "rejection": {
+                "code": "CLAIM_LOST",
+                "winner": "spellwright.data"
+              }
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_rejected",
+            "realm": "Agent",
+            "seq": 3
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "findings": 0,
+              "tool": "mcp.manufactor.validate",
+              "verdict": "PASS"
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "validated",
+            "realm": "Data",
+            "seq": 4
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "inputVersion": 0
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "audit_committed",
+            "realm": "Data",
+            "seq": 5
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "claimRevoked": true
+            },
+            "entity": "BENCH-BRACKET-001",
+            "kind": "revoked",
+            "realm": "Data",
+            "seq": 6
+          },
+          {
+            "agentId": "spellwright.data",
+            "claimGeneration": 1,
+            "detail": {
+              "reason": "claim revoked",
+              "stage": "before_land"
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "aborted",
+            "realm": "Data",
+            "seq": 7
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 2,
+            "detail": {
+              "contenders": 1
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "claim_won",
+            "realm": "Agent",
+            "seq": 8
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 2,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "findings": 0,
+              "tool": "mcp.manufactor.validate",
+              "verdict": "PASS"
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "validated",
+            "realm": "Agent",
+            "seq": 9
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 2,
+            "detail": {
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "inputVersion": 0
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "audit_committed",
+            "realm": "Agent",
+            "seq": 10
+          },
+          {
+            "agentId": "spellwright.agent",
+            "claimGeneration": 2,
+            "detail": {
+              "auditSeq": 10,
+              "coreSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+              "entityVersion": 1
+            },
+            "entity": "BENCH-BRACKET-001",
+            "idempotencyKey": "kill-1",
+            "kind": "landed",
+            "realm": "Agent",
+            "seq": 11
+          }
+        ],
+        "auditKinds": [
+          "spell_received",
+          "claim_won",
+          "claim_rejected",
+          "validated",
+          "audit_committed",
+          "revoked",
+          "aborted",
+          "claim_won",
+          "validated",
+          "audit_committed",
+          "landed"
+        ],
+        "landedBy": "spellwright.agent",
+        "landedClaimGeneration": 2,
+        "landedReports": 1,
+        "landedSha256": "c5b5a37effc75a84547c16f5920c847bea751e544d719fa16b02cc5151c5ce9c",
+        "pausedAt": "before_land",
+        "revokedAgent": "spellwright.data",
+        "seq": {
+          "aborted": 7,
+          "claimWon": 2,
+          "reclaimed": 8,
+          "revoked": 6
+        },
+        "stagedDuringPause": "Pending"
+      }
+    ]
+  },
+  "malformed_spell_rejected": {
+    "auditKinds": [
+      "spell_received",
+      "rejection_recorded",
+      "spell_received",
+      "rejection_recorded",
+      "spell_received",
+      "rejection_recorded",
+      "spell_received",
+      "rejection_recorded",
+      "spell_received",
+      "rejection_recorded",
+      "spell_received",
+      "claim_won",
+      "claim_rejected",
+      "validated",
+      "audit_committed",
+      "landed",
+      "spell_received",
+      "rejection_recorded"
+    ],
+    "cases": [
+      {
+        "auditSeq": 2,
+        "case": "unknown spell",
+        "entityVersion": 0,
+        "rejection": {
+          "code": "UNKNOWN_SPELL",
+          "spellName": "validate_brackets"
+        }
+      },
+      {
+        "auditSeq": 4,
+        "case": "empty idempotencyKey",
+        "entityVersion": 0,
+        "rejection": {
+          "code": "MISSING_IDEMPOTENCY_KEY"
+        }
+      },
+      {
+        "auditSeq": 6,
+        "case": "blank idempotencyKey",
+        "entityVersion": 0,
+        "rejection": {
+          "code": "MISSING_IDEMPOTENCY_KEY"
+        }
+      },
+      {
+        "auditSeq": 8,
+        "case": "missing idempotencyKey",
+        "entityVersion": 0,
+        "rejection": {
+          "code": "MISSING_IDEMPOTENCY_KEY"
+        }
+      },
+      {
+        "auditSeq": 10,
+        "case": "stale expectedVersion",
+        "entityVersion": 0,
+        "rejection": {
+          "code": "STALE_VERSION",
+          "current": 0,
+          "expected": 3
+        }
+      },
+      {
+        "case": "stale expectedVersion after landing",
+        "entityVersion": 1,
+        "rejection": {
+          "code": "STALE_VERSION",
+          "current": 1,
+          "expected": 0
+        }
+      }
+    ]
+  },
+  "single_winner": {
+    "claimRejectedPerIteration": 1,
+    "claimWonPerIteration": 1,
+    "executionsPerIteration": 1,
+    "iterations": 50,
+    "winnerRealmPerIteration": [
+      "Data",
+      "Data",
+      "Agent",
+      "Data",
+      "Data",
+      "Agent",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Agent",
+      "Data",
+      "Agent",
+      "Agent",
+      "Agent",
+      "Data",
+      "Data",
+      "Agent",
+      "Data",
+      "Data",
+      "Data",
+      "Data",
+      "Agent",
+      "Data",
+      "Data",
+      "Agent",
+      "Data",
+      "Data",
+      "Agent",
+      "Data",
+      "Data",
+      "Data",
+      "Agent",
+      "Data",
+      "Data"
+    ],
+    "winsByRealm": {
+      "Agent": 11,
+      "Data": 39
+    }
+  },
+  "validator_rejects_bad_inputs": {
+    "cases": [
+      {
+        "case": "materialGrade removed",
+        "expectedCode": "V2",
+        "findings": [
+          {
+            "code": "V2",
+            "message": "materialGrade must be a non-empty string (found missing)",
+            "path": "inputs.spec.materialGrade"
+          }
+        ],
+        "verdict": "FAIL"
+      },
+      {
+        "case": "thicknessMm 0",
+        "expectedCode": "V3",
+        "findings": [
+          {
+            "code": "V3",
+            "message": "thicknessMm 0 does not equal stockDimensionsMm.thicknessMm 3",
+            "path": "inputs.spec.thicknessMm"
+          },
+          {
+            "code": "V3",
+            "message": "thicknessMm must be > 0 (found 0)",
+            "path": "inputs.spec.thicknessMm"
+          }
+        ],
+        "verdict": "FAIL"
+      },
+      {
+        "case": "one toleranceText removed",
+        "expectedCode": "V4",
+        "findings": [
+          {
+            "code": "V4",
+            "message": "toleranceText must be a non-empty string",
+            "path": "inputs.spec.dimensions[0].toleranceText"
+          }
+        ],
+        "verdict": "FAIL"
+      },
+      {
+        "case": "hole center moved outside stock",
+        "expectedCode": "V5",
+        "findings": [
+          {
+            "code": "V5",
+            "message": "hole centered (110, 40) with radius 4 extends outside stock [0,100] x [0,80]",
+            "path": "inputs.spec.dimensions[2]"
+          }
+        ],
+        "verdict": "FAIL"
+      }
+    ],
+    "control": {
+      "findings": [],
+      "verdict": "PASS"
+    }
+  }
+}

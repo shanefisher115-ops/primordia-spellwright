@@ -17,3 +17,4 @@ pub mod dispatcher;
 pub mod ring_buffer;
 pub mod daemon;
 pub mod api;
+pub mod loop_a;
