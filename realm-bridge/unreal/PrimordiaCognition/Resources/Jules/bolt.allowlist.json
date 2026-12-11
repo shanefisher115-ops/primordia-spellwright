@@ -5,6 +5,8 @@
     "davinci.*",
     "autobuilder.build",
     "autobuilder.deploy",
-    "spell.cast"
+    "spell.cast",
+    "world.*",
+    "civ.*"
   ]
 }

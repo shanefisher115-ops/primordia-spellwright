@@ -55,9 +55,37 @@ spell manifest : forging {
     world.log message="Manifested ${subject}" after spawn
 }
 
+# Illuminate goes through the Living Tick: the spell proposes, Jules world law
+# disposes, kernels react. The lantern is lit by committed mutation, never by
+# direct light manipulation, so the world audit can prove every lumen.
 spell illuminate : illumination {
     realm ${realm|realm_heart}
-    world.light ${tag} intensity=${intensity|5000} color=${color|1,0.85,0.6}
+    world.intent kind=world.light_lantern spell=illuminate caster=${caster|owner} as intent
+    world.tick ticks=1 spell=illuminate caster=${caster|owner} after intent as tick
+    world.log message="Lantern lit under law; world hash ${tick.hash}" after tick
+}
+
+# Advance the living world and let the kernels answer.
+spell tick : weaving {
+    realm ${realm|realm_heart}
+    world.tick ticks=${ticks|1} spell=tick caster=${caster|owner} as tick
+    world.log message="World ticked to ${tick.tick}; dragon ${tick.dragon}" after tick
+}
+
+# Wake a creature through law. Cast before illuminate on a fresh world and
+# Jules refuses on the record: a creature wakes only after the lantern is lit.
+spell wake : weaving {
+    realm ${realm|realm_heart}
+    world.intent kind=world.wake_entity entity=${entity|dragon} spell=wake caster=${caster|owner} as intent
+    world.tick ticks=1 spell=wake caster=${caster|owner} after intent
+}
+
+# Raise or settle the storm. Above the wake threshold the dragon stays asleep
+# no matter how bright the lantern burns.
+spell storm : weaving {
+    realm ${realm|realm_heart}
+    world.intent kind=world.set_storm storm=${storm|0.3} spell=storm caster=${caster|owner} as intent
+    world.tick ticks=1 spell=storm caster=${caster|owner} after intent
 }
 
 # Unmaking is binding work, and the Lattice Wardens forbid it wherever they hold sway, so the
@@ -70,7 +98,8 @@ spell unmake : binding {
 
 spell chronicle : chronicle {
     realm ${realm|realm_omniscience}
-    lore.record title=${subject} account=${account|""} realm=${realm|realm_omniscience} stability=${stability|0}
+    world.replay spell=chronicle caster=${caster|owner} as replay
+    lore.record title=${subject} account="Replay match ${replay.match} over ${replay.mutations} mutations. ${account|}" realm=${realm|realm_omniscience} stability=${stability|0} after replay
 }
 
 spell evolve : chronicle {
