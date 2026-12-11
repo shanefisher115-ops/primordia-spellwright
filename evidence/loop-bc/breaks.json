@@ -1,0 +1,343 @@
+{
+  "generatedBy": "realm-bridge/pipeline/scripts/loop-bc-breaks.mjs",
+  "node": "v22.23.5",
+  "controls": {
+    "B": [
+      {
+        "name": "replay_same_seed_same_hash",
+        "pass": true
+      },
+      {
+        "name": "replay_golden_hash_pinned",
+        "pass": true
+      },
+      {
+        "name": "replay_input_change_changes_hash",
+        "pass": true
+      },
+      {
+        "name": "replay_seed_change_changes_hash",
+        "pass": true
+      },
+      {
+        "name": "replay_audit_chain_matches",
+        "pass": true
+      }
+    ],
+    "C": [
+      {
+        "name": "reject_policy_violation_refused_with_reason",
+        "pass": true
+      },
+      {
+        "name": "reject_state_hash_unchanged",
+        "pass": true
+      },
+      {
+        "name": "reject_audit_record_exists",
+        "pass": true
+      },
+      {
+        "name": "reject_then_accept_still_lands",
+        "pass": true
+      },
+      {
+        "name": "reject_identity_required",
+        "pass": true
+      },
+      {
+        "name": "reject_advisor_confidence_irrelevant",
+        "pass": true
+      }
+    ]
+  },
+  "breaks": [
+    {
+      "id": "B1",
+      "title": "wall-clock injection into a tick decision",
+      "file": "lib/civilization.mjs",
+      "caught": true,
+      "failed": [
+        {
+          "name": "replay_same_seed_same_hash",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:33:1",
+          "error": "two fresh runs from the same inputs must reach the same world hash",
+          "expected": "f7fc573e713951df320841c2cf6692018fa47b282e39fe91349601b00cfdcf74",
+          "actual": "d2474e09e0a5e45168f7acd90c3437a1c3ddb33dfdae7695a2d45b7b8d4415a3"
+        },
+        {
+          "name": "replay_golden_hash_pinned",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:48:1",
+          "error": "live world hash differs from the pinned golden",
+          "expected": "d2474e09e0a5e45168f7acd90c3437a1c3ddb33dfdae7695a2d45b7b8d4415a3",
+          "actual": "f7fc573e713951df320841c2cf6692018fa47b282e39fe91349601b00cfdcf74"
+        },
+        {
+          "name": "replay_audit_chain_matches",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:95:1",
+          "error": "audit chain head differs from the pinned golden",
+          "expected": "1b45471ff35690dfafaaab0eb284bbd097b30df8ecb72310dcb37616416d8669",
+          "actual": "dcf0137ec19442752e58517c7ebec2ce86be4b075707d43b96f412e02632775c"
+        }
+      ],
+      "passed": [
+        "replay_input_change_changes_hash",
+        "replay_seed_change_changes_hash"
+      ]
+    },
+    {
+      "id": "B2",
+      "title": "insertion-order hash-map iteration (resource index re-inserted on every gather, so tie-breaks follow touch history)",
+      "file": "lib/civilization.mjs",
+      "caught": true,
+      "failed": [
+        {
+          "name": "replay_golden_hash_pinned",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:48:1",
+          "error": "live world hash differs from the pinned golden",
+          "expected": "d2474e09e0a5e45168f7acd90c3437a1c3ddb33dfdae7695a2d45b7b8d4415a3",
+          "actual": "5c19933031a201363c50155640dd1c2ca33bef7a4dc471ee7485a60ab85b852e"
+        },
+        {
+          "name": "replay_audit_chain_matches",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:95:1",
+          "error": "audit chain head differs from the pinned golden",
+          "expected": "1b45471ff35690dfafaaab0eb284bbd097b30df8ecb72310dcb37616416d8669",
+          "actual": "852d2337eb57d564d442d12351dd2e823ffe0e891b00e64a5a17835893f3c469"
+        }
+      ],
+      "passed": [
+        "replay_same_seed_same_hash",
+        "replay_input_change_changes_hash",
+        "replay_seed_change_changes_hash"
+      ]
+    },
+    {
+      "id": "B3",
+      "title": "unseeded RNG in an agent decision",
+      "file": "lib/civilization.mjs",
+      "caught": true,
+      "failed": [
+        {
+          "name": "replay_same_seed_same_hash",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:33:1",
+          "error": "two fresh runs from the same inputs must reach the same world hash",
+          "expected": "52c4150432fa088a67041ec6dfc81e440975c430a690034e059dc8c946e44851",
+          "actual": "15d7358a1c4e1caa4a8df5108a1c2bacadce58ce493fe8ad7adae74663199297"
+        },
+        {
+          "name": "replay_golden_hash_pinned",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:48:1",
+          "error": "live world hash differs from the pinned golden",
+          "expected": "d2474e09e0a5e45168f7acd90c3437a1c3ddb33dfdae7695a2d45b7b8d4415a3",
+          "actual": "cf0fb69c46faaeb9fc9dc670163463950cb8f71a26423c672977c55be4fca1b2"
+        },
+        {
+          "name": "replay_audit_chain_matches",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:95:1",
+          "error": "audit chain head differs from the pinned golden",
+          "expected": "1b45471ff35690dfafaaab0eb284bbd097b30df8ecb72310dcb37616416d8669",
+          "actual": "a2d47b0ea3d7b60430032c6ca966919a82060ef07e00762d7a3aa540e6a3b394"
+        }
+      ],
+      "passed": [
+        "replay_input_change_changes_hash",
+        "replay_seed_change_changes_hash"
+      ]
+    },
+    {
+      "id": "B4",
+      "title": "skipped audit append (trade commits)",
+      "file": "lib/civilization.mjs",
+      "caught": true,
+      "failed": [
+        {
+          "name": "replay_golden_hash_pinned",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:48:1",
+          "error": "audit chain head differs from the pinned golden",
+          "expected": "1b45471ff35690dfafaaab0eb284bbd097b30df8ecb72310dcb37616416d8669",
+          "actual": "df562649bc1666e8c61b80706eed6c40de53300d3490e325d3af1fbc77972518"
+        },
+        {
+          "name": "replay_audit_chain_matches",
+          "pass": false,
+          "location": "test/loop-b.test.mjs:95:1",
+          "error": "live run has state changes without audit records: proposalCommits: audit 139586 vs state 139669; trades: audit 0 vs state 83",
+          "expected": "true",
+          "actual": "false"
+        }
+      ],
+      "passed": [
+        "replay_same_seed_same_hash",
+        "replay_input_change_changes_hash",
+        "replay_seed_change_changes_hash"
+      ]
+    },
+    {
+      "id": "C1",
+      "title": "validator accepts on violation (every law-stage refusal becomes ok)",
+      "file": "lib/living-tick.mjs",
+      "caught": true,
+      "failed": [
+        {
+          "name": "reject_policy_violation_refused_with_reason",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:69:1",
+          "error": "P-WAKE-NEEDS-LANTERN: violation was accepted",
+          "expected": "false",
+          "actual": "true"
+        },
+        {
+          "name": "reject_state_hash_unchanged",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:91:1",
+          "error": "P-WAKE-NEEDS-LANTERN committed",
+          "expected": "false",
+          "actual": "true"
+        },
+        {
+          "name": "reject_audit_record_exists",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:123:1",
+          "error": "Expected values to be strictly equal:",
+          "expected": "false",
+          "actual": "true"
+        },
+        {
+          "name": "reject_then_accept_still_lands",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:155:1",
+          "error": "Expected values to be strictly equal:",
+          "expected": "false",
+          "actual": "true"
+        },
+        {
+          "name": "reject_advisor_confidence_irrelevant",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:225:1",
+          "error": "Expected values to be strictly equal:",
+          "expected": "rejected",
+          "actual": "committed"
+        }
+      ],
+      "passed": [
+        "reject_identity_required"
+      ]
+    },
+    {
+      "id": "C2",
+      "title": "audit append skipped on the rejection path",
+      "file": "lib/living-tick.mjs",
+      "caught": true,
+      "failed": [
+        {
+          "name": "reject_policy_violation_refused_with_reason",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:69:1",
+          "error": "P-WAKE-NEEDS-LANTERN: refusal was dropped without an audit record",
+          "expected": "2",
+          "actual": "1"
+        },
+        {
+          "name": "reject_state_hash_unchanged",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:91:1",
+          "error": "Expected values to be strictly equal:",
+          "expected": "255d3e4eb8b2957d1fb91d5fd5c99715b2152077bfc68f3dba1b8c4416088497",
+          "actual": "b7aaee779595bef4d20836e462532396752bdfbe476593fa5078dd908037f236"
+        },
+        {
+          "name": "reject_audit_record_exists",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:123:1",
+          "error": "Expected values to be strictly equal:",
+          "expected": "rejected",
+          "actual": "committed"
+        },
+        {
+          "name": "reject_then_accept_still_lands",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:155:1",
+          "error": "Expected values to be strictly deep-equal:"
+        },
+        {
+          "name": "reject_identity_required",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:176:1",
+          "error": "Expected values to be strictly equal:",
+          "expected": "P-IDENTITY-MISSING",
+          "actual": "~"
+        },
+        {
+          "name": "reject_advisor_confidence_irrelevant",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:225:1",
+          "error": "\"Cannot read properties of undefined (reading 'outcome')\""
+        }
+      ],
+      "passed": []
+    },
+    {
+      "id": "C3",
+      "title": "apply-then-inverse-rollback (mutation applied and made visible, then restored on refusal)",
+      "file": "lib/living-tick.mjs",
+      "caught": true,
+      "failed": [
+        {
+          "name": "reject_state_hash_unchanged",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:91:1",
+          "error": "P-WAKE-NEEDS-LANTERN: world was reassigned during a refusal (seen hashes 9afd0c29a0a6dce0c83cbda0d72d03d4f2475827d2f3f5bff766fbee0e6ff8ed, 255d3e4eb8b2957d1fb91d5fd5c99715b2152077bfc68f3dba1b8c4416088497)",
+          "expected": "0",
+          "actual": "2"
+        }
+      ],
+      "passed": [
+        "reject_policy_violation_refused_with_reason",
+        "reject_audit_record_exists",
+        "reject_then_accept_still_lands",
+        "reject_identity_required",
+        "reject_advisor_confidence_irrelevant"
+      ]
+    },
+    {
+      "id": "C4",
+      "title": "identity bypass at advisor confidence >= 0.9",
+      "file": "lib/living-tick.mjs",
+      "caught": true,
+      "failed": [
+        {
+          "name": "reject_identity_required",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:176:1",
+          "error": "missing (legal payload) + advice 0.95: accepted",
+          "expected": "false",
+          "actual": "true"
+        },
+        {
+          "name": "reject_advisor_confidence_irrelevant",
+          "pass": false,
+          "location": "test/loop-c.test.mjs:225:1",
+          "error": "Expected values to be strictly equal:",
+          "expected": "false",
+          "actual": "true"
+        }
+      ],
+      "passed": [
+        "reject_policy_violation_refused_with_reason",
+        "reject_state_hash_unchanged",
+        "reject_audit_record_exists",
+        "reject_then_accept_still_lands"
+      ]
+    }
+  ]
+}
