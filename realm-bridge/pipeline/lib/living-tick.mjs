@@ -12,7 +12,7 @@
 // receives committed mutations only. A mutation that has not committed here
 // must never reach Unreal.
 
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 // ---------------------------------------------------------------- utilities
 
@@ -95,61 +95,131 @@ export const WORLD_KINDS = new Set([
   'world.move_entity',
 ]);
 
+// ---------------------------------------------------------------- policy registry
+// Every refusal names exactly one policy from this registry. The validator
+// refuses only through these ids, and tests import the same registry, so a
+// refusal reason can never be a free-floating string. Ids are stable; the
+// `rule` text is for people.
+
+export const POLICIES = Object.freeze(Object.fromEntries([
+  ['P-MALFORMED', 'identity', 'a proposal must be an object'],
+  ['P-IDENTITY-MISSING', 'identity', 'a proposal must carry an identity stamp {sigil, stamp}'],
+  ['P-IDENTITY-UNKNOWN', 'identity', 'the stamped sigil must be a registered kernel'],
+  ['P-IDENTITY-FORGED', 'identity', "the stamp must verify under the named kernel's key and match the proposer"],
+  ['P-KERNEL-DEAD', 'identity', 'a dead kernel cannot propose; routing fails closed'],
+  ['P-KIND-ALLOWLIST', 'routing', 'the mutation kind must be in the world allow-list'],
+  ['P-STALE-VERSION', 'routing', 'expectedVersion must equal the world version'],
+  ['P-LANTERN-ALREADY-LIT', 'law', 'the lantern lights once'],
+  ['P-LIGHT-CURVE', 'law', 'light must follow the time/storm curve within 0.02'],
+  ['P-STORM-RANGE', 'law', 'storm must be a number in 0..1'],
+  ['P-NOOP', 'law', 'a mutation must change state'],
+  ['P-WAKE-NOT-CREATURE', 'law', 'only a creature can wake'],
+  ['P-WAKE-ALREADY', 'law', 'only a sleeping creature can wake'],
+  ['P-WAKE-NEEDS-LANTERN', 'law', 'a creature wakes only after the lantern is lit'],
+  ['P-WAKE-STORM-LIMIT', 'law', 'a creature cannot wake in a storm of 0.7 or more'],
+  ['P-MOVE-NO-ENTITY', 'law', 'the moved entity must exist'],
+  ['P-MOVE-NONNUMERIC', 'law', 'a move target needs numeric x, z, y'],
+  ['P-MOVE-BOUNDS', 'law', 'a move target must be inside world bounds'],
+  ['P-MOVE-OFF-TERRAIN', 'law', 'a move target must sit on the terrain'],
+].map(([id, stage, rule]) => [id, Object.freeze({ id, stage, rule })])));
+
+/** Constant names for the registry ids: POLICY.WAKE_NEEDS_LANTERN === 'P-WAKE-NEEDS-LANTERN'. */
+export const POLICY = Object.freeze(Object.fromEntries(
+  Object.keys(POLICIES).map((id) => [id.slice(2).replace(/-/g, '_'), id]),
+));
+
+// ---------------------------------------------------------------- identity
+// A proposal's identity stamp is an HMAC-SHA256, under the proposing
+// kernel's private key, of the canonical signed fields below. `advice`
+// (an advisor's confidence and rationale) is deliberately NOT signed and
+// NOT read by the validator: it annotates, it never authorizes.
+
+export const SIGNED_FIELDS = ['proposer', 'kind', 'payload', 'expectedVersion', 'idempotencyKey', 'provenance'];
+
+export function signedBytes(proposal) {
+  const core = {};
+  for (const f of SIGNED_FIELDS) core[f] = proposal[f] === undefined ? null : proposal[f];
+  return canonical(core);
+}
+
 /**
- * Jules: validates a proposed mutation against world laws.
- * Returns {ok:true} or {ok:false, reason}. Never mutates anything.
- * A proposal is {kind, proposer (kernel sigil), expectedVersion, idempotencyKey, payload}.
+ * Jules: validates a proposed mutation. Identity is checked first and
+ * completely: a proposal without a verifiable identity is refused before any
+ * policy reads its kind or payload. Returns {ok:true, identity} or
+ * {ok:false, policyId, reason, identity}; `reason` starts with the policy id.
+ * Never mutates anything. Never reads `advice`.
  */
 export function julesValidate(world, proposal, kernels) {
-  const reject = (reason) => ({ ok: false, reason });
-  if (!proposal || typeof proposal !== 'object') return reject('proposal is not an object');
-  if (!WORLD_KINDS.has(proposal.kind)) return reject(`kind '${proposal.kind}' is not in the world allow-list`);
-  const kernel = kernels.get(proposal.proposer);
-  if (!kernel) return reject(`proposer '${proposal.proposer}' is not a registered kernel`);
-  if (!kernel.alive) return reject(`kernel '${proposal.proposer}' is dead; routing fail-closed`);
-  if (proposal.expectedVersion !== world.version) {
-    return reject(`stale version: proposal expects v${proposal.expectedVersion}, world is v${world.version}`);
+  let identity = { sigil: null, stamp: null, verified: false };
+  const reject = (policyId, detail) => {
+    if (!POLICIES[policyId]) throw new Error(`validator used unregistered policy '${policyId}'`);
+    return { ok: false, policyId, reason: `${policyId}: ${detail}`, identity };
+  };
+  if (!proposal || typeof proposal !== 'object') return reject(POLICY.MALFORMED, 'proposal is not an object');
+
+  // ---- identity, before any policy evaluation
+  const stamp = proposal.identity;
+  if (!stamp || typeof stamp !== 'object' || typeof stamp.sigil !== 'string' || typeof stamp.stamp !== 'string') {
+    return reject(POLICY.IDENTITY_MISSING, 'proposal carries no identity stamp');
   }
+  identity = { sigil: stamp.sigil, stamp: stamp.stamp, verified: false };
+  const kernel = kernels.get(stamp.sigil);
+  if (!kernel) return reject(POLICY.IDENTITY_UNKNOWN, `proposer '${stamp.sigil}' is not a registered kernel`);
+  if (proposal.proposer !== stamp.sigil) {
+    return reject(POLICY.IDENTITY_FORGED, `stamp names '${stamp.sigil}' but proposer is '${proposal.proposer}'`);
+  }
+  if (typeof kernel.verify !== 'function' || !kernel.verify(proposal)) {
+    return reject(POLICY.IDENTITY_FORGED, `stamp does not verify under '${stamp.sigil}' key`);
+  }
+  identity = { ...identity, verified: true };
+  if (!kernel.alive) return reject(POLICY.KERNEL_DEAD, `kernel '${stamp.sigil}' is dead; routing fail-closed`);
+
+  // ---- policy evaluation
+  if (!WORLD_KINDS.has(proposal.kind)) return reject(POLICY.KIND_ALLOWLIST, `kind '${proposal.kind}' is not in the world allow-list`);
+  if (proposal.expectedVersion !== world.version) {
+    return reject(POLICY.STALE_VERSION, `stale version: proposal expects v${proposal.expectedVersion}, world is v${world.version}`);
+  }
+  const ok = { ok: true, identity };
   const p = proposal.payload || {};
   switch (proposal.kind) {
     case 'world.light_lantern':
-      if (world.environment.lanternLit) return reject('lantern is already lit');
-      return { ok: true };
+      if (world.environment.lanternLit) return reject(POLICY.LANTERN_ALREADY_LIT, 'lantern is already lit');
+      return ok;
     case 'world.set_light': {
       const want = expectedLight(world.environment);
       if (typeof p.light !== 'number' || Math.abs(p.light - want) > 0.02) {
-        return reject(`light ${p.light} violates the time/storm curve (expected ${want})`);
+        return reject(POLICY.LIGHT_CURVE, `light ${p.light} violates the time/storm curve (expected ${want})`);
       }
       // Only meaningful mutations change state: a no-op is a recorded rejection.
-      if (p.light === world.environment.light) return reject('no-op mutation: light already at that value');
-      return { ok: true };
+      if (p.light === world.environment.light) return reject(POLICY.NOOP, 'no-op mutation: light already at that value');
+      return ok;
     }
     case 'world.set_storm':
-      if (typeof p.storm !== 'number' || p.storm < 0 || p.storm > 1) return reject(`storm ${p.storm} is outside 0..1`);
-      if (p.storm === world.environment.storm) return reject('no-op mutation: storm already at that value');
-      return { ok: true };
+      if (typeof p.storm !== 'number' || p.storm < 0 || p.storm > 1) return reject(POLICY.STORM_RANGE, `storm ${p.storm} is outside 0..1`);
+      if (p.storm === world.environment.storm) return reject(POLICY.NOOP, 'no-op mutation: storm already at that value');
+      return ok;
     case 'world.wake_entity': {
       const e = world.entities[p.entity];
-      if (!e || e.kind !== 'creature') return reject(`entity '${p.entity}' is not a creature`);
-      if (e.state !== 'sleeping') return reject(`entity '${p.entity}' is already ${e.state}`);
-      if (!world.environment.lanternLit) return reject('world law: a creature wakes only after the lantern is lit');
-      if (world.environment.storm >= 0.7) return reject(`world law: storm ${world.environment.storm} is too strong to wake (limit 0.7)`);
-      return { ok: true };
+      if (!e || e.kind !== 'creature') return reject(POLICY.WAKE_NOT_CREATURE, `entity '${p.entity}' is not a creature`);
+      if (e.state !== 'sleeping') return reject(POLICY.WAKE_ALREADY, `entity '${p.entity}' is already ${e.state}`);
+      if (!world.environment.lanternLit) return reject(POLICY.WAKE_NEEDS_LANTERN, 'world law: a creature wakes only after the lantern is lit');
+      if (world.environment.storm >= 0.7) return reject(POLICY.WAKE_STORM_LIMIT, `world law: storm ${world.environment.storm} is too strong to wake (limit 0.7)`);
+      return ok;
     }
     case 'world.move_entity': {
       const e = world.entities[p.entity];
-      if (!e) return reject(`entity '${p.entity}' does not exist`);
+      if (!e) return reject(POLICY.MOVE_NO_ENTITY, `entity '${p.entity}' does not exist`);
       const { x, z, y } = p.to || {};
-      if ([x, z, y].some((n) => typeof n !== 'number')) return reject('move target needs numeric x, z, y');
+      if ([x, z, y].some((n) => typeof n !== 'number')) return reject(POLICY.MOVE_NONNUMERIC, 'move target needs numeric x, z, y');
       if (x < WORLD_BOUNDS.min || x > WORLD_BOUNDS.max || z < WORLD_BOUNDS.min || z > WORLD_BOUNDS.max) {
-        return reject(`move target (${x}, ${z}) is outside world bounds`);
+        return reject(POLICY.MOVE_BOUNDS, `move target (${x}, ${z}) is outside world bounds`);
       }
       const ground = terrainHeight(world.seed, x, z);
-      if (Math.abs(y - ground) > EPS) return reject(`move target y=${y} is off-terrain (ground ${ground})`);
-      return { ok: true };
+      if (Math.abs(y - ground) > EPS) return reject(POLICY.MOVE_OFF_TERRAIN, `move target y=${y} is off-terrain (ground ${ground})`);
+      return ok;
     }
     default:
-      return reject(`unhandled kind '${proposal.kind}'`);
+      return reject(POLICY.KIND_ALLOWLIST, `unhandled kind '${proposal.kind}'`);
   }
 }
 
@@ -189,12 +259,31 @@ export function applyMutation(world, proposal) {
  * may annotate a proposal but can never commit state by itself.
  */
 export class Kernel {
+  #key;
   constructor(sigil, domain) {
     this.sigil = sigil;
     this.domain = domain;
     this.alive = true;
     this.memory = {};
+    // Optional advisor hook: (world, proposal) => {advisor, confidence, rationale}.
+    // Its answer rides on the proposal as `advice`; it is never signed and
+    // the validator never reads it.
     this.advise = null;
+    // Private signing key. Only this kernel can stamp proposals as itself.
+    this.#key = randomBytes(32);
+  }
+  /** Returns a copy of the proposal carrying this kernel's identity stamp. */
+  sign(proposal) {
+    const signed = { ...proposal, proposer: this.sigil };
+    const stamp = createHmac('sha256', this.#key).update(signedBytes(signed)).digest('hex');
+    return { ...signed, identity: { sigil: this.sigil, stamp } };
+  }
+  /** True when the proposal's stamp verifies under this kernel's key. */
+  verify(proposal) {
+    const given = proposal?.identity?.stamp;
+    if (typeof given !== 'string' || !/^[0-9a-f]{64}$/.test(given)) return false;
+    const want = createHmac('sha256', this.#key).update(signedBytes(proposal)).digest();
+    return timingSafeEqual(Buffer.from(given, 'hex'), want);
   }
   /** Returns proposals reacting to observed events. Overridden per kernel. */
   observe(_world, _events) {
@@ -296,6 +385,20 @@ export class LivingTick {
     this.pendingIntents.push({ kind, payload, provenance });
   }
 
+  /**
+   * Stamps a proposal as its named proposer, with that kernel's key, and
+   * attaches the kernel's advice when it has an advisor. This is the path
+   * kernels and owner intents take inside runTick; callers that hand-build
+   * proposals use it too. Unregistered proposers come back unstamped.
+   */
+  sign(proposal) {
+    const kernel = this.kernels.get(proposal?.proposer);
+    if (!kernel) return proposal;
+    const signed = kernel.sign(proposal);
+    if (typeof kernel.advise === 'function') signed.advice = kernel.advise(this.world, signed);
+    return signed;
+  }
+
   #record(entry) {
     const rec = { seq: ++this.seq, tick: this.world.tick, ...entry };
     this.audit.push(rec);
@@ -315,12 +418,15 @@ export class LivingTick {
         kind: proposal?.kind ?? 'unknown',
         proposer: proposal?.proposer ?? 'unknown',
         provenance: proposal?.provenance ?? null,
+        policyId: verdict.policyId,
+        identity: verdict.identity,
+        advice: proposal?.advice ?? null,
         reason: verdict.reason,
         prevHash: this.world.hash,
         newHash: this.world.hash,
         proposal: clone(proposal ?? {}),
       });
-      return { committed: false, reason: verdict.reason, events: [] };
+      return { committed: false, policyId: verdict.policyId, reason: verdict.reason, events: [] };
     }
     const prev = this.world;
     const next = applyMutation(prev, proposal);
@@ -331,6 +437,9 @@ export class LivingTick {
       kind: proposal.kind,
       proposer: proposal.proposer,
       provenance: proposal.provenance ?? null,
+      policyId: null,
+      identity: verdict.identity,
+      advice: proposal.advice ?? null,
       reason: '',
       prevHash: prev.hash,
       newHash: next.hash,
@@ -364,14 +473,14 @@ export class LivingTick {
     };
 
     for (const intent of this.pendingIntents.splice(0)) {
-      const r = submitAs({
+      const r = submitAs(this.sign({
         kind: intent.kind,
         proposer: 'owner',
         expectedVersion: this.world.version,
         idempotencyKey: `owner:${intent.kind}:${this.world.tick}`,
         payload: intent.payload,
         provenance: intent.provenance ?? null,
-      });
+      }));
       events = events.concat(r.events);
     }
 
@@ -383,7 +492,7 @@ export class LivingTick {
         if (!kernel || !kernel.alive) continue;
         const proposals = kernel.observe(this.world, events);
         for (const proposal of proposals) {
-          const r = submitAs({ ...proposal, expectedVersion: this.world.version });
+          const r = submitAs(this.sign({ ...proposal, expectedVersion: this.world.version }));
           if (r.committed) {
             progressed = true;
             events = events.concat(r.events);
@@ -397,7 +506,11 @@ export class LivingTick {
 
   /** Committed proposals in order — the replay log. */
   mutationLog() {
-    return this.audit.filter((a) => a.outcome === 'committed').map((a) => clone(a.proposal));
+    // Stamps and advice are per-runtime; the log keeps only what replays.
+    return this.audit.filter((a) => a.outcome === 'committed').map((a) => {
+      const { identity: _i, advice: _a, ...rest } = clone(a.proposal);
+      return rest;
+    });
   }
 }
 
@@ -413,7 +526,10 @@ export function replay(seed, proposals) {
   // is fragile, so replay applies mutations ticklessly and compares the
   // content hash with tick normalized by the caller.
   for (const p of proposals) {
-    const r = rt.submit({ ...p, expectedVersion: rt.world.version });
+    // Replay is the owner's trusted path: each logged proposal is re-stamped
+    // by the replay runtime's kernel of the same sigil, then validated again.
+    const { identity: _i, advice: _a, ...rest } = p;
+    const r = rt.submit(rt.sign({ ...rest, expectedVersion: rt.world.version }));
     if (!r.committed) throw new Error(`replay rejected a committed mutation: ${p.kind} (${r.reason})`);
   }
   return rt.world;

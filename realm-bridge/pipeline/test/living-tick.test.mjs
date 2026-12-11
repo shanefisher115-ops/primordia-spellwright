@@ -36,8 +36,8 @@ test('check 1 replay determinism: seed + mutation log reproduces the world', () 
 test('check 2 one-winner claim: conflicting proposals, exactly one commits', () => {
   const rt = new LivingTick({ seed: 7 });
   const v = rt.world.version;
-  const p1 = { kind: 'world.set_storm', proposer: 'kernel.environment', expectedVersion: v, idempotencyKey: 'a', payload: { storm: 0.2 } };
-  const p2 = { kind: 'world.set_storm', proposer: 'kernel.entity', expectedVersion: v, idempotencyKey: 'b', payload: { storm: 0.9 } };
+  const p1 = rt.sign({ kind: 'world.set_storm', proposer: 'kernel.environment', expectedVersion: v, idempotencyKey: 'a', payload: { storm: 0.2 } });
+  const p2 = rt.sign({ kind: 'world.set_storm', proposer: 'kernel.entity', expectedVersion: v, idempotencyKey: 'b', payload: { storm: 0.9 } });
   const r1 = rt.submit(p1);
   const r2 = rt.submit(p2); // same expectedVersion: stale after p1 commits
   assert.equal(r1.committed, true);
@@ -88,34 +88,34 @@ test('check 4 kill-switch cleanliness: kernel killed mid-tick leaves no partial 
 test('check 5 fail-closed: illegal wake, off-terrain move, dead-kernel routing all reject', () => {
   const rt = new LivingTick({ seed: 7 });
   // Wake before lantern: world law rejects.
-  const wake = rt.submit({
+  const wake = rt.submit(rt.sign({
     kind: 'world.wake_entity', proposer: 'kernel.entity',
     expectedVersion: rt.world.version, idempotencyKey: 'w1', payload: { entity: 'dragon' },
-  });
+  }));
   assert.equal(wake.committed, false);
   assert.match(wake.reason, /lantern is lit/);
   assert.equal(rt.world.entities.dragon.state, 'sleeping');
 
   // Off-terrain move rejects; on-terrain move commits.
   const ground = terrainHeight(7, 5, 5);
-  const bad = rt.submit({
+  const bad = rt.submit(rt.sign({
     kind: 'world.move_entity', proposer: 'kernel.entity',
     expectedVersion: rt.world.version, idempotencyKey: 'm1', payload: { entity: 'dragon', to: { x: 5, z: 5, y: ground + 3 } },
-  });
+  }));
   assert.equal(bad.committed, false);
   assert.match(bad.reason, /off-terrain/);
-  const good = rt.submit({
+  const good = rt.submit(rt.sign({
     kind: 'world.move_entity', proposer: 'kernel.entity',
     expectedVersion: rt.world.version, idempotencyKey: 'm2', payload: { entity: 'dragon', to: { x: 5, z: 5, y: ground } },
-  });
+  }));
   assert.equal(good.committed, true);
 
   // Dead kernel: proposals fail closed, never silently applied.
   rt.killKernel('kernel.entity');
-  const dead = rt.submit({
+  const dead = rt.submit(rt.sign({
     kind: 'world.move_entity', proposer: 'kernel.entity',
     expectedVersion: rt.world.version, idempotencyKey: 'm3', payload: { entity: 'dragon', to: { x: 6, z: 6, y: terrainHeight(7, 6, 6) } },
-  });
+  }));
   assert.equal(dead.committed, false);
   assert.match(dead.reason, /fail-closed/);
 

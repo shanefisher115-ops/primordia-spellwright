@@ -26,8 +26,8 @@ check('replay_determinism', contentHash(replayed) === contentHash(rt.world), `li
 // 2 one-winner claim
 const race = new LivingTick({ seed: 7 });
 const v = race.world.version;
-const w1 = race.submit({ kind: 'world.set_storm', proposer: 'kernel.environment', expectedVersion: v, idempotencyKey: 'r1', payload: { storm: 0.2 } });
-const w2 = race.submit({ kind: 'world.set_storm', proposer: 'kernel.entity', expectedVersion: v, idempotencyKey: 'r2', payload: { storm: 0.9 } });
+const w1 = race.submit(race.sign({ kind: 'world.set_storm', proposer: 'kernel.environment', expectedVersion: v, idempotencyKey: 'r1', payload: { storm: 0.2 } }));
+const w2 = race.submit(race.sign({ kind: 'world.set_storm', proposer: 'kernel.entity', expectedVersion: v, idempotencyKey: 'r2', payload: { storm: 0.9 } }));
 check('one_winner_claim', w1.committed && !w2.committed, `winner committed, loser rejected: ${w2.reason}`);
 
 // 3 audit before visibility
@@ -48,7 +48,7 @@ check('kill_switch_no_partial_state',
 
 // 5 fail-closed routing
 const fc = new LivingTick({ seed: 7 });
-const illegal = fc.submit({ kind: 'world.wake_entity', proposer: 'kernel.entity', expectedVersion: fc.world.version, idempotencyKey: 'f1', payload: { entity: 'dragon' } });
+const illegal = fc.submit(fc.sign({ kind: 'world.wake_entity', proposer: 'kernel.entity', expectedVersion: fc.world.version, idempotencyKey: 'f1', payload: { entity: 'dragon' } }));
 check('fail_closed_routing', !illegal.committed && fc.world.entities.dragon.state === 'sleeping', `illegal wake rejected: ${illegal.reason}`);
 
 // 6 provenance chain
