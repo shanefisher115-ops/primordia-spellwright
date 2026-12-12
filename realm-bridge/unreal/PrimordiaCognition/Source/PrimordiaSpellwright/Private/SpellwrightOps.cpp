@@ -164,6 +164,19 @@ void FSpellwrightOpRegistry::RegisterBuiltins()
 			{Opt(TEXT("intensity"), EArg::Number), Opt(TEXT("color"), EArg::Vector), Opt(TEXT("scale"), EArg::Number)}),
 		Op(TEXT("world.log"), TEXT("chronicle"), 0.1f, false, false, TEXT("Write a message to the log and to memory."), {Req(TEXT("message"), EArg::String)}),
 
+		// Living Tick: governed world simulation (Bolt world.* worker). Spells propose intents;
+		// Jules world law in the tick disposes. spell/caster args ride into the audit as provenance.
+		Op(TEXT("world.intent"), TEXT("weaving"), 1.f, true, false, TEXT("Propose a governed world mutation (lantern, light, storm, wake, move) to the Living Tick."),
+			{Req(TEXT("kind"), EArg::String, {TEXT("world.light_lantern"), TEXT("world.set_light"), TEXT("world.set_storm"), TEXT("world.wake_entity"), TEXT("world.move_entity")}),
+			 Opt(TEXT("entity"), EArg::String), Opt(TEXT("light"), EArg::Number), Opt(TEXT("storm"), EArg::Number),
+			 Opt(TEXT("x"), EArg::Number), Opt(TEXT("y"), EArg::Number), Opt(TEXT("z"), EArg::Number),
+			 Opt(TEXT("spell"), EArg::String), Opt(TEXT("caster"), EArg::String)}),
+		Op(TEXT("world.tick"), TEXT("weaving"), 1.f, true, false, TEXT("Advance the Living Tick; kernels react to committed state."),
+			{Opt(TEXT("ticks"), EArg::Integer), Opt(TEXT("spell"), EArg::String), Opt(TEXT("caster"), EArg::String)}),
+		Op(TEXT("world.state"), TEXT("chronicle"), 0.5f, true, false, TEXT("Read the canonical world state and its hash."), {}),
+		Op(TEXT("world.replay"), TEXT("chronicle"), 1.f, true, false, TEXT("Replay seed + mutation log and report whether it reproduces the world."),
+			{Opt(TEXT("spell"), EArg::String), Opt(TEXT("caster"), EArg::String)}),
+
 		// Lore
 		Op(TEXT("lore.record"), TEXT("chronicle"), 0.5f, false, false, TEXT("Record a runtime event in the codex."),
 			{Req(TEXT("title"), EArg::String), Opt(TEXT("account"), EArg::String), Opt(TEXT("realm"), EArg::String), Opt(TEXT("stability"), EArg::Number)}),

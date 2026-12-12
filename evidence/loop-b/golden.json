@@ -1,0 +1,23 @@
+{
+  "method": "runCivilization(settlementInputs()) in realm-bridge/pipeline/lib/civilization.mjs; stateHash() of the final world",
+  "inputs": {
+    "schema": "primordia.civ.settlement-input/1",
+    "seed": 1234,
+    "agents": 64,
+    "ticks": 1000,
+    "learning": true
+  },
+  "canonicalInputs": "{\"agents\":64,\"learning\":true,\"schema\":\"primordia.civ.settlement-input/1\",\"seed\":1234,\"ticks\":1000}",
+  "inputSha256": "2ffe2658cc4abca8dba2b85aeef896cea9f24219a46403f2d6196c00633931c2",
+  "finalHash": "d2474e09e0a5e45168f7acd90c3437a1c3ddb33dfdae7695a2d45b7b8d4415a3",
+  "replayHash": "d2474e09e0a5e45168f7acd90c3437a1c3ddb33dfdae7695a2d45b7b8d4415a3",
+  "auditChainHead": "1b45471ff35690dfafaaab0eb284bbd097b30df8ecb72310dcb37616416d8669",
+  "auditRecords": 159343,
+  "population": {
+    "alive": 160,
+    "births": 96,
+    "deaths": 0
+  },
+  "structuresComplete": 133,
+  "trades": 83
+}
