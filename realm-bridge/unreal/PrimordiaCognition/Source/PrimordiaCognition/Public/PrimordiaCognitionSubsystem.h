@@ -16,6 +16,7 @@
 
 PRIMORDIACOGNITION_API DECLARE_LOG_CATEGORY_EXTERN(LogCognition, Log, All);
 
+struct FCastWorker;
 struct FBoltEvent;
 struct FJulesReport;
 
@@ -95,7 +96,24 @@ public:
 	TArray<FPrimordiaCastEvent> ReadCastEvents(UPARAM(ref) int64& Cursor, int64& OutMissed, int32 MaxEvents = 64) const;
 
 	UFUNCTION(BlueprintPure, Category = "Primordia|Cognition")
-	int64 GetCastCursor() const { return CastRing.NextSequence(); }
+	int32 GetCastRingDepth() const;
+	UFUNCTION(BlueprintPure, Category = "Primordia|Cognition")
+	int64 GetCastMissed() const
+	{
+		return CastMissed;
+	}
+	UFUNCTION(BlueprintPure, Category = "Primordia|Cognition")
+	FString GetLastCastRefusal() const
+	{
+		return LastCastRefusal;
+	}
+	UFUNCTION(BlueprintPure, Category = "Primordia|Cognition")
+	FString GetCastReceiptPath() const;
+	UFUNCTION(BlueprintPure, Category = "Primordia|Cognition")
+	int64 GetCastCursor() const
+	{
+		return CastRing.NextSequence();
+	}
 
 	UFUNCTION(BlueprintCallable, Category = "Primordia|Cognition")
 	FPrimordiaCycleReport GetLastCycle() const { return LastReport; }
@@ -162,6 +180,11 @@ private:
 	FPrimordiaPlanner Planner;
 	FPrimordiaIntentRouter Router;
 	TSharedPtr<FPrimordiaActionExecutor> Executor;
+	TSharedPtr<FCastWorker> Worker;
+	mutable int64 CastMissed = 0;
+	FString LastCastRefusal;
+	TSet<FGuid> PendingCasts;
+	void StartAdmitted(const FSpellwrightSpell& Spell);
 	TPrimordiaEventRing<FPrimordiaCastEvent> CastRing{256};
 	TSharedPtr<FPrimordiaRuleModel> RuleModel;
 	TSharedPtr<IPrimordiaModelBridge> Model;

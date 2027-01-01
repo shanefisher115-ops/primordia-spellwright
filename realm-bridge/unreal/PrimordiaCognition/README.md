@@ -84,9 +84,9 @@ number of listeners can read it without taking events from each other:
    catch up on recent ones.
 2. On tick, call `ReadCastEvents(Cursor, OutMissed)`. Light the spell's sigils on `Begun`, pulse on
    `StepStarted`, and clear them on `Completed` or `Failed` with the same `SpellId`.
-3. If `OutMissed` is above 0 the listener fell behind: resync from `GetSpellRuns()`.
+3. If `OutMissed` is above 0 the listener fell behind: resync from the JSONL file at `GetCastReceiptPath()` on a worker. Verify previous hashes before applying phases.
 
-The ring is in memory, for display only. It is not the audit record. `Primordia.Casts` prints the last 20.
+The display history is separate from the governed admission queue. Poll `GetCastRingDepth()`, `GetCastMissed()` and `GetLastCastRefusal()` on the game thread. Jules and the CPU receipt worker must approve admission before the Executor starts. See the [Lane 7 report](../../gpu/cast/README.md) for measurements and proof. `Primordia.Casts` prints the last 20.
 
 ## Tests
 

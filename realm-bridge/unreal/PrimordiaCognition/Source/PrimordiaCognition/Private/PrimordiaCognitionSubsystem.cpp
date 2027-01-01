@@ -1,5 +1,10 @@
 #include "PrimordiaCognitionSubsystem.h"
 
+#include "PrimordiaCastLane.h"
+#include "SpellwrightSerializer.h"
+#include "Tasks/Pipe.h"
+#include "HAL/PlatformFileManager.h"
+
 #include "Components/LightComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
@@ -28,6 +33,71 @@
 #include "Serialization/JsonSerializer.h"
 #include "SpellwrightOps.h"
 #include "SpellwrightValidator.h"
+
+// A single game-thread producer, serialized receipt tasks and game-thread replies.
+// Jobs for refusals follow the same pipe even if there is no free staging slot.
+struct FCastWorker
+{
+	UE::Tasks::FPipe Pipe{TEXT("Cast receipts")};
+	CastLane::Slot Slots[256]{};
+	CastLane::Ring Ring{CastLane::Tier::Preview, Slots};
+	CastLane::Journal Ledger;
+	TQueue<TFunction<void()>, EQueueMode::Spsc> Replies;
+	FString Path = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("CastReceipts"), FGuid::NewGuid().ToString() + TEXT(".jsonl"));
+	bool Broken = false;
+	CastLane::Hash Previous{}, Consumed{};
+
+	void Submit(const FSpellwrightSpell& Spell, EPrimordiaCastPhase Phase, const FSpellwrightStep* Step,
+				TFunction<void(CastLane::Reason)> Callback, uint32 Active = 0, uint32 MaxActive = UINT32_MAX)
+	{
+		using namespace CastLane;
+		Work W{};
+		W.sigil = FCrc::StrCrc32(*(!Spell.Sigils.IsEmpty() ? Spell.Sigils[0] : Spell.Name).ToString());
+		W.spell = FCrc::StrCrc32(*Spell.Name.ToString());
+		W.version = 1;
+		W.realm = FCrc::StrCrc32(*Spell.Realm.ToString());
+		W.kind = FCrc::StrCrc32(*(Step ? Step->Op : Spell.School).ToString());
+		W.phase = static_cast<Word>(Phase);
+		W.payload = GetTypeHash(Spell.Id);
+		W.envelope = Digest(TCHAR_TO_UTF8(*(Spell.Id.ToString() + TEXT("|") + FSpellwrightSerializer::ToDsl(Spell))));
+		W.required = 1;
+		W.granted = Phase == EPrimordiaCastPhase::Refused ? 0 : 1;
+		W.used = Active;
+		W.charge = Phase == EPrimordiaCastPhase::Begun ? 1 : 0;
+		W.limit = MaxActive;
+		W.previous = Previous;
+		W.expected = Previous;
+		Previous = W.envelope;
+		const auto Admission = Ring.Offer(W);
+		Pipe.Launch(UE_SOURCE_LOCATION, [this, W, Admission, Callback = MoveTemp(Callback)]() mutable {
+			Reason Result = Admission;
+			auto Save = [&](const Work& Item, Reason Decision) {
+				Result = Decision == Scope ? Policy : Decision;
+				if (Decision == Allow && Item.previous != Consumed)
+					Result = Chain;
+				Consumed = Item.envelope;
+				if (Broken || !Ledger.Record(Item, Result, [this](const std::string& Line) {
+						auto& FS = FPlatformFileManager::Get().GetPlatformFile();
+						if (!FS.CreateDirectoryTree(*FPaths::GetPath(Path)))
+							return false;
+						TUniquePtr<IFileHandle> File(FS.OpenWrite(*Path, true, true));
+						return File && File->Write(reinterpret_cast<const uint8*>(Line.data()), Line.size()) && File->Flush(true);
+					}))
+				{
+					Broken = true;
+					Result = Storage;
+					return false;
+				}
+				return true;
+			};
+			if (Admission != Allow)
+				Save(W, Admission);
+			else if (Ring.Drain(1, CastLane::Route{}, Save) == Storage)
+				Result = Storage;
+			Replies.Enqueue([Callback = MoveTemp(Callback), Result]() { Callback(Result); });
+		});
+	}
+};
 
 DEFINE_LOG_CATEGORY(LogCognition);
 
@@ -135,6 +205,7 @@ void UPrimordiaCognitionSubsystem::Initialize(FSubsystemCollectionBase& Collecti
 		Memory.Load(MemoryPath);
 	}
 
+	Worker = MakeShared<FCastWorker>();
 	Executor = MakeShared<FPrimordiaActionExecutor>();
 	Executor->StepTimeoutSeconds = S->StepTimeoutSeconds;
 	TWeakObjectPtr<UPrimordiaCognitionSubsystem> WeakThis(this);
@@ -182,6 +253,11 @@ void UPrimordiaCognitionSubsystem::Deinitialize()
 	if (GetDefault<UPrimordiaCognitionSettings>()->bPersistMemory)
 	{
 		Memory.Save(MemoryPath);
+	}
+	if (Worker)
+	{
+		Worker->Pipe.WaitUntilEmpty();
+		Worker.Reset();
 	}
 	if (Executor.IsValid())
 	{
@@ -285,6 +361,11 @@ void UPrimordiaCognitionSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	// Running spells advance every frame, so a step starts the frame its dependency finishes.
+	TFunction<void()> Reply;
+	while (Worker->Replies.Dequeue(Reply))
+	{
+		Reply();
+	}
 	Executor->Advance(Router, FPlatformTime::Seconds());
 
 	const float Cycle = GetDefault<UPrimordiaCognitionSettings>()->CycleSeconds;
@@ -403,7 +484,7 @@ void UPrimordiaCognitionSubsystem::SubmitIntent(const FSpellwrightIntent& Intent
 
 bool UPrimordiaCognitionSubsystem::CancelSpell(const FGuid& SpellId)
 {
-	return Executor.IsValid() && Executor->Cancel(SpellId);
+	return PendingCasts.Remove(SpellId) > 0 || (Executor.IsValid() && Executor->Cancel(SpellId));
 }
 
 TArray<FPrimordiaMemoryRecord> UPrimordiaCognitionSubsystem::RecallMemories(const FString& Query, int32 Limit)
@@ -421,10 +502,20 @@ TArray<FPrimordiaRunStatus> UPrimordiaCognitionSubsystem::GetSpellRuns() const
 	return Executor.IsValid() ? Executor->GetStatus() : TArray<FPrimordiaRunStatus>();
 }
 
+int32 UPrimordiaCognitionSubsystem::GetCastRingDepth() const
+{
+	return Worker ? int32(Worker->Ring.Depth()) : 0;
+}
+FString UPrimordiaCognitionSubsystem::GetCastReceiptPath() const
+{
+	return Worker ? Worker->Path : FString();
+}
+
 TArray<FPrimordiaCastEvent> UPrimordiaCognitionSubsystem::ReadCastEvents(int64& Cursor, int64& OutMissed, int32 MaxEvents) const
 {
 	TArray<FPrimordiaCastEvent> Out;
 	CastRing.Read(Cursor, MaxEvents, OutMissed, [&Out](const FPrimordiaCastEvent& Event) { Out.Add(Event); });
+	CastMissed += OutMissed;
 	return Out;
 }
 
@@ -444,9 +535,27 @@ void UPrimordiaCognitionSubsystem::RecordCast(EPrimordiaCastPhase Phase, const F
 	{
 		Event.StepLabel = Step->Label;
 		Event.StepOp = Step->Op;
-		Event.StepTarget = Step->Target;
+		// Targets and free-form outputs stay outside the display ring.
 	}
-	Event.Message = Message;
+	if (Phase == EPrimordiaCastPhase::Refused)
+	{
+		LastCastRefusal = TEXT("policy_refused");
+		Event.Message = LastCastRefusal;
+	}
+	if (Phase != EPrimordiaCastPhase::Begun)
+	{
+		Worker->Submit(Spell, Phase, Step, [this, Event](CastLane::Reason R) mutable {
+			if (R != CastLane::Allow && R != CastLane::Policy)
+			{
+				LastCastRefusal = UTF8_TO_TCHAR(CastLane::Name(R));
+				Event.Sequence = CastRing.NextSequence();
+				Event.Phase = EPrimordiaCastPhase::Refused;
+				Event.Message = LastCastRefusal;
+				CastRing.Push(Event);
+				OnSpellRejected.Broadcast(Event.SpellName, LastCastRefusal);
+			}
+		});
+	}
 	Event.Time = FPlatformTime::Seconds();
 	CastRing.Push(Event);
 }
@@ -558,6 +667,42 @@ bool UPrimordiaCognitionSubsystem::Judge(const FSpellwrightSpell& Spell, FPrimor
 }
 
 void UPrimordiaCognitionSubsystem::Begin(const FSpellwrightSpell& Spell)
+{
+	const uint32 Active = Executor->NumActive() + PendingCasts.Num();
+	PendingCasts.Add(Spell.Id);
+	Worker->Submit(
+		Spell, EPrimordiaCastPhase::Begun, nullptr,
+		[this, Spell](CastLane::Reason R) {
+			if (!PendingCasts.Remove(Spell.Id))
+			{
+				Refuse(Spell, TEXT("cancelled"));
+				return;
+			}
+			if (R == CastLane::Allow)
+			{
+				StartAdmitted(Spell);
+				return;
+			}
+			LastCastRefusal = UTF8_TO_TCHAR(CastLane::Name(R));
+			FPrimordiaCastEvent E;
+			E.Sequence = CastRing.NextSequence();
+			E.SpellId = Spell.Id;
+			E.SpellName = Spell.Name;
+			E.Phase = EPrimordiaCastPhase::Refused;
+			E.Message = LastCastRefusal;
+			CastRing.Push(E);
+			OnSpellRejected.Broadcast(Spell.Name, LastCastRefusal);
+			for (auto& Goal : Goals)
+				if (Goal.Id == Spell.GoalId)
+				{
+					FailGoalAttempt(Goal, LastCastRefusal, FPlatformTime::Seconds());
+					break;
+				}
+		},
+		Active, GetDefault<UPrimordiaCognitionSettings>()->MaxConcurrentSpells);
+}
+
+void UPrimordiaCognitionSubsystem::StartAdmitted(const FSpellwrightSpell& Spell)
 {
 	// Recorded first: a spell with no steps finishes inside Executor->Begin.
 	RecordCast(EPrimordiaCastPhase::Begun, Spell);
@@ -794,7 +939,7 @@ FPrimordiaCycleReport UPrimordiaCognitionSubsystem::RunCycle()
 
 	// 5-8. Planning -> Spellwright -> validation -> Jules -> execution
 	int32 Budget = S->MaxSpellsPerCycle;
-	auto HasRoom = [&]() { return Budget > 0 && Executor->NumActive() < S->MaxConcurrentSpells; };
+	auto HasRoom = [&]() { return Budget > 0 && PendingCasts.Num() + Executor->NumActive() < S->MaxConcurrentSpells; };
 
 	TArray<int32> Order;
 	for (int32 i = 0; i < Goals.Num(); ++i) { Order.Add(i); }
@@ -1198,3 +1343,47 @@ FSpellwrightStepResult UPrimordiaCognitionSubsystem::ExecutePipelineStep(const F
 	});
 	return FSpellwrightStepResult::PendingJob(JobId, FString::Printf(TEXT("Bolt %s"), *Kind.ToString()));
 }
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCastPressureProof, "Primordia.CastPressure",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCastPressureProof::RunTest(const FString&)
+{
+	// Hold the consumer until the producer has exhausted the entire tier.
+	// Only the automation harness waits. Normal gameplay polls replies on tick.
+	auto Lane = MakeUnique<FCastWorker>();
+	FEvent* Gate = FPlatformProcess::GetSynchEventFromPool(true);
+	Lane->Pipe.Launch(UE_SOURCE_LOCATION, [Gate]() { Gate->Wait(); });
+	int32 Accepted = 0, Full = 0;
+	FSpellwrightSpell Spell;
+	Spell.Name = TEXT("pressure");
+	const int32 Capacity = int32(CastLane::Tier::Preview);
+	for (int32 Index = 0; Index < Capacity + 8; ++Index)
+	{
+		Spell.Id = FGuid(1, 2, 3, Index);
+		Lane->Submit(Spell, EPrimordiaCastPhase::Begun, nullptr, [&](CastLane::Reason R) {
+			Accepted += R == CastLane::Allow;
+			Full += R == CastLane::Full;
+		});
+	}
+	TestEqual(TEXT("bounded"), int32(Lane->Ring.Depth()), Capacity);
+	Gate->Trigger();
+	Lane->Pipe.WaitUntilEmpty();
+	FPlatformProcess::ReturnSynchEventToPool(Gate);
+	TFunction<void()> Reply;
+	while (Lane->Replies.Dequeue(Reply)) { Reply(); }
+	TArray<FString> Lines;
+	FFileHelper::LoadFileToStringArray(Lines, *Lane->Path);
+	TestEqual(TEXT("all admitted slots consumed"), Accepted, Capacity);
+	TestEqual(TEXT("all refusals delivered"), Full, 8);
+	TestEqual(TEXT("all receipts durable"), Lines.Num(), Capacity + 8);
+	for (int32 Index = Capacity; Index < Lines.Num(); ++Index)
+	{
+		TestTrue(TEXT("named refusal"), Lines[Index].Contains(TEXT("\"reason\":\"ring_full\"")));
+	}
+	AddInfo(FString::Printf(TEXT("admitted=%d ring_full=%d receipts=%d"), Accepted, Full, Lines.Num()));
+	return true;
+}
+#endif
