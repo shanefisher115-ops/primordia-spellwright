@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dco:
+    name: DCO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Exclude GitHub's synthetic PR merge. A push must cover every newly landed commit.
+      - name: Check author sign-offs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 .github/scripts/dco.py "$BASE" "$HEAD_SHA"
+      - name: Test DCO rejection and range handling
+        run: python3 -B .github/scripts/test_dco.py
+
+  rust:
+    name: Rust tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SPELLWRIGHT_CPU_ONLY: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install shader compiler for build.rs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends glslc
+      - run: cargo build --locked --all-targets
+      - name: Run CPU unit, binary and Loop A tests
+        run: cargo test --locked --lib --bins --test loop_a
+      - run: cargo test --locked --doc
+
+  kernel:
+    name: Kernel conformance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node --test kernel-contract/test/*.test.mjs
+      - name: Verify checked-in Lane 7 receipt chains
+        run: |
+          node realm-bridge/gpu/cast/verify.mjs evidence/lane-7/witness.jsonl
+          node realm-bridge/gpu/cast/verify.mjs evidence/lane-7/pressure.jsonl
+
+  cast:
+    name: CPU cast ring
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: cmake -S realm-bridge/gpu/cast -B build-cpu -DCAST_VULKAN=OFF -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-cpu --parallel 2
+      - run: ctest --test-dir build-cpu --no-tests=error --output-on-failure

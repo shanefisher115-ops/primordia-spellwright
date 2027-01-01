@@ -21,5 +21,6 @@
 ## Sign-off
 <!-- Every commit carries: Signed-off-by: Your Name <you@example.com> -->
 - [ ] Commits are DCO signed-off (`git commit -s`)
-- [ ] `cargo test` passes locally; candidate-only failures: none
+- [ ] DCO, Rust tests, kernel conformance and CPU cast ring pass in Actions
+- [ ] Owner-machine checks (AMD Vulkan and live Unreal) have attached evidence or are marked inapplicable with a reason
 - [ ] If spec changed: version bump + migration note + Loop A replay re-verified
