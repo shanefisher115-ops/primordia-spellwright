@@ -36,6 +36,8 @@ public:
 
 	TFunction<void(const FPrimordiaSpellRun&)> OnRunFinished;
 	TFunction<void(const FPrimordiaSpellRun&, int32 /*StepIndex*/)> OnStepFinished;
+	/** Just before a step is routed. The step passed has its references resolved. */
+	TFunction<void(const FPrimordiaSpellRun&, const FSpellwrightStep&)> OnStepStarted;
 
 	void Begin(const FSpellwrightSpell& Spell, double Now);
 

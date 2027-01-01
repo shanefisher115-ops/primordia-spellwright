@@ -5,6 +5,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "CognitionTypes.h"
 #include "PrimordiaActionExecutor.h"
+#include "PrimordiaEventRing.h"
 #include "PrimordiaIntentRouter.h"
 #include "PrimordiaMemory.h"
 #include "PrimordiaModelBridge.h"
@@ -84,6 +85,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Primordia|Cognition")
 	TArray<FPrimordiaRunStatus> GetSpellRuns() const;
 
+	/**
+	 * Cast events since Cursor, oldest first; advances Cursor. Each listener keeps its own cursor:
+	 * start at 0 to catch up on recent casts, or at GetCastCursor() for new ones only. The ring holds
+	 * the last 256 events, and OutMissed says how many were overwritten before this listener read them.
+	 * For effects and displays. It grants nothing: spells still run only through Jules.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Primordia|Cognition")
+	TArray<FPrimordiaCastEvent> ReadCastEvents(UPARAM(ref) int64& Cursor, int64& OutMissed, int32 MaxEvents = 64) const;
+
+	UFUNCTION(BlueprintPure, Category = "Primordia|Cognition")
+	int64 GetCastCursor() const { return CastRing.NextSequence(); }
+
 	UFUNCTION(BlueprintCallable, Category = "Primordia|Cognition")
 	FPrimordiaCycleReport GetLastCycle() const { return LastReport; }
 
@@ -131,6 +144,9 @@ private:
 	bool CompileIntent(const FSpellwrightIntent& Intent, FSpellwrightSpell& OutSpell, FString& OutError) const;
 	void FailGoalAttempt(FPrimordiaGoal& Goal, const FString& Why, double Now);
 	void HandleRunFinished(const FPrimordiaSpellRun& Run);
+	void RecordCast(EPrimordiaCastPhase Phase, const FSpellwrightSpell& Spell, const FSpellwrightStep* Step = nullptr, const FString& Message = FString());
+	/** Records the refusal in the cast ring and broadcasts OnSpellRejected. */
+	void Refuse(const FSpellwrightSpell& Spell, const FString& Why);
 	void HandleBoltEvent(const FBoltEvent& Event);
 
 	FSpellwrightStepResult ExecuteWorldStep(const FSpellwrightStep& Step);
@@ -146,6 +162,7 @@ private:
 	FPrimordiaPlanner Planner;
 	FPrimordiaIntentRouter Router;
 	TSharedPtr<FPrimordiaActionExecutor> Executor;
+	TPrimordiaEventRing<FPrimordiaCastEvent> CastRing{256};
 	TSharedPtr<FPrimordiaRuleModel> RuleModel;
 	TSharedPtr<IPrimordiaModelBridge> Model;
 

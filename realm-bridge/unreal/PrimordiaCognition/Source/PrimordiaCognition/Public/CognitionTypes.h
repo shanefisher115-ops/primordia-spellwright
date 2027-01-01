@@ -121,6 +121,53 @@ struct PRIMORDIACOGNITION_API FPrimordiaRunStatus
 	UPROPERTY(BlueprintReadOnly, Category = "Cognition") double StartedAt = 0.0;
 };
 
+/** A moment in a spell's life. */
+UENUM(BlueprintType)
+enum class EPrimordiaCastPhase : uint8
+{
+	/** Jules approved the spell and it is starting. */
+	Begun,
+	/** A step is about to run. */
+	StepStarted,
+	StepSucceeded,
+	/** A step failed or timed out. It may never have started (a missing ${label.key} reference). */
+	StepFailed,
+	/** Every step succeeded. */
+	Completed,
+	/** The spell ended with a failed or skipped step, or was cancelled. */
+	Failed,
+	/** The spell never ran: malformed, unroutable, or refused by Jules. */
+	Refused,
+};
+
+/**
+ * One entry in the cast ring. Every cast that begins ends in exactly one Completed or Failed event
+ * with the same SpellId, so an effect can start on Begun and stop on either.
+ */
+USTRUCT(BlueprintType)
+struct PRIMORDIACOGNITION_API FPrimordiaCastEvent
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") int64 Sequence = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") EPrimordiaCastPhase Phase = EPrimordiaCastPhase::Begun;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") FGuid SpellId;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") FName SpellName;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") FName School;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") FName Realm;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") TArray<FName> Glyphs;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") TArray<FName> Sigils;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") float Cost = 0.f;
+	/** The step, for the Step* phases. Target has its ${label.key} references filled in on StepStarted only. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") FName StepLabel;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") FName StepOp;
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") FString StepTarget;
+	/** A step's result message, or why a spell was refused. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") FString Message;
+	/** FPlatformTime::Seconds() when it happened. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cognition") double Time = 0.0;
+};
+
 /** What one cognition cycle did. */
 USTRUCT(BlueprintType)
 struct PRIMORDIACOGNITION_API FPrimordiaCycleReport

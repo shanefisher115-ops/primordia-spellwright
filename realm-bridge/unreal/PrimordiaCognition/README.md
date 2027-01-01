@@ -74,6 +74,20 @@ rate limits (6 renders a minute, 2 builds per 10 minutes), the pipeline allow-li
 write into system folders. The planner and the model can never destroy actors; a user-cast spell
 can, where the Lattice Wardens do not rule.
 
+## Driving sigils and FX from casts
+
+Cast events go into a 256-entry ring: `Begun`, `StepStarted`, `StepSucceeded`, `StepFailed`,
+`Completed`, `Failed`, `Refused`. Each carries the spell's glyphs, sigils, school and realm. Any
+number of listeners can read it without taking events from each other:
+
+1. Keep an `int64` cursor per listener. Start it at `GetCastCursor()` for new casts only, or at 0 to
+   catch up on recent ones.
+2. On tick, call `ReadCastEvents(Cursor, OutMissed)`. Light the spell's sigils on `Begun`, pulse on
+   `StepStarted`, and clear them on `Completed` or `Failed` with the same `SpellId`.
+3. If `OutMissed` is above 0 the listener fell behind: resync from `GetSpellRuns()`.
+
+The ring is in memory, for display only. It is not the audit record. `Primordia.Casts` prints the last 20.
+
 ## Tests
 
 Session Frontend > Automation > "Primordia", or headless:

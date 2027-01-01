@@ -4,6 +4,7 @@
 //   Primordia.Goal illuminate_realm tag=Primordia.Lantern count=3 intensity=20000 at=player
 //   Primordia.Cast spell beacon { world.spawn class=/Script/Engine.PointLight at=player tag=Primordia.Beacon }
 //   Primordia.Status
+//   Primordia.Casts
 //   Primordia.Recall lantern
 //   Primordia.Lore shadow
 //   Primordia.Realm realm_dreamforge
@@ -72,6 +73,7 @@ namespace PrimordiaConsole
 		Print(TEXT("Primordia.Realm <realm_id>                switch realm (realm_heart, realm_dreamforge, realm_shadowforge...)"));
 		Print(TEXT("Primordia.Lore <words>                    ask the codex"));
 		Print(TEXT("Primordia.Recall <words>                  search cognition's memory"));
+		Print(TEXT("Primordia.Casts                           recent cast events, with their sigils"));
 		Print(TEXT("Primordia.Status                          goals, running spells, last cycle"));
 		Print(TEXT("Primordia.Cast spell <name> { <op> ... ; <op> ... }   cast a spell (Jules still judges it)"));
 		Print(TEXT("Primordia.Goal <task> key=value ...       e.g. illuminate_realm tag=Primordia.Lantern count=3 intensity=20000 at=player"));
@@ -165,6 +167,25 @@ namespace PrimordiaConsole
 		}
 	}
 
+	void Casts(const TArray<FString>&, UWorld* World)
+	{
+		UPrimordiaCognitionSubsystem* Cog = Find(World);
+		if (!Cog)
+		{
+			return;
+		}
+		int64 Cursor = FMath::Max<int64>(0, Cog->GetCastCursor() - 20);
+		int64 Missed = 0;
+		for (const FPrimordiaCastEvent& E : Cog->ReadCastEvents(Cursor, Missed, 20))
+		{
+			TArray<FString> Sigils;
+			for (const FName& Sigil : E.Sigils) { Sigils.Add(Sigil.ToString()); }
+			Print(FString::Printf(TEXT("  #%lld %s %s %s [%s] %s"), E.Sequence, *E.SpellName.ToString(),
+				*StaticEnum<EPrimordiaCastPhase>()->GetNameStringByValue(static_cast<int64>(E.Phase)),
+				E.StepOp.IsNone() ? TEXT("") : *E.StepOp.ToString(), *FString::Join(Sigils, TEXT(", ")), *E.Message.Left(120)));
+		}
+	}
+
 	void Recall(const TArray<FString>& Args, UWorld* World)
 	{
 		if (UPrimordiaCognitionSubsystem* Cog = Find(World))
@@ -211,6 +232,7 @@ namespace PrimordiaConsole
 	static FAutoConsoleCommandWithWorldAndArgs CmdGoal(TEXT("Primordia.Goal"), TEXT("Primordia.Goal <task> key=value ... (priority=, when=, desc=)"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Goal));
 	static FAutoConsoleCommandWithWorldAndArgs CmdCast(TEXT("Primordia.Cast"), TEXT("Primordia.Cast spell <name> { <op> args ; <op> args }"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Cast));
 	static FAutoConsoleCommandWithWorldAndArgs CmdStatus(TEXT("Primordia.Status"), TEXT("Show goals, spells and the last cognition cycle"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Status));
+	static FAutoConsoleCommandWithWorldAndArgs CmdCasts(TEXT("Primordia.Casts"), TEXT("Show the last 20 cast events"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Casts));
 	static FAutoConsoleCommandWithWorldAndArgs CmdRecall(TEXT("Primordia.Recall"), TEXT("Primordia.Recall <words>: search memory"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Recall));
 	static FAutoConsoleCommandWithWorldAndArgs CmdLore(TEXT("Primordia.Lore"), TEXT("Primordia.Lore <words>: ask the codex"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Lore));
 	static FAutoConsoleCommandWithWorldAndArgs CmdRealm(TEXT("Primordia.Realm"), TEXT("Primordia.Realm <realm_id>: switch realm"), FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Realm));

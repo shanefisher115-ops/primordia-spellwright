@@ -142,6 +142,10 @@ void UPrimordiaCognitionSubsystem::Initialize(FSubsystemCollectionBase& Collecti
 	{
 		if (UPrimordiaCognitionSubsystem* Self = WeakThis.Get()) { Self->HandleRunFinished(Run); }
 	};
+	Executor->OnStepStarted = [WeakThis](const FPrimordiaSpellRun& Run, const FSpellwrightStep& Step)
+	{
+		if (UPrimordiaCognitionSubsystem* Self = WeakThis.Get()) { Self->RecordCast(EPrimordiaCastPhase::StepStarted, Run.Spell, &Step); }
+	};
 	Executor->OnStepFinished = [WeakThis](const FPrimordiaSpellRun& Run, int32 Step)
 	{
 		UPrimordiaCognitionSubsystem* Self = WeakThis.Get();
@@ -149,6 +153,7 @@ void UPrimordiaCognitionSubsystem::Initialize(FSubsystemCollectionBase& Collecti
 		const FSpellwrightStep& St = Run.Spell.Steps[Step];
 		const FSpellwrightStepResult& R = Run.Results[Step];
 		const bool bOk = Run.States[Step] == EPrimordiaStepState::Succeeded;
+		Self->RecordCast(bOk ? EPrimordiaCastPhase::StepSucceeded : EPrimordiaCastPhase::StepFailed, Run.Spell, &St, R.Message);
 		UE_LOG(LogCognition, Log, TEXT("%s/%s %s %s"), *Run.Spell.Name.ToString(), *St.Label.ToString(), bOk ? TEXT("succeeded") : TEXT("failed:"), *R.Message);
 		Self->Memory.Remember(TEXT("action"), FString::Printf(TEXT("%s %s: %s"), *St.Op.ToString(), bOk ? TEXT("succeeded") : TEXT("failed"), *R.Message),
 			{St.Op, Run.Spell.Name, bOk ? FName(TEXT("success")) : FName(TEXT("failure"))}, bOk ? 0.45f : 0.7f);
@@ -182,6 +187,7 @@ void UPrimordiaCognitionSubsystem::Deinitialize()
 	{
 		Executor->OnRunFinished = nullptr;
 		Executor->OnStepFinished = nullptr;
+		Executor->OnStepStarted = nullptr;
 		Executor.Reset();
 	}
 	Model.Reset();
@@ -415,6 +421,42 @@ TArray<FPrimordiaRunStatus> UPrimordiaCognitionSubsystem::GetSpellRuns() const
 	return Executor.IsValid() ? Executor->GetStatus() : TArray<FPrimordiaRunStatus>();
 }
 
+TArray<FPrimordiaCastEvent> UPrimordiaCognitionSubsystem::ReadCastEvents(int64& Cursor, int64& OutMissed, int32 MaxEvents) const
+{
+	TArray<FPrimordiaCastEvent> Out;
+	CastRing.Read(Cursor, MaxEvents, OutMissed, [&Out](const FPrimordiaCastEvent& Event) { Out.Add(Event); });
+	return Out;
+}
+
+void UPrimordiaCognitionSubsystem::RecordCast(EPrimordiaCastPhase Phase, const FSpellwrightSpell& Spell, const FSpellwrightStep* Step, const FString& Message)
+{
+	FPrimordiaCastEvent Event;
+	Event.Sequence = CastRing.NextSequence();
+	Event.Phase = Phase;
+	Event.SpellId = Spell.Id;
+	Event.SpellName = Spell.Name;
+	Event.School = Spell.School;
+	Event.Realm = Spell.Realm;
+	Event.Glyphs = Spell.Glyphs;
+	Event.Sigils = Spell.Sigils;
+	Event.Cost = Spell.Cost;
+	if (Step)
+	{
+		Event.StepLabel = Step->Label;
+		Event.StepOp = Step->Op;
+		Event.StepTarget = Step->Target;
+	}
+	Event.Message = Message;
+	Event.Time = FPlatformTime::Seconds();
+	CastRing.Push(Event);
+}
+
+void UPrimordiaCognitionSubsystem::Refuse(const FSpellwrightSpell& Spell, const FString& Why)
+{
+	RecordCast(EPrimordiaCastPhase::Refused, Spell, nullptr, Why);
+	OnSpellRejected.Broadcast(Spell.Name, Why);
+}
+
 void UPrimordiaCognitionSubsystem::SetRealm(FName InRealm)
 {
 	if (InRealm != Realm)
@@ -479,7 +521,7 @@ bool UPrimordiaCognitionSubsystem::Judge(const FSpellwrightSpell& Spell, FPrimor
 		++Report.SpellsRejected;
 		Memory.Remember(TEXT("spell"), FString::Printf(TEXT("Spell %s is malformed: %s"), *Spell.Name.ToString(), *Why), {Spell.Name, TEXT("rejected")}, 0.6f);
 		Say(FString::Printf(TEXT("Spell %s is malformed: %s"), *Spell.Name.ToString(), *Why), FColor::Orange);
-		OnSpellRejected.Broadcast(Spell.Name, Why);
+		Refuse(Spell, Why);
 		return false;
 	}
 	for (const FSpellwrightStep& Step : Spell.Steps)
@@ -488,7 +530,7 @@ bool UPrimordiaCognitionSubsystem::Judge(const FSpellwrightSpell& Spell, FPrimor
 		{
 			const FString Why = FString::Printf(TEXT("no engine handles %s"), *Step.Op.ToString());
 			++Report.SpellsRejected;
-			OnSpellRejected.Broadcast(Spell.Name, Why);
+			Refuse(Spell, Why);
 			return false;
 		}
 	}
@@ -497,7 +539,7 @@ bool UPrimordiaCognitionSubsystem::Judge(const FSpellwrightSpell& Spell, FPrimor
 	if (!Jules)
 	{
 		++Report.SpellsRejected;
-		OnSpellRejected.Broadcast(Spell.Name, TEXT("Jules is not loaded; nothing runs unjudged"));
+		Refuse(Spell, TEXT("Jules is not loaded; nothing runs unjudged"));
 		return false;
 	}
 	const FJulesReport Verdict = Jules->Evaluate(Spell);
@@ -507,7 +549,7 @@ bool UPrimordiaCognitionSubsystem::Judge(const FSpellwrightSpell& Spell, FPrimor
 		Report.Notes.Add(Verdict.Summary());
 		Memory.Remember(TEXT("spell"), Verdict.Summary(), {Spell.Name, TEXT("rejected"), TEXT("jules")}, 0.7f);
 		Say(FString::Printf(TEXT("Jules refused %s"), *Verdict.Summary()), FColor::Orange);
-		OnSpellRejected.Broadcast(Spell.Name, Verdict.Summary());
+		Refuse(Spell, Verdict.Summary());
 		return false;
 	}
 
@@ -517,6 +559,8 @@ bool UPrimordiaCognitionSubsystem::Judge(const FSpellwrightSpell& Spell, FPrimor
 
 void UPrimordiaCognitionSubsystem::Begin(const FSpellwrightSpell& Spell)
 {
+	// Recorded first: a spell with no steps finishes inside Executor->Begin.
+	RecordCast(EPrimordiaCastPhase::Begun, Spell);
 	Executor->Begin(Spell, FPlatformTime::Seconds());
 	Say(FString::Printf(TEXT("Casting %s (%s, %d steps) in %s"), *Spell.Name.ToString(), *Spell.School.ToString(), Spell.Steps.Num(), *Spell.Realm.ToString()), FColor::White);
 	Memory.Remember(TEXT("spell"), FString::Printf(TEXT("Cast %s (%s, %s, %d steps, cost %.1f) in %s"), *Spell.Name.ToString(), *Spell.School.ToString(),
@@ -547,6 +591,7 @@ void UPrimordiaCognitionSubsystem::FailGoalAttempt(FPrimordiaGoal& Goal, const F
 
 void UPrimordiaCognitionSubsystem::HandleRunFinished(const FPrimordiaSpellRun& Run)
 {
+	RecordCast(Run.bSucceeded ? EPrimordiaCastPhase::Completed : EPrimordiaCastPhase::Failed, Run.Spell);
 	const FPrimordiaRunStatus Status = Run.ToStatus();
 	TArray<FString> Failures;
 	for (int32 i = 0; i < Run.States.Num(); ++i)
@@ -834,7 +879,8 @@ FPrimordiaCycleReport UPrimordiaCognitionSubsystem::RunCycle()
 		if (!CompileIntent(Intent, Spell, Error))
 		{
 			++Report.SpellsRejected;
-			OnSpellRejected.Broadcast(Intent.Verb, Error);
+			Spell.Name = Intent.Verb;
+			Refuse(Spell, Error);
 			continue;
 		}
 		++Report.SpellsCompiled;
