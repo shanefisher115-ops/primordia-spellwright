@@ -1,0 +1,92 @@
+{
+  "schema": "primordia.kernel/1",
+  "generated": "deterministic golden vectors v1",
+  "envelope": {
+    "schema": "primordia.kernel/1",
+    "spellId": "spell-golden-1",
+    "intent": "quote.approve",
+    "intentVersion": 1,
+    "sigilId": "sigil-estimator-1",
+    "realm": "manufacturing",
+    "expectedVersion": 3,
+    "idempotencyKey": "golden-1",
+    "payloadHash": "907d4b4bd271fb00f4e8c2d9bda50f17ece5657ed17ae16d56bdf13ff9c56a3b",
+    "costCents": 0
+  },
+  "receipts": [
+    {
+      "spellId": "spell-golden-1",
+      "intent": "quote.approve",
+      "status": "committed",
+      "reason": null,
+      "sigilId": "sigil-estimator-1",
+      "grimoireVersion": 1,
+      "payloadHash": "907d4b4bd271fb00f4e8c2d9bda50f17ece5657ed17ae16d56bdf13ff9c56a3b",
+      "prevHash": "genesis",
+      "charge": 1,
+      "schema": "primordia.kernel/1",
+      "hash": "439131fbb9e0aa195fe0c99c4b14ab8c6cb62bdedf81d8b8cd09874b91ff9317"
+    },
+    {
+      "spellId": "spell-golden-2",
+      "intent": "escrow.release",
+      "status": "refused",
+      "reason": "cumulative_limit_exceeded",
+      "sigilId": "sigil-estimator-1",
+      "grimoireVersion": 1,
+      "payloadHash": "8b040b97b177ba3d0901926e53c9c5248cee06a3b76d48ac696030e4c2029084",
+      "prevHash": "439131fbb9e0aa195fe0c99c4b14ab8c6cb62bdedf81d8b8cd09874b91ff9317",
+      "charge": 0,
+      "schema": "primordia.kernel/1",
+      "hash": "bb742bd61281246b1f5bc7809228ee9860b915e8664645dbe5b26194c6cdb5cf"
+    }
+  ],
+  "grimoireEntries": [
+    {
+      "intent": "quote.draft",
+      "version": 1,
+      "reversibility": "reversible",
+      "compensationIntent": "quote.discard",
+      "approvalTier": "earned",
+      "capabilities": [
+        "quote.draft"
+      ],
+      "limits": {
+        "perCastCents": 0,
+        "cumulativeCents": 0,
+        "window": "day"
+      }
+    },
+    {
+      "intent": "escrow.release",
+      "version": 1,
+      "reversibility": "irreversible",
+      "compensationIntent": null,
+      "approvalTier": "exact",
+      "capabilities": [
+        "escrow.release"
+      ],
+      "limits": {
+        "perCastCents": 10000,
+        "cumulativeCents": 25000,
+        "window": "day"
+      }
+    }
+  ],
+  "sigils": [
+    {
+      "sigilId": "sigil-estimator-1",
+      "kind": "estimator",
+      "capabilities": [
+        "quote.approve"
+      ],
+      "struck": false
+    },
+    {
+      "sigilId": "sigil-god-1",
+      "kind": "god",
+      "capabilities": [],
+      "struck": false
+    }
+  ]
+}

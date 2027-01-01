@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Primordia sigil","type":"object","required":["sigilId","kind","capabilities"],"properties":{"kind":{"enum":["person","agent","shop","estimator","machine","god","part"]},"capabilities":{"type":"array","items":{"type":"string"}},"struck":{"type":"boolean"}},"additionalProperties":true}
