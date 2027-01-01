@@ -1,4 +1,6 @@
 #include "TelemetrySubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "Misc/DateTime.h"
 #include "Serialization/JsonWriter.h"
 #include "Serialization/JsonSerializer.h"
@@ -21,11 +23,23 @@ if (UDPReceiveSocket)
     UE_LOG(LogTemp, Log, TEXT("[PrimordiaTelemetry] UDP Socket initialized successfully targeting port 9021."));
 }
 
-TickDelegateHandle = FCoreDelegates::OnPostGarbageCollect.AddUObject(this, &UTelemetrySubsystem::OnTick);
+// Once a second while this game's world is ticking. (FCoreDelegates has no OnPostGarbageCollect in UE 5.4.)
+TickDelegateHandle = FWorldDelegates::OnWorldTickStart.AddWeakLambda(this,
+    [this, Elapsed = 0.0f](UWorld* TickedWorld, ELevelTick, float DeltaSeconds) mutable
+    {
+        const UGameInstance* OwningInstance = GetGameInstance();
+        if (!OwningInstance || OwningInstance->GetWorld() != TickedWorld) return;
+        Elapsed += DeltaSeconds;
+        if (Elapsed < 1.0f) return;
+        Elapsed = 0.0f;
+        OnTick(DeltaSeconds);
+    });
 }
 
 void UTelemetrySubsystem::Deinitialize()
 {
+FWorldDelegates::OnWorldTickStart.Remove(TickDelegateHandle);
+TickDelegateHandle.Reset();
 if (UDPReceiveSocket)
 {
     UDPReceiveSocket->Close();

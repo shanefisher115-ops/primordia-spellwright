@@ -1,0 +1,12 @@
+LogAutomationController: Display: Test Completed. Result={Success} Name={CastPressure} Path={Primordia.CastPressure}
+LogAutomationController: admitted=256 ring_full=8 receipts=264
+LogAutomationController: Display: Test Completed. Result={Success} Name={Executor} Path={Primordia.Executor}
+LogJules: witness approved (12 rules)
+LogCognition: Display: Casting witness (chronicle, 1 steps) in realm_omniscience
+LogCognition: Display: lane seven witness
+LogCognition: witness/s1 succeeded lane seven witness
+LogCognition: Display: witness completed
+LogAutomationController: Display: Test Completed. Result={Success} Name={LiveCast} Path={Primordia.LiveCast}
+LogAutomationController: events=4 missed=0 receipts=4 last=
+LogAutomationCommandLine: Display: ...Automation Test Queue Empty 3 tests performed.
+LogWindows: FPlatformMisc::RequestExitWithStatus(1, 0, FEngineLoop::Tick.GScopedTestExit)

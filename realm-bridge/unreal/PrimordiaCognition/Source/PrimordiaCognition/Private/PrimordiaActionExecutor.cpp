@@ -135,6 +135,10 @@ int32 FPrimordiaActionExecutor::Advance(const FPrimordiaIntentRouter& Router, do
 			Run->States[i] = EPrimordiaStepState::Running;
 			Run->StepStartedAt[i] = Now;
 			++Started;
+			if (OnStepStarted)
+			{
+				OnStepStarted(*Run, Resolved);
+			}
 
 			TWeakPtr<FPrimordiaActionExecutor> WeakSelf = AsShared();
 			const int32 StepIndex = i;

@@ -404,6 +404,9 @@ bool FPrimordiaExecutorTest::RunTest(const FString&)
 	TSharedRef<FPrimordiaActionExecutor> Exec = MakeShared<FPrimordiaActionExecutor>();
 	bool bFinished = false, bOk = false;
 	Exec->OnRunFinished = [&](const FPrimordiaSpellRun& Run) { bFinished = true; bOk = Run.bSucceeded; };
+	TArray<FString> Order;
+	Exec->OnStepStarted = [&Order](const FPrimordiaSpellRun&, const FSpellwrightStep& S) { Order.Add(TEXT("+") + S.Label.ToString()); };
+	Exec->OnStepFinished = [&Order](const FPrimordiaSpellRun& Run, int32 i) { Order.Add(TEXT("-") + Run.Spell.Steps[i].Label.ToString()); };
 	Exec->Begin(Spell, 0.0);
 	Exec->Advance(Router, 0.0);
 	Exec->Advance(Router, 0.1);
@@ -415,6 +418,8 @@ bool FPrimordiaExecutorTest::RunTest(const FString&)
 	Exec->Advance(Router, 0.2);
 	TestTrue(TEXT("finished"), bFinished && bOk);
 	TestEqual(TEXT("outputs flowed"), Seen.Num() == 1 ? Seen[0] : FString(), FString(TEXT("a=42 b=ok")));
+
+	TestEqual(TEXT("each step starts, then finishes"), FString::Join(Order, TEXT(" ")), FString(TEXT("+a -a +b -b +c -c")));
 
 	// A failure skips its dependents but not independent steps.
 	FSpellwrightSpell Two;
