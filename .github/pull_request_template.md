@@ -21,5 +21,6 @@
 ## Sign-off
 <!-- Every commit carries: Signed-off-by: Your Name <you@example.com> -->
 - [ ] Commits are DCO signed-off (`git commit -s`)
-- [ ] `cargo test` passes locally; candidate-only failures: none
+- [ ] Local pre-push checks passed for the stated head (DCO, Rust, kernel conformance and CPU cast ring)
+- [ ] Optional AMD Vulkan and live Unreal results are attached if run, or marked not run
 - [ ] If spec changed: version bump + migration note + Loop A replay re-verified
