@@ -1,0 +1,26 @@
+import assert from 'node:assert';
+import { Governor, Memory, OutcomeLedger, migrationPack, probeLocalCompute, runSmallSoftware, scanLocalUsage, diffSchema } from './infra.mjs';
+let pass = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { pass++; console.log('ok', name); });
+const sigil = { id: 'sigil-builder', capabilities: ['api.migrate', 'memory.write', 'sandbox.run', 'outcome.define', 'outcome.settle'], expiresAt: Date.now() + 3600e3, cumulativeCapCents: 10000 };
+const g = new Governor();
+
+await t('no sigil refused+recorded', () => { const r = g.cast({ sigil: null, intent: 'api.migrate' }); assert.equal(r.ok, false); assert.equal(g.receipts.at(-1).status, 'refused'); });
+await t('revoked refused', () => assert.equal(g.cast({ sigil: { ...sigil, revoked: true }, intent: 'api.migrate' }).code, 'sigil_revoked'));
+await t('local scan no egress', () => { const u = scanLocalUsage("fetch('/v1/quote'); const x=data.totalCents;"); assert.deepEqual(u.fields, ['totalCents']); });
+const oldS = { paths: { '/v1/quote': { response: { totalCents: 'int', legacy: 'string' } } } };
+const newS = { paths: { '/v1/quote': { response: { total_cents: 'int' }, renames: { totalCents: 'total_cents' } } } };
+await t('schema diff breaking', () => assert.ok(diffSchema(oldS, newS).some(c => c.breaking)));
+await t('migration pack rename patch', () => { const r = migrationPack(g, sigil, { source: 'const x=data.totalCents;', oldSchema: oldS, newSchema: newS }); assert.equal(r.ok, true); assert.equal(r.result.patches[0].replace, '.total_cents'); assert.equal(r.result.egress, 'none'); });
+await t('ambiguous drift refused', () => { const r = migrationPack(g, sigil, { source: 'const x=data.legacy;', oldSchema: oldS, newSchema: newS }); assert.equal(r.ok, false); assert.match(r.code, /ambiguous_drift/); });
+const mem = new Memory(g);
+await t('memory evidence required', () => assert.equal(mem.write(sigil, { subject: 'shop', predicate: 'material', value: '304', evidence: null }).ok, false));
+await t('memory temporal invalidation', () => { mem.write(sigil, { subject: 'shop', predicate: 'material', value: '304', evidence: { source: 'print', quote: '304 SS' }, validFrom: 1000 }); mem.write(sigil, { subject: 'shop', predicate: 'material', value: '316', evidence: { source: 'eco', quote: '316 SS' }, validFrom: 2000 }); assert.equal(mem.query('shop', 'material', 1500).value, '304'); assert.equal(mem.query('shop', 'material', 2500).value, '316'); assert.equal(mem.nodes.length, 2); });
+await t('webgpu probe fallback rules', async () => { const r = await probeLocalCompute({}); assert.equal(r.cloud, 'never'); assert.ok(['wasm-cpu', 'rules-only'].includes(r.chosen)); });
+await t('webgpu probe adapter', async () => { const nav = { gpu: { requestAdapter: async () => ({ limits: { maxBufferSize: 1e9 }, requestDevice: async () => ({}) }) } }; assert.equal((await probeLocalCompute(nav)).chosen, 'webgpu'); });
+await t('sandbox pure run receipt', () => { const r = runSmallSoftware(g, sigil, { manifest: { name: 'calc', permissions: [] }, code: '(i)=>i.a+i.b', input: { a: 2, b: 3 } }); assert.equal(r.result.output, 5); });
+await t('sandbox network permission refused', () => assert.equal(runSmallSoftware(g, sigil, { manifest: { name: 'x', permissions: ['network'] }, code: '()=>1', input: {} }).ok, false));
+await t('sandbox ambient authority refused', () => assert.equal(runSmallSoftware(g, sigil, { manifest: { name: 'x', permissions: [] }, code: '()=>process.env', input: {} }).ok, false));
+const ledger = new OutcomeLedger(g);
+await t('outcome settle verified once', () => { ledger.define(sigil, { id: 'quote-1', definition: 'quotable verdict with evidence', priceCents: 500 }); assert.equal(ledger.settle(sigil, { id: 'quote-1', evidence: null }).ok, false); assert.equal(ledger.settle(sigil, { id: 'quote-1', evidence: { receiptHash: 'abc', verifier: 'rules' } }).result.chargedCents, 500); assert.equal(ledger.settle(sigil, { id: 'quote-1', evidence: { receiptHash: 'abc', verifier: 'rules' } }).code, 'double_charge'); });
+await t('receipt chain verifies, tamper caught', () => { assert.equal(g.verifyChain(), true); g.receipts[0].status = 'committed'; assert.equal(g.verifyChain(), false); });
+console.log(`PASS governed-infra ${pass}/15`);
