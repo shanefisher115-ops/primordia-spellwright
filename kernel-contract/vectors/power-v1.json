@@ -1,0 +1,220 @@
+{
+  "schema": "primordia.kernel.power/1",
+  "generated": "deterministic power vectors v1",
+  "nowMs": 1767225600000,
+  "parent": {
+    "sigilId": "sigil-shop-1",
+    "kind": "shop",
+    "capabilities": [
+      "quote.draft",
+      "quote.approve"
+    ],
+    "realms": [
+      "manufacturing"
+    ],
+    "intents": [
+      "quote.draft",
+      "quote.approve"
+    ],
+    "limits": {
+      "perCastCents": 5000,
+      "cumulativeCents": 20000
+    },
+    "approvalTier": "earned",
+    "expiresAtMs": 1767312000000,
+    "revocationEpoch": 7,
+    "maxDelegationDepth": 3
+  },
+  "child": {
+    "sigilId": "sigil-agent-1",
+    "kind": "agent",
+    "capabilities": [
+      "quote.draft"
+    ],
+    "realms": [
+      "manufacturing"
+    ],
+    "intents": [
+      "quote.draft"
+    ],
+    "limits": {
+      "perCastCents": 1000,
+      "cumulativeCents": 3000
+    },
+    "approvalTier": "exact",
+    "expiresAtMs": 1767229200000,
+    "parentSigilId": "sigil-shop-1",
+    "delegationDepth": 1,
+    "maxDelegationDepth": 3,
+    "struck": false,
+    "revocationEpoch": 7,
+    "delegationHash": "7f24af4012aabaa4bb2a63b30be7a2a9741660bd345c2c9f44c09179a09bf11e"
+  },
+  "wideningReasons": [
+    "capability_widening_refused"
+  ],
+  "entry": {
+    "intent": "quote.draft",
+    "version": 1,
+    "reversibility": "reversible",
+    "compensationIntent": "quote.discard",
+    "approvalTier": "earned",
+    "capabilities": [
+      "quote.draft"
+    ],
+    "limits": {
+      "perCastCents": 1000,
+      "cumulativeCents": 3000
+    }
+  },
+  "payload": {
+    "quoteId": "q-1",
+    "totalCents": 900
+  },
+  "envelope": {
+    "schema": "primordia.kernel/1",
+    "spellId": "spell-power-1",
+    "intent": "quote.draft",
+    "intentVersion": 1,
+    "sigilId": "sigil-agent-1",
+    "realm": "manufacturing",
+    "expectedVersion": 0,
+    "idempotencyKey": "power-1",
+    "payloadHash": "371db97b288aa6b624f161eaec0a1335696060e907394bf758d0658d1272eeda",
+    "costCents": 900,
+    "issuedAtMs": 1767225600000
+  },
+  "approval": {
+    "payloadHash": "371db97b288aa6b624f161eaec0a1335696060e907394bf758d0658d1272eeda",
+    "intent": "quote.draft",
+    "sigilId": "sigil-agent-1",
+    "spellId": "spell-power-1",
+    "realm": "manufacturing",
+    "costCents": 900,
+    "expectedVersion": 0,
+    "idempotencyKey": "power-1",
+    "approverSigilId": "sigil-shop-1",
+    "expiresAtMs": 1767229200000
+  },
+  "dryRunReceipt": {
+    "spellId": "spell-power-1",
+    "intent": "quote.draft",
+    "status": "dry_run",
+    "reason": null,
+    "wouldCommit": true,
+    "wouldReplay": false,
+    "predictedChargeCents": 900,
+    "sigilId": "sigil-agent-1",
+    "payloadHash": "371db97b288aa6b624f161eaec0a1335696060e907394bf758d0658d1272eeda",
+    "stateHashBefore": "8a4d9669945dc4f8b42e982d9fd1f7e6bbf70c632969f7986aaad09d9b334a57",
+    "stateHashAfter": "8a4d9669945dc4f8b42e982d9fd1f7e6bbf70c632969f7986aaad09d9b334a57",
+    "stateChanged": false,
+    "powerSchema": "primordia.kernel.power/1",
+    "schema": "primordia.kernel/1",
+    "hash": "d71f5a74e6fe3fb42eb1c005f05861342eb67ae0069f49d55003e077527fb708"
+  },
+  "sagaPlan": {
+    "sagaId": "saga-golden-1",
+    "powerSchema": "primordia.kernel.power/1",
+    "steps": [
+      {
+        "stepId": "reserve",
+        "intent": "stock.reserve",
+        "compensationIntent": "stock.release",
+        "idempotencyKey": "saga-1-reserve",
+        "entry": {
+          "intent": "stock.reserve",
+          "version": 1,
+          "reversibility": "reversible",
+          "compensationIntent": "stock.release",
+          "capabilities": [
+            "stock.reserve"
+          ]
+        }
+      },
+      {
+        "stepId": "draft",
+        "intent": "quote.draft",
+        "compensationIntent": "quote.discard",
+        "idempotencyKey": "saga-1-draft",
+        "entry": {
+          "intent": "quote.draft",
+          "version": 1,
+          "reversibility": "reversible",
+          "compensationIntent": "quote.discard",
+          "approvalTier": "earned",
+          "capabilities": [
+            "quote.draft"
+          ],
+          "limits": {
+            "perCastCents": 1000,
+            "cumulativeCents": 3000
+          }
+        }
+      }
+    ],
+    "compensationOrder": [
+      "draft",
+      "reserve"
+    ],
+    "planHash": "5a03dfa6973fa1b92ed1379b3476562da486454b24c64500a2999eaf15fad594"
+  },
+  "visualRingEvent": {
+    "sequence": 1,
+    "spellId": "spell-power-1",
+    "intent": "quote.draft",
+    "status": "dry_run",
+    "reason": null,
+    "receiptHash": "d71f5a74e6fe3fb42eb1c005f05861342eb67ae0069f49d55003e077527fb708",
+    "authority": "cpu_kernel",
+    "advisory": true,
+    "canCommit": false,
+    "canOverrideRefusal": false,
+    "dropPolicy": "drop_visual_never_block_kernel"
+  },
+  "registry": {
+    "sigil-shop-1": {
+      "sigilId": "sigil-shop-1",
+      "kind": "shop",
+      "capabilities": [
+        "quote.draft",
+        "quote.approve"
+      ],
+      "realms": [
+        "manufacturing"
+      ],
+      "intents": [
+        "quote.draft",
+        "quote.approve"
+      ],
+      "limits": {
+        "perCastCents": 5000,
+        "cumulativeCents": 20000
+      },
+      "approvalTier": "earned",
+      "expiresAtMs": 1767312000000,
+      "revocationEpoch": 7,
+      "maxDelegationDepth": 3
+    }
+  },
+  "governor": {
+    "priorCommittedCents": 0,
+    "minRevocationEpoch": 7,
+    "minGrimoireVersion": 1,
+    "currentVersion": 0
+  },
+  "negativeReasons": [
+    "capability_widening_refused",
+    "delegation_hash_mismatch",
+    "parent_identity_mismatch",
+    "payload_required",
+    "exact_approval_required",
+    "idempotency_conflict",
+    "clock_skew_future",
+    "partition_stale_revocation_epoch",
+    "audit_unavailable",
+    "saga_journal_mismatch",
+    "passport_signature_invalid",
+    "receipt_unverified"
+  ]
+}
