@@ -452,7 +452,7 @@ mod tests {
         if cfg!(windows) {
             v.push(StoreOptions { read: ReadMode::Direct, decode: Decode::Cpu });
         }
-        // Hosted CPU tests must not probe a hardware or software Vulkan device.
+        // CPU-only validation must not probe a hardware or software Vulkan device.
         if std::env::var_os("SPELLWRIGHT_CPU_ONLY").is_some() {
             return v;
         }
