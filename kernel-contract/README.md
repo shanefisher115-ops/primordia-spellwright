@@ -10,6 +10,23 @@ Canonical law, not runtimes. One contract; clients keep domain intents.
   identical receipt hashes and replay decisions from these vectors.
 - Conformance: `node --test kernel-contract/test/conformance.test.mjs`.
 
+## Power layer (`power.mjs`, imports core)
+
+Schema id `primordia.kernel.power/1`. Delegation attenuation (child sigils
+only narrow scope, limits, expiry, depth; approval only strengthens),
+revocation cascade, cast governor refusals (malicious payload, clock skew,
+partition-stale epoch or grimoire, exact approval, cumulative limits),
+dry-run sealed receipts with zero state change, audit-before-visible commit,
+saga compensation in reverse order with idempotent resume, Ed25519 sigil
+passport interface, and a visual-only GPU ring boundary that can never
+commit or override a CPU kernel refusal.
+
+- Schemas: `schemas/delegation.schema.json`, `passport.schema.json`,
+  `saga.schema.json`, `dry-run-receipt.schema.json`.
+- Vectors: `vectors/power-v1.json`.
+- Tests: `node --test kernel-contract/test/power.test.mjs`.
+- Outside builders: `conformance-kit/README.md` plus `demo.mjs`.
+
 ## Reversibility law
 
 Reversible spells name a compensation intent. Irreversible spells have no
