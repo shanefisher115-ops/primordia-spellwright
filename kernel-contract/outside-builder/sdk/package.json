@@ -1,0 +1,1 @@
+{"author":"Shane Fisher","description":"Outside-builder clean proof SDK: governed spells, sigils, grimoire, audit, escrow. Model proposes, kernel decides.","engines":{"node":">=18"},"exports":{".":"./index.mjs"},"files":["index.mjs","README.md"],"license":"MIT","main":"index.mjs","name":"@primordia/spell-sdk-outside-builder","type":"module","version":"1.0.0-proof"}
