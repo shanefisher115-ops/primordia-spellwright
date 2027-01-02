@@ -1,0 +1,1 @@
+{"description":"Live Postgres conformance for kernel-contract/authority/schema.sql. Disposable database only.","devDependencies":{"pg":"^8.13.0"},"name":"spellwright-postgres-conformance","private":true,"scripts":{"run-live":"node run-live.mjs","test":"node --test postgres-conformance.test.mjs"},"type":"module"}
