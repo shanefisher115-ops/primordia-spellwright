@@ -18,13 +18,13 @@ def commit(ref):
     return git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
 
 
-def unsigned(base, head):
+def unsigned(base, head, published=None):
     # Git parses the trailer block. A name in the subject or body does not count.
     rev = f"{base}..{head}" if base else head
     log = subprocess.check_output([
         "git", "log", "-z",
         "--format=%H%x00%an <%ae>%x00%(trailers:key=Signed-off-by,valueonly,unfold)",
-        rev, "--",
+        rev, *([f"^{published}"] if published else []), "--",
     ])
     if not log:  # A rewind can have no new commits.
         return []
@@ -35,8 +35,11 @@ def unsigned(base, head):
 
 def updates(remote, lines):
     """Git sends local ref, local object, remote ref, remote object for each update."""
+    main = f"refs/remotes/{remote}/main"
+    refs = git("for-each-ref", "--format=%(refname)", "refs/remotes").splitlines()
+    published = commit(main) if main in refs else None
     for line in lines:
-        _, local, _, old = line.split()
+        _, local, destination, old = line.split()
         if not local.strip("0"):  # deletion
             continue
         if old.strip("0"):
@@ -46,11 +49,11 @@ def updates(remote, lines):
             except subprocess.CalledProcessError as exc:
                 raise ValueError("Remote tip missing locally. Fetch the remote and retry.") from exc
         else:
-            # A new branch has no previous tip. Exclude the remote's existing main.
-            main = f"refs/remotes/{remote}/main"
-            refs = git("for-each-ref", "--format=%(refname)", "refs/remotes").splitlines()
-            base = commit(main) if main in refs else None
-        yield base, commit(local)
+            base = None
+        # Updating a topic from main imports commits already on this remote.
+        # A main push must still use its own advertised old tip exclusively.
+        exclude = published if destination != "refs/heads/main" else None
+        yield base, commit(local), exclude
 
 
 def install():
@@ -129,9 +132,9 @@ def validate(ranges):
         raise ValueError("DCO requires complete history. Run git fetch --unshallow first.")
     tips = set()
     missing = set()
-    for base, head in ranges:
-        print(f"DCO {base or 'history'}..{head}", flush=True)
-        missing.update(unsigned(base, head))
+    for base, head, published in ranges:
+        print(f"DCO {base or 'history'}..{head}" + (f" ^{published}" if published else ""), flush=True)
+        missing.update(unsigned(base, head, published))
         tips.add(head)
     if missing:
         raise ValueError("Missing author-matched Signed-off-by trailer on " + ", ".join(sorted(missing)) +
@@ -166,7 +169,7 @@ def main():
     elif args.command == "pre-push":
         validate(updates(args.remote, sys.stdin))
     else:
-        validate([(commit(args.base), commit(args.head))])
+        validate([(commit(args.base), commit(args.head), None)])
 
 
 if __name__ == "__main__":

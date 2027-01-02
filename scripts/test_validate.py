@@ -70,6 +70,23 @@ class PushTests(unittest.TestCase):
         self.assertIn("validation stopped", output)
         self.assertEqual(self.git("--git-dir=destination.git", "rev-parse", "main"), self.base)
 
+    def test_topic_refresh_excludes_only_published_main_history(self):
+        upstream = self.commit("Already published on main")
+        self.git("update-ref", "refs/remotes/origin/main", upstream)
+        self.git("checkout", "-q", "-b", "topic", self.base)
+        old = self.commit("Old topic tip", "-s")
+        self.git("merge", "--no-ff", "--signoff", "-m", "Refresh topic", upstream)
+        tip = self.git("rev-parse", "HEAD")
+
+        def check(dest, head, previous):
+            line = f"HEAD {head} refs/heads/{dest} {previous}"
+            return validate.unsigned(*next(validate.updates("origin", [line])))
+
+        self.assertEqual(check("topic", tip, old), [])
+        self.assertEqual(check("main", upstream, self.base), [upstream])
+        missing = self.commit("Unsigned topic work")
+        self.assertEqual(check("topic", self.commit("Signed tip", "-s"), old), [missing])
+
     def test_multi_ref_skips_deletion_and_deduplicates_tips(self):
         tip = self.commit("Signed", "-s")
         zero = "0" * len(tip)

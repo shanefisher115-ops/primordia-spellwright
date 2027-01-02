@@ -66,8 +66,9 @@ build may download packages.
 - Sign with `git commit -s`. To fix your own latest commit, use
   `git commit --amend --no-edit -s`. Only sign contributions you can certify.
 - Existing refs use the remote's advertised old tip. Fetch and retry if that
-  object is missing. New refs exclude the remote-tracking `main` history,
-  or check all reachable commits if that baseline is missing. Deletions
+  object is missing. Topic pushes also exclude commits already on the
+  remote-tracking `main`, including after a refresh. A push to `main` uses
+  only its advertised old tip. Without a baseline, all history is checked. Deletions
   have no new code to test. Push through a named remote in a full clone.
 - Failed checks block the push. The shared Git directory printed by
   `git rev-parse --git-common-dir` contains `spellwright-validation/runs.log`
